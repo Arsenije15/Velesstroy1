@@ -155,4 +155,4 @@ function ocr(app, path) {
   if (j.error) throw new BadRequestError(j.error);
   return j;
 }
-module.exports = { parseText, parseItem, proposal, ocr, unitOf, digitVariants };
+module.exports = { parseText, parseItem, proposal, ocr, unitOf, digitVariants, toks, score, translit, normU };

@@ -455,7 +455,7 @@ if(APPM&&window.VSApp){   // мост к телефону: сохранение 
   if(!navigator.share)try{navigator.share=d=>{VSApp.share([d&&d.title,d&&d.text,d&&d.url].filter(Boolean).join("\n"));return Promise.resolve()}}catch(_){}
 }
 function shell(){
-  const nav=can.omts()?[["omts","Согласование ОМТС","✍"]]:can.mz()?[["mz","Склад","▦"],["mzjournal","Журнал","⇅"],["mzdocs","Документы","📄"],["mztasks","Задачи","✓"],["mztopics","Темы","☰"],["mznorms","Нормативы","📐"],["mzlang","Переводчик","🗣"],["mzhelp","Инструкция","📖"]]:appOn()?[["requests","Заявки","▤"],["find","Поиск","🔎"],["leftovers","Невыданное","📦"],...(zrOk()?[["zreg","Реестр","📒"]]:[])]:role()==="coord"?NAV.filter(n=>n[0]==="topics"):can.zay()?[["resources","Ресурсы склада","⚙"],["requests","Мои заявки","▤"],["skk","Поиск","🔎"]]:can.linkOnly()?NAV.filter(n=>n[0]==="skk").map(n=>[n[0],skkTitle(),n[2]]):can.skkView()?NAV.filter(n=>n[0]==="skk"||n[0]==="topics"):NAV.filter(n=>n[0]!=="users"||can.admin());   // СКК и наблюдатель — только склад; участник согласований — только темы
+  const nav=can.omts()?[["omts","Согласование ОМТС","✍"]]:can.mz()?[["mz","Склад","▦"],["mzzay","Заявки","📝"],["mzjournal","Журнал","⇅"],["mzdocs","Документы","📄"],["mztasks","Задачи","✓"],["mztopics","Темы","☰"],["mznorms","Нормативы","📐"],["mzlang","Переводчик","🗣"],["mzhelp","Инструкция","📖"]]:appOn()?[["requests","Заявки","▤"],["find","Поиск","🔎"],["leftovers","Невыданное","📦"],...(zrOk()?[["zreg","Реестр","📒"]]:[])]:role()==="coord"?NAV.filter(n=>n[0]==="topics"):can.zay()?[["resources","Ресурсы склада","⚙"],["requests","Мои заявки","▤"],["skk","Поиск","🔎"]]:can.linkOnly()?NAV.filter(n=>n[0]==="skk").map(n=>[n[0],skkTitle(),n[2]]):can.skkView()?NAV.filter(n=>n[0]==="skk"||n[0]==="topics"):NAV.filter(n=>n[0]!=="users"||can.admin());   // СКК и наблюдатель — только склад; участник согласований — только темы
   $("#app").innerHTML=`<header><div class="logo">ВЕЛЕС<b>СТРОЙ</b></div>
   <nav class="top">${nav.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}">${n[1].toUpperCase()}</a>`).join("")}</nav>
   <div class="sp"></div><div class="who">${esc(S.user.name||S.user.username)}<br><span style="opacity:.75">${esc(T.roles[S.user.role]||"")}</span></div>
@@ -474,7 +474,7 @@ function route(){if(!S.user)return;if(S.off)return offRoute();const home=can.coo
   if(can.coord()&&!/^#\/(topics|topic)(\/|$)/.test(location.hash)){location.hash=home;return}
   if(can.zay()&&!/^#\/(resources|requests|request|skk|oper|mpz)(\/|$)/.test(location.hash)){location.hash="#/requests";return}   // 1.9.15: «Склад: заявки»
   if(can.omts()){if(!/^#\/omts(\/|$)/.test(location.hash)){location.hash="#/omts";return}}   // 1.9.62: ОМТС по ссылке — только согласование заявок
-  else if(can.mz()){if(!/^#\/(mz|mzitem|mztasks|mztopics|mztopic|mzhelp|mzdocs|mzdoc|mzjournal|mzlang|mznorms)(\/|$)/.test(location.hash)){location.hash="#/mz";return}}   // 1.9.32: «Склад Велесстрой Монтаж»
+  else if(can.mz()){if(!/^#\/(mz|mzzay|mzitem|mztasks|mztopics|mztopic|mzhelp|mzdocs|mzdoc|mzjournal|mzlang|mznorms)(\/|$)/.test(location.hash)){location.hash="#/mz";return}}   // 1.9.32: «Склад Велесстрой Монтаж»
   else if(can.linkOnly()&&!can.zay()&&!(can.sklad()?/^#\/(skk|upd|oper|mpz)(\/|$)/:/^#\/(skk|upd|updedit|skkact|skkactedit|oper|mpz)(\/|$)/).test(location.hash)){location.hash="#/skk";return}   // 1.9.10: по ссылке — только «Склад / СКК»
   if(can.skkView()&&!/^#\/(find|ureg|skk|upd|updedit|skkact|skkactedit|oper|mpz|topics|topic)(\/|$)/.test(location.hash)){location.hash=home;return}
   S.route=location.hash.slice(2);render(null,true)}
@@ -483,7 +483,7 @@ function render(changedCols,force){
   if(!S.user||!$("#main"))return;
   const [p,id]=S.route.split("/");
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.n===(p==="receipt"?"receive":p==="request"||p==="leftovers"||p==="fstock"?"requests":/^(upd|updedit|skkact|skkactedit|oper)$/.test(p)?"skk":p==="topic"?"topics":p)));
-  const V={inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
+  const V={mzzay:vMzZay,inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
   if((p==="users"||p==="fields")&&!can.admin())return vHome();
   const key=S.route;if(key!==lastKey){window.scrollTo(0,0);lastKey=key;dirty.clear();const mm=$("#main");if(mm){mm.classList.remove("fxin");void mm.offsetWidth;mm.classList.add("fxin");setTimeout(()=>mm.classList.remove("fxin"),400)}}
   // Обновление пришло, пока человек вводит данные: сохраняем введённое, фокус и курсор
@@ -5954,6 +5954,63 @@ document.addEventListener("keydown",e=>{if(!S.user||!cmdOk())return;const k=(e.k
   if((e.ctrlKey||e.metaKey)&&k==="k"){e.preventDefault();cmdOpen();return}
   if(k==="/"&&!$("#cmdk")&&!$("#modal")&&!/^(input|textarea|select)$/i.test((document.activeElement||{}).tagName||"")&&!(document.activeElement&&document.activeElement.isContentEditable)){e.preventDefault();cmdOpen()}});
 
+/* ===================== 1.9.67: 📝 МОНТАЖ — ЗАЯВКА НА ПРОЕКТНЫЙ МАТЕРИАЛ ИЗ СВОБОДНОГО ТЕКСТА ===================== */
+// «гипсокартон белый 150 м2, раздел В2-АР1» → свободные позиции оперативки (PID, № УПД, статус поставлено / законтрактовано / отгружено,
+// свободно = по оперативке − уже заявлено) → вы пишете, сколько из какой → обычная заявка («на почте» у склада Велесстрой) + печатная форма
+const MZZ={res:null};
+const mzzCfg=()=>{try{return JSON.parse(localStorage.getItem("vs_mzzay")||"{}")||{}}catch(_){return {}}};
+const mzzSave=o=>{try{localStorage.setItem("vs_mzzay",JSON.stringify(Object.assign(mzzCfg(),o)))}catch(_){}};
+async function vMzZay(){if(!can.mz())return;const W=mzW();const cfg=mzzCfg();
+  let L=[];try{L=(await api("GET","/api/vs/mz/zay/list")).items}catch(_){}
+  if(S.route!=="mzzay")return;
+  const st=x=>x.status==="cancelled"?"отменена":x.status==="closed"?"закрыта":x.handed?"в работе у склада":"📬 на почте (склад ждёт бумагу)";
+  $("#main").innerHTML=`<h1>📝 Заявка на проектный материал</h1>
+   <div class="card"><div class="muted">Напишите свободно, что нужно — каждая позиция с новой строки — и раздел. Найду в оперативке Велесстрой <b>свободные позиции</b>: с PID и № УПД, статус «поставлено», «законтрактовано» или «отгружено», и сколько по ним ещё не заявлено. Вы выбираете, сколько из какой — получится обычная заявка (форма для печати), и она сразу появится у склада Велесстрой «на почте».</div>
+    ${W?`<label class="f" for="mzzt">Что нужно</label><textarea id="mzzt" rows="4" placeholder="гипсокартон белый 150 м2&#10;профиль ПП 60х27 300 шт">${esc(cfg.text||"")}</textarea>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><div class="grow"><label class="f" for="mzzr">Раздел / шифр</label><input id="mzzr" placeholder="В2-АР1" value="${esc(cfg.razdel||"")}"></div><button class="btn p" id="mzzf">🔎 Найти в оперативке</button></div>`:'<div class="banner">Ссылка только для просмотра.</div>'}
+    <div id="mzzs" class="muted" style="margin-top:6px"></div></div>
+   <div id="mzzres"></div>
+   <h3 style="margin-top:16px">Мои заявки</h3><div id="mzzl">${L.length?L.map(x=>`<div class="card" style="padding:8px 10px;margin-top:6px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><div class="grow"><b>№ ${esc(x.number)}</b> от ${dmy(x.date)} · ${x.n} поз. · ${st(x)}${x.pct?` · выдано ${x.pct}%`:""}</div><button class="btn sm" data-mzzp="${x.id}">🖨 Форма</button></div></div>`).join(""):'<div class="muted">Пока нет</div>'}</div>`;
+  document.querySelectorAll("[data-mzzp]").forEach(b=>b.onclick=()=>act(b,async()=>{const d=await api("GET","/api/vs/mz/zay/print/"+b.dataset.mzzp);printRequest(d.r,d.items)}));
+  const f=$("#mzzf");if(f)f.onclick=()=>act(f,async()=>{const text=$("#mzzt").value,razdel=$("#mzzr").value.trim();mzzSave({text,razdel});$("#mzzs").textContent="⏳ Ищу в оперативке…";
+    MZZ.res=await api("POST","/api/vs/mz/zay/find",{text,razdel});$("#mzzs").innerHTML=`${MZZ.res.ai==="yandex"?"🤖 Текст переписан помощником. ":""}Раздел: <b>${esc(MZZ.res.razdel||"любой")}</b> · строк: ${MZZ.res.lines.length}`;mzzPaint()});
+  if(MZZ.res)mzzPaint()}
+function mzzPaint(){const box=$("#mzzres");if(!box||!MZZ.res)return;const R=MZZ.res,cfg=mzzCfg();
+  const plus7=()=>{const d=new Date(Date.now()+7*864e5);return dmy(d.toISOString().slice(0,10))};
+  box.innerHTML=R.lines.map((ln,li)=>`<div class="card" data-zl="${li}" style="margin-top:10px"><div><b>${esc(ln.name)}</b>${ln.qty!=null?` — нужно <b>${fmtQ(ln.qty)} ${esc(ln.unit||"")}</b>`:' <span style="color:#b45309">— количество не понял, впишите у позиций</span>'}</div>
+    <div class="muted" style="font-size:13px">${ln.cands.length?`свободных позиций: ${ln.cands.length}${ln.qty!=null?` · свободно всего ${fmtQ(ln.free_total)} ${esc(ln.unit||"")}${ln.enough?" ✓":' — <span style="color:#dc2626">не хватает</span>'}`:""}`:'<span style="color:#dc2626">свободных позиций нет (нет PID / № УПД, другой статус или раздел, или всё уже заявлено)</span>'}</div>
+    ${ln.cands.map(c=>`<div class="row" style="gap:8px;align-items:center;border-top:1px solid #e2e8f0;margin-top:6px;padding-top:6px;flex-wrap:wrap">
+      <div class="grow" style="min-width:200px"><b>PID ${esc(c.pid)}</b> · ${esc(c.name)}${!c.unit_ok?` <span class="pill y">ед. ${esc(c.unit)}</span>`:""}
+       <div class="muted" style="font-size:12px">свободно <b>${fmtQ(c.free)} ${esc(c.unit)}</b> (по оперативке ${fmtQ(c.max)}, заявлено ${fmtQ(c.used)}) · ${esc(c.stage)} · ${esc(c.sups.join(", "))} · ${esc(c.code)}</div>
+       <div style="font-size:12px">УПД: ${c.docs.length>1?`<select data-zd="${li}:${esc(c.pid)}">${c.docs.map(d=>`<option>${esc(d)}</option>`).join("")}</select>`:esc(c.docs[0]||"")}</div></div>
+      <input data-zq="${li}:${esc(c.pid)}" data-free="${c.free}" inputmode="decimal" placeholder="0" style="width:90px" aria-label="Сколько взять"><span class="muted">${esc(c.unit)}</span><button class="btn sm" type="button" data-zall="${li}:${esc(c.pid)}">все</button></div>`).join("")}
+    <div data-zsum="${li}" style="margin-top:6px;font-weight:600"></div></div>`).join("")+
+   (R.lines.some(l=>l.cands.length)?`<div class="card" style="margin-top:12px"><b>Шапка заявки</b> <span class="muted">— запоминается на этом телефоне</span>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><div class="grow" style="min-width:130px"><label class="f" for="zno">№ заявки</label><input id="zno" value=""></div><div class="grow" style="min-width:130px"><label class="f" for="zdt">Дата</label><input id="zdt" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="grow" style="min-width:130px"><label class="f" for="zpl">Планируемая дата получения</label><input id="zpl" value="${plus7()}"></div></div>
+    <label class="f" for="zob">Обособленное подразделение, проект</label><input id="zob" value="${esc(cfg.object||'ОП "Геленджик Марина"')}">
+    <div class="row" style="gap:8px;flex-wrap:wrap"><div class="grow" style="min-width:130px"><label class="f" for="zfw">Со склада</label><input id="zfw" value="${esc(cfg.from_wh||'Основной склад ООО "Велесстрой"')}"></div><div class="grow" style="min-width:130px"><label class="f" for="zto">для (организация)</label><input id="zto" value="${esc(cfg.to_org||'ООО "ВелесстройМонтаж"')}"></div></div>
+    <label class="f" for="zmol">МОЛ — должность, ФИО получателя</label><input id="zmol" value="${esc(cfg.recipient||S.user.name||"")}">
+    <div class="row" style="gap:8px;flex-wrap:wrap"><div class="grow" style="min-width:130px"><label class="f" for="zcn">Договор №</label><input id="zcn" value="${esc(cfg.contract_no||"")}"></div><div class="grow" style="min-width:130px"><label class="f" for="zcd">от</label><input id="zcd" value="${esc(cfg.contract_date||"")}"></div><div class="grow" style="min-width:130px"><label class="f" for="zpn">Доверенность №</label><input id="zpn" value="${esc(cfg.poa_no||"")}"></div><div class="grow" style="min-width:130px"><label class="f" for="zpd">от</label><input id="zpd" value="${esc(cfg.poa_date||"")}"></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn p grow" id="zok">✅ Проверить и создать заявку</button></div></div>`:"");
+  const sumUp=()=>R.lines.forEach((ln,li)=>{let t=0;box.querySelectorAll(`[data-zq^="${li}:"]`).forEach(i=>{const v=num(i.value);if(v>0)t+=v;const fr=+i.dataset.free;i.style.borderColor=v>fr+1e-9?"#dc2626":""});
+    const el=box.querySelector(`[data-zsum="${li}"]`);if(el)el.innerHTML=t?`Набрано: ${fmtQ(t)}${ln.qty!=null?` из ${fmtQ(ln.qty)} ${esc(ln.unit||"")} ${t>=ln.qty-1e-9?"✓":'<span style="color:#b45309">— не хватает '+fmtQ(ln.qty-t)+"</span>"}`:""}`:""});
+  box.querySelectorAll("[data-zq]").forEach(i=>i.oninput=sumUp);
+  box.querySelectorAll("[data-zall]").forEach(b=>b.onclick=()=>{const i=box.querySelector(`[data-zq="${b.dataset.zall}"]`);const [li]=b.dataset.zall.split(":");const ln=R.lines[+li];
+    let other=0;box.querySelectorAll(`[data-zq^="${li}:"]`).forEach(x=>{if(x!==i)other+=num(x.value)||0});const need=ln.qty!=null?Math.max(0,ln.qty-other):+i.dataset.free;i.value=String(Math.min(+i.dataset.free,need)).replace(".",",");sumUp()});
+  const ok=$("#zok");if(ok)ok.onclick=()=>{const items=[];let bad="";
+    box.querySelectorAll("[data-zq]").forEach(i=>{const v=num(i.value);if(!(v>0))return;const [li,pid]=[i.dataset.zq.split(":")[0],i.dataset.zq.slice(i.dataset.zq.indexOf(":")+1)];if(v>+i.dataset.free+1e-9)bad=`PID ${pid}: свободно только ${i.dataset.free}`;
+      const d=box.querySelector(`[data-zd="${i.dataset.zq}"]`);items.push({pid,qty:v,doc:d?d.value:"",line:R.lines[+li].text})});
+    if(bad)return toast(bad,"err");if(!items.length)return toast("Впишите, сколько взять из позиций","err");
+    const h={number:$("#zno").value.trim(),req_date:$("#zdt").value,planned_date:$("#zpl").value.trim(),object:$("#zob").value.trim(),from_wh:$("#zfw").value.trim(),to_org:$("#zto").value.trim(),recipient:$("#zmol").value.trim(),contract_no:$("#zcn").value.trim(),contract_date:$("#zcd").value.trim(),poa_no:$("#zpn").value.trim(),poa_date:$("#zpd").value.trim()};
+    if(!h.number)return toast("Впишите № заявки","err");
+    mzzSave({object:h.object,from_wh:h.from_wh,to_org:h.to_org,recipient:h.recipient,contract_no:h.contract_no,contract_date:h.contract_date,poa_no:h.poa_no,poa_date:h.poa_date});
+    modal(`<h3>Заявка № ${esc(h.number)} — проверьте</h3><div class="muted">${esc(h.to_org)} · МОЛ ${esc(h.recipient)} · раздел ${esc(R.razdel||"—")}</div>
+      ${items.map((x,k)=>{const c=R.lines.flatMap(l=>l.cands).find(c=>c.pid===x.pid)||{};return `<div style="border-top:1px solid #e2e8f0;padding:6px 0">${k+1}. <b>PID ${esc(x.pid)}</b> ${esc(c.name||"")} — <b>${fmtQ(x.qty)} ${esc(c.unit||"")}</b><div class="muted" style="font-size:12px">${esc((c.sups||[]).join(", "))} · УПД ${esc(x.doc||(c.docs||[])[0]||"")}</div></div>`}).join("")}
+      <div class="row" style="margin-top:12px"><button class="btn p grow" id="zgo">✅ Создать заявку</button><button class="btn" data-close>Назад</button></div>`,
+     mb=>{$("#zgo",mb).onclick=e=>act(e.target,async()=>{const j=await api("POST","/api/vs/mz/zay/create",Object.assign({},h,{razdel:R.razdel,items}));
+       closeModal();MZZ.res=null;mzzSave({text:""});toast(`Заявка № ${j.number} создана — у склада Велесстрой «на почте». Распечатайте форму и подпишите.`,"ok");
+       const d=await api("GET","/api/vs/mz/zay/print/"+j.request);printRequest(d.r,d.items);vMzZay()})})};
+  sumUp()}
 /* ===================== 1.9.66: 📋 СКК — УВЕДОМЛЕНИЕ НА ВХОДНОЙ КОНТРОЛЬ (УПД + спецификация → Excel по образцу) ===================== */
 // Объект — из шифра РД: «ВС.24.П0-Э1.3-1.5-РД-НК2» → «1.3-1.5», «…-ЭЗ-…» и «…-Э4-…» → «3, 4»
 function skkObj(code){const o=[];String(code||"").split(/[,;\n]+/).forEach(c=>{const m=c.match(/(?:^|[-.\s])Э\s*([0-9З][0-9.]*(?:\s*-\s*[0-9][0-9.]*)?)(?=[-\s]|$)/i);if(m){const v=m[1].replace(/З/g,"3").replace(/\s+/g,"").replace(/\.$/,"");if(!o.includes(v))o.push(v)}});return o.join(", ")}
