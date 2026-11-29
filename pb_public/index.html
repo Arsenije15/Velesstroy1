@@ -184,6 +184,68 @@ input:focus,textarea:focus,select:focus{outline:none;box-shadow:0 0 0 3px rgba(5
 .aim.u{background:#1e3a5f;color:#e0f2fe;margin-left:20%;text-align:right}.aim.a{background:#0f172a;border:1px solid #1e3a5f;color:#e2e8f0;margin-right:8%}.aim .btn{margin-top:6px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{.fab,.cmdk{display:none!important}header::after{display:none}}
+/* 1.9.68: дашборд — стекло, градиенты, мобильный в первую очередь */
+.dsh{position:relative;margin:-4px -4px 14px;padding:16px;border-radius:24px;color:#e9eefb;overflow:hidden;isolation:isolate;animation:fxIn .3s ease-out;
+ background:radial-gradient(900px 520px at -10% -20%,rgba(124,58,237,.55),transparent 60%),radial-gradient(700px 520px at 110% -10%,rgba(236,72,153,.38),transparent 60%),radial-gradient(900px 700px at 40% 120%,rgba(14,165,233,.40),transparent 60%),linear-gradient(160deg,#0b1026,#141a3c 55%,#0c1a30)}
+.dsh a{color:#c7d2fe}.dsh .dm{color:#a5b4fc;font-size:13px}.dsh .dsp{flex:1}
+.dtop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.dhi{font-size:24px;font-weight:800;color:#fff;letter-spacing:-.01em}.dsub{color:#a5b4fc;font-size:14px;text-transform:capitalize}
+.dwxc{display:flex;gap:6px;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 14px;font-weight:700;cursor:pointer;white-space:nowrap;font-size:14px}
+.dcmd{flex-basis:100%;text-align:left;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);color:#c7d2fe;border-radius:14px;padding:12px 14px;font-size:16px;cursor:pointer;min-height:48px}
+.dcmd:hover{border-color:#a5b4fc;color:#fff}@media(min-width:900px){.dcmd{flex-basis:auto;min-width:320px}}
+.gl{background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);border-radius:20px;padding:14px;box-shadow:0 10px 30px rgba(2,6,23,.35);min-width:0}
+.gl h3{margin:0 0 10px;font-size:16px;color:#fff;display:flex;gap:8px;align-items:center}
+.dh{display:flex;gap:10px;align-items:baseline;justify-content:space-between;margin:4px 2px 8px}.dh b{color:#fff;font-size:15px}
+.dtiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media(max-width:1000px){.dtiles{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:560px){.dtiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dti{position:relative;border-radius:18px;padding:12px;min-height:124px;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:6px;overflow:hidden;
+ background:linear-gradient(150deg,rgba(255,255,255,.14),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.18);transition:transform .15s,border-color .15s}
+.dti:hover,.dti:focus{transform:translateY(-3px);border-color:rgba(165,180,252,.85);outline:none}
+.dti::before{content:"";position:absolute;width:120px;height:120px;right:-34px;top:-34px;border-radius:50%;background:radial-gradient(circle,var(--c,#818cf8),transparent 70%);opacity:.55;pointer-events:none}
+.dti .ic{font-size:22px}.dti .n{font-size:34px;font-weight:800;color:#fff;line-height:1;letter-spacing:-.02em}.dti .t{font-weight:700;color:#e0e7ff;font-size:14px}.dti .s{font-size:12px;color:#c7d2fe}.dti .u{font-size:11px;color:#a5b4fc;margin-top:2px}
+.dalr{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.dalr:empty{display:none}
+.dalr a{display:inline-flex;gap:6px;align-items:center;padding:7px 12px;border-radius:999px;font-weight:700;font-size:14px;text-decoration:none;background:rgba(251,191,36,.16);border:1px solid rgba(251,191,36,.55);color:#fde68a}
+.dalr a.r{background:rgba(248,113,113,.16);border-color:rgba(248,113,113,.6);color:#fecaca}
+.dgrid{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.dgrid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}.dwx{grid-row:span 2}}
+@media(min-width:1280px){.dgrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr)}.dwx,.dcal{grid-row:span 2}.dtr{grid-column:3}}
+.dtrb{display:flex;gap:6px;margin-top:8px}.dtrb .btn{padding:10px 12px;min-width:46px}.dtrb .btn.p{flex:1}
+.wxn{display:flex;gap:14px;align-items:center}.wxn .ic{font-size:56px;line-height:1}.wxn .t{font-size:52px;font-weight:800;color:#fff;line-height:1;letter-spacing:-.03em}
+.wxk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;margin:10px 0;font-size:14px}.wxk b{color:#fff}@media(max-width:420px){.wxk{grid-template-columns:1fr}}
+.wxa{display:inline-block;font-weight:800;color:#7dd3fc}
+.wxc{padding:9px 12px;border-radius:12px;font-weight:800;margin:8px 0;font-size:15px}.wxc.ok{background:rgba(34,197,94,.16);border:1px solid rgba(34,197,94,.55);color:#bbf7d0}
+.wxc.warn{background:rgba(251,191,36,.16);border:1px solid rgba(251,191,36,.6);color:#fde68a}.wxc.stop{background:rgba(239,68,68,.22);border:1px solid rgba(239,68,68,.75);color:#fecaca}
+.wxh{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:thin}.wxh>div{flex:none;width:60px;text-align:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:6px 2px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+.wxh b{color:#fff;font-size:15px}.wxh .i{font-size:20px}.wxh .g.w{color:#fde68a;font-weight:700}.wxh .g.s{color:#fca5a5;font-weight:800}
+.wxd{display:grid;grid-template-columns:70px 26px minmax(0,1fr) auto;gap:4px 8px;align-items:center;font-size:14px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
+.wxr{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;gap:6px;align-items:center}.wxr b{color:#fff;text-align:right}
+.wxbar{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.1)}.wxbar i{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#38bdf8,#fbbf24,#f97316)}
+.wxm{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.wxm span{font-size:12px;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+.ogh{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#a5b4fc;font-weight:800;margin-top:12px}
+.dsh .gbtn,.cgh button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:10px;min-height:36px;padding:4px 12px;cursor:pointer;font-weight:700;font-size:14px}
+.cgh{display:flex;align-items:center;gap:6px;margin-bottom:8px}.cgh b{flex:1;text-align:center;color:#fff;font-size:16px;text-transform:capitalize}
+.cgw,.cgd{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.cgw div{text-align:center;font-size:11px;color:#a5b4fc;font-weight:700;text-transform:uppercase}
+.cgd button{position:relative;min-height:44px;aspect-ratio:1/1;border-radius:12px;border:1px solid transparent;background:rgba(255,255,255,.05);color:#e0e7ff;font-weight:700;font-size:14px;cursor:pointer;padding:3px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}
+.cgd button:hover{border-color:rgba(165,180,252,.6)}.cgd button.o{opacity:.4}.cgd button.we>span:first-child{color:#fda4af}
+.cgd button.td{border-color:#a5b4fc;box-shadow:inset 0 0 0 1px #a5b4fc}.cgd button.sel{background:linear-gradient(135deg,#6366f1,#ec4899);color:#fff}.cgd button.sel>span:first-child{color:#fff}
+.cgd .wi{font-size:11px;line-height:1}.cgd .dt{display:flex;gap:2px;justify-content:center;margin-top:auto;min-height:6px}.cgd .dt i,.dleg i{width:6px;height:6px;border-radius:50%;background:var(--c);display:inline-block}
+.dleg{display:flex;gap:4px 12px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:#a5b4fc}.dleg span{display:inline-flex;gap:4px;align-items:center}
+.cev{display:block;text-decoration:none;color:inherit;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-left:4px solid var(--c);margin-top:6px}
+.dsh a.cev{color:inherit}.cev b{color:#fff;font-weight:700}.cev small{display:block;color:#c7d2fe;font-size:12px;margin-top:2px}
+.dorgf{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:6px;margin-top:8px}.dorgf input[type=datetime-local]{grid-column:1/-1;min-height:40px}
+.dsh input,.dsh textarea,.dsh select{background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.2);color:#fff}.dsh select option{background:#111827;color:#fff}
+.dsh input::placeholder,.dsh textarea::placeholder{color:#94a3b8}.dsh input[type=datetime-local]{color-scheme:dark}
+.otd{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}.otd input{width:24px;height:24px}.otd .x{flex:1;min-width:0;overflow-wrap:anywhere}
+.otd small{display:block;color:#a5b4fc;font-size:12px}.otd small.r{color:#fca5a5;font-weight:700}
+.trr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center}
+.trout{min-height:56px;padding:10px 12px;border-radius:12px;background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.14);font-size:19px;font-weight:700;color:#fff;white-space:pre-wrap;margin-top:8px;overflow-wrap:anywhere}
+.dsh .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.22);color:#fff}.dsh .btn.p{background:linear-gradient(135deg,#6366f1,#ec4899);border-color:transparent}
+.dfoot{margin-top:12px;font-size:14px;color:#a5b4fc}
+.dqa{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}.dqb{flex:1 1 150px;min-height:48px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-weight:800;font-size:15px;cursor:pointer}
+.dqb:first-child{background:linear-gradient(135deg,#f59e0b,#f97316);border-color:transparent;color:#111}.dqb:hover{border-color:#a5b4fc}
+.dbc{background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35);border-left:4px solid #fbbf24;border-radius:12px;padding:8px 12px;margin:0 0 12px;color:#fde68a}
+.dsh .banner{margin:0 0 12px}
+@media print{.dsh{display:none}}
 </style>
 </head>
 <body>
@@ -445,7 +507,7 @@ async function boot(){
 }
 
 /* ---------- Каркас ---------- */
-const NAV=[["home","Главная","⌂"],["pult","Пульт","⚡"],["receive","Приёмка","▣"],["requests","Заявки","▤"],["resources","Ресурсы","⚙"],["history","История","☰"],["rules","Инструкции","⚑"],["skk","Склад / СКК","✔"],["topics","Задачи и согласования","☑"],["report","Отчёт дня","☰"],["mpz","Остатки МПЗ","▦"],["map","Карта склада","🗺"],["tools","Инструменты","🧰"],["users","Пользователи","👥"]];
+const NAV=[["dash","Дашборд","◈"],["home","Главная","⌂"],["pult","Пульт","⚡"],["receive","Приёмка","▣"],["requests","Заявки","▤"],["resources","Ресурсы","⚙"],["history","История","☰"],["rules","Инструкции","⚑"],["skk","Склад / СКК","✔"],["topics","Задачи и согласования","☑"],["report","Отчёт дня","☰"],["mpz","Остатки МПЗ","▦"],["map","Карта склада","🗺"],["tools","Инструменты","🧰"],["users","Пользователи","👥"]];
 /* ----- 1.9.27: приложение для телефона (Android) — только заявки и всё, что с ними связано ----- */
 const APPM=/VSApp\//.test(navigator.userAgent);
 const MOB=APPM||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));   // 1.9.30: телефон/планшет
@@ -469,7 +531,7 @@ function shell(){
   {const fb=$("#fndh");if(fb)fb.onclick=()=>{location.hash="#/find"+(FND.q?"/"+encodeURIComponent(FND.q):"")}}
 }
 window.addEventListener("hashchange",route);
-function route(){if(!S.user)return;if(S.off)return offRoute();const home=can.coord()?"#/topics":appOn()?"#/requests":can.skkView()?"#/skk":"#/home";if(!location.hash||location.hash==="#/")location.hash=home;
+function route(){if(!S.user)return;if(S.off)return offRoute();const home=can.coord()?"#/topics":appOn()?"#/requests":can.skkView()?"#/skk":dshOk()?"#/dash":"#/home";if(!location.hash||location.hash==="#/")location.hash=home;
   if(appOn()&&!/^#\/(requests|request|leftovers|find|zreg)(\/|$)/.test(location.hash)){location.hash="#/requests";return}   // 1.9.27: приложение — только заявки
   if(can.coord()&&!/^#\/(topics|topic)(\/|$)/.test(location.hash)){location.hash=home;return}
   if(can.zay()&&!/^#\/(resources|requests|request|skk|oper|mpz)(\/|$)/.test(location.hash)){location.hash="#/requests";return}   // 1.9.15: «Склад: заявки»
@@ -477,13 +539,13 @@ function route(){if(!S.user)return;if(S.off)return offRoute();const home=can.coo
   else if(can.mz()){if(!/^#\/(mz|mzzay|mzitem|mztasks|mztopics|mztopic|mzhelp|mzdocs|mzdoc|mzjournal|mzlang|mznorms)(\/|$)/.test(location.hash)){location.hash="#/mz";return}}   // 1.9.32: «Склад Велесстрой Монтаж»
   else if(can.linkOnly()&&!can.zay()&&!(can.sklad()?/^#\/(skk|upd|oper|mpz)(\/|$)/:/^#\/(skk|upd|updedit|skkact|skkactedit|oper|mpz)(\/|$)/).test(location.hash)){location.hash="#/skk";return}   // 1.9.10: по ссылке — только «Склад / СКК»
   if(can.skkView()&&!/^#\/(find|ureg|skk|upd|updedit|skkact|skkactedit|oper|mpz|topics|topic)(\/|$)/.test(location.hash)){location.hash=home;return}
-  S.route=location.hash.slice(2);render(null,true)}
+  S.route=location.hash.slice(2);dshHit(S.route.split("/")[0]);render(null,true)}
 let lastKey="";
 function render(changedCols,force){
   if(!S.user||!$("#main"))return;
   const [p,id]=S.route.split("/");
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.n===(p==="receipt"?"receive":p==="request"||p==="leftovers"||p==="fstock"?"requests":/^(upd|updedit|skkact|skkactedit|oper)$/.test(p)?"skk":p==="topic"?"topics":p)));
-  const V={mzzay:vMzZay,inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
+  const V={dash:vDash,mzzay:vMzZay,inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
   if((p==="users"||p==="fields")&&!can.admin())return vHome();
   const key=S.route;if(key!==lastKey){window.scrollTo(0,0);lastKey=key;dirty.clear();const mm=$("#main");if(mm){mm.classList.remove("fxin");void mm.offsetWidth;mm.classList.add("fxin");setTimeout(()=>mm.classList.remove("fxin"),400)}}
   // Обновление пришло, пока человек вводит данные: сохраняем введённое, фокус и курсор
@@ -496,7 +558,7 @@ function render(changedCols,force){
     keep.forEach(([i,v])=>{const el=document.getElementById(i);if(el&&el.value!==v)el.value=v});
     if(fid){const el=document.getElementById(fid);if(el&&document.activeElement!==el){el.focus({preventScroll:true});try{if(sel)el.setSelectionRange(sel[0],sel[1])}catch(_){}}}
     if(!force&&Math.abs(window.scrollY-y)>2)window.scrollTo(0,y);
-    if(p==="home"||p==="")cloudBanner();
+    if(p==="home"||p==="dash"||p==="")cloudBanner();
   });
 }
 const dirty=new Set();
@@ -4185,7 +4247,7 @@ async function bkAuto(){   // при открытии приложения: пр
 const CB={st:null,at:0};
 async function cloudSt(force){if(!force&&CB.st&&Date.now()-CB.at<600000)return CB.st;CB.st=await api("GET","/api/vs/backup/cloud");CB.at=Date.now();return CB.st}
 async function cloudBanner(){if(!S.user||role()!=="admin"||S.user.scope)return;let s;try{s=await cloudSt()}catch(_){return}
-  if(!s.alarm||!s.alarm.length||!$("#main")||$("#cbban"))return;const h=$("#main h1");if(!h)return;
+  if(!s.alarm||!s.alarm.length||!$("#main")||$("#cbban"))return;const h=$("#main h1")||$("#dsh .dtop");if(!h)return;
   h.insertAdjacentHTML("afterend",`<div class="banner ${s.configured?"red":"yellow"} noprint" id="cbban" style="cursor:pointer;font-size:15px" onclick="location.hash='#/backup'">☁ <b>Резервная копия:</b> ${s.alarm.map(esc).join(" · ")} <u>Открыть</u></div>`)}
 const CBK=[["db","Копия базы","делает сам сервер 3 раза в день — в 12:00, 16:00 и 21:00 (МСК); хранится 14 дней. «Копию базы сейчас» — в любой момент"],["files","Файлы (фото, PDF, сканы)","каждые 10 минут; из копии ничего не удаляется"],["daily","Копия дня","хранится 30 дней"],["ydisk","Яндекс Диск (вторая копия)","каждую ночь база и файлы, 14 дней"],["restore","Проверка восстановления","раз в неделю: база достаётся из облака и сверяется с рабочей"]];
 async function cloudBk(tries){const box=$("#cloudbk");if(!box){if((tries||0)<20&&S.route==="backup")setTimeout(()=>cloudBk((tries||0)+1),250);return}let s;try{s=await cloudSt(true)}catch(e){box.innerHTML=`<div class="card">⚠ ${esc(e.message)}</div>`;return}
@@ -6344,6 +6406,204 @@ function closeModal(){const m=$("#modal");if(m)m.remove()}
     catch(e){history.replaceState(null,"","/");document.getElementById("app").innerHTML=`<div class="card" style="max-width:460px;margin:60px auto;text-align:center"><h2>ВЕЛЕССТРОЙ — Склад / СКК</h2><div class="banner red" style="font-size:16px">${esc(e.message)}</div><div class="muted">Попросите у отправителя новую ссылку.</div></div>`;return}}
   let s=null;try{s=JSON.parse(localStorage.getItem("vs_auth")||"null")}catch(_){}
   if(s&&s.t){S.auth=s.t;S.user=s.u;boot()}else drawLogin()})();
+/* ---------- 1.9.68: ДАШБОРД — частые разделы (по вашим действиям и открытиям), календарь, органайзер, переводчик, погода (согласие 5 моделей) ---------- */
+const dshOk=()=>!!S.user&&!S.user.scope&&["admin","manager","storekeeper","viewer"].includes(role())&&!appOn();
+const DSH={rank:null,days:60,cfg:null,ai:false,pult:null,wx:null,wxErr:"",cal:{},calAt:{},m:null,sel:null,zm:null,ht:0,ck:0,tr:null};
+const DTILE={requests:["▤","Заявки","#/requests","#f59e0b"],receive:["▣","Приёмка","#/receive","#22c55e"],skk:["✔","Склад / СКК","#/skk","#38bdf8"],resources:["🏗","Краны и люди","#/resources/crane","#a78bfa"],
+ topics:["☰","Задачи и согласования","#/topics","#f472b6"],inbox:["📥","Папки: заявки и УПД","#/inbox","#34d399"],oper:["📊","Оперативка","#/oper","#60a5fa"],pult:["⚡","Пульт","#/pult","#818cf8"],
+ history:["🕘","История","#/history","#94a3b8"],rules:["⚑","Инструкции","#/rules","#fb7185"],mpz:["📦","Остатки МПЗ","#/mpz","#fbbf24"],map:["🗺","Карта склада","#/map","#2dd4bf"],find:["🔎","Поиск","#/find","#93c5fd"],
+ tools:["🧰","Инструменты","#/tools","#c4b5fd"],backup:["💾","Резервные копии","#/backup","#67e8f9"],users:["👥","Пользователи","#/users","#fda4af"],ureg:["📗","Сводный отчёт прихода","#/ureg","#86efac"],
+ zreg:["📒","Реестр заявок","#/zreg","#fcd34d"],fstock:["🧮","Фактический остаток","#/fstock","#5eead4"],leftovers:["📦","Невыданное по заявкам","#/leftovers","#fdba74"],ship:["🚚","Отгрузки","#/home","#60a5fa"],
+ ai:["🤖","AI-помощник","cmd","#e879f9"],home:["⌂","Классическая главная","#/home","#cbd5e1"],walk:["🚶","Обход склада","#/walk","#4ade80"],report:["📈","Отчёт за день","#/report","#fca5a5"],bc:["📣","Сообщение всем","#/bc","#fde68a"],fields:["🧩","Поля форм","#/fields","#d8b4fe"]};
+const DT_DEF=["requests","receive","skk","resources","inbox","topics"];
+const DPAR={request:"requests",receipt:"receive",upd:"skk",updedit:"skk",skkact:"skk",skkactedit:"skk",topic:"topics"};
+function dtOk(k){if(!DTILE[k])return false;if(["users","fields","bc","backup"].includes(k))return can.admin();if(k==="pult"||k==="ai")return cmdOk();if(role()==="viewer")return !["inbox","walk","bc"].includes(k);return true}
+const p2=n=>(n<10?"0":"")+n;
+const dkey=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+const DWD=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"],DMN=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
+const DHOL={"01-01":1,"01-02":1,"01-03":1,"01-04":1,"01-05":1,"01-06":1,"01-07":1,"01-08":1,"02-23":1,"03-08":1,"05-01":1,"05-09":1,"06-12":1,"11-04":1};
+const DEVC={res:"#38bdf8",worker:"#a78bfa",req:"#fbbf24",rnote:"#f472b6",note:"#34d399",ship:"#60a5fa",sum:"#94a3b8",hol:"#fb7185"};
+// ---- учёт открытий разделов (копится на телефоне, уходит на сервер пачкой) ----
+const dhKey=()=>"vs_dash_hits_"+(S.user?S.user.id:"");
+function dhGet(){try{return JSON.parse(localStorage.getItem(dhKey())||"{}")||{}}catch(_){return {}}}
+function dshHit(p){if(!dshOk())return;const k=DPAR[p]||p;if(!k||k==="dash"||!/^[a-z]{2,12}$/.test(k))return;
+  const H=dhGet();H[k]=(H[k]||0)+1;try{localStorage.setItem(dhKey(),JSON.stringify(H))}catch(_){}
+  clearTimeout(DSH.ht);DSH.ht=setTimeout(dshFlush,3000)}
+async function dshFlush(){const H=dhGet();if(!Object.keys(H).length)return;
+  try{localStorage.setItem(dhKey(),"{}");await api("POST","/api/vs/dash/hit",{h:H,tz:new Date().getTimezoneOffset()})}
+  catch(_){const N=dhGet();Object.keys(H).forEach(k=>N[k]=(N[k]||0)+H[k]);try{localStorage.setItem(dhKey(),JSON.stringify(N))}catch(_){}}}
+function dshHello(){const h=new Date().getHours();return h<5?"Доброй ночи":h<12?"Доброе утро":h<18?"Добрый день":"Добрый вечер"}
+function dshClock(){const d=new Date();return d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"})+" · "+d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}
+async function vDash(id,changed){
+  if(!dshOk()){location.hash="#/home";return}
+  if(changed&&$("#dsh")){dshTilesPaint();dshAlerts();return}
+  const nm=(S.user.name||S.user.username||"").split(" ")[0];
+  if(!DSH.m){const t=new Date();DSH.m=t.getFullYear()+"-"+p2(t.getMonth()+1);DSH.sel=dkey(t)}
+  $("#main").innerHTML=`<div class="dsh" id="dsh">
+   <div class="dtop"><div><div class="dhi">${dshHello()}${nm?", "+esc(nm):""}!</div><div class="dsub" id="dclk">${esc(dshClock())}</div></div><div class="dsp"></div>
+    <div class="dwxc" id="dwxc" role="button" tabindex="0" title="Погода">☁ …</div>
+    ${cmdOk()?`<button class="dcmd" id="dcmd" type="button">⚡ Команда или вопрос помощнику…</button>`:""}</div>
+   ${BC.last?`<div class="dbc">💬 <i>${esc(BC.last.text)}</i> <span class="dm">— ${esc(BC.last.author_name||"")}, ${dt(BC.last.created)}</span></div>`:""}
+   ${can.write()?`<div class="dqa"><button type="button" class="dqb" id="dqRecv">＋ Новая приёмка</button><button type="button" class="dqb" id="dqReq">＋ Новая заявка</button><button type="button" class="dqb" id="dqMorn">☀ Утро на складе</button></div>`:""}
+   <div class="dalr" id="dalr"></div>
+   <div class="dh"><b>Чаще всего открываете</b><a class="dm" href="javascript:void 0" id="dwhy">почему так?</a></div>
+   <div class="dtiles" id="dtiles"></div>
+   <div class="dgrid">
+    <section class="gl dwx" id="dwx"><h3>☁ Погода</h3><div class="dm">Загрузка прогноза…</div></section>
+    <section class="gl dcal" id="dcal"></section>
+    <section class="gl dorg" id="dorg"><h3>🗂 Органайзер</h3><div class="dm">Загрузка…</div></section>
+    <section class="gl dtr" id="dtr"></section>
+   </div>
+   <div class="dfoot"><a href="#/home">⌂ Классическая главная — отгрузки, согласования, открытые приёмки</a>${can.manage()?` · <a href="javascript:void 0" id="dcfg">⚙ Погода: место и ветер для кранов</a>`:""}</div></div>`;
+  dshTilesPaint();dshAlerts();dcalPaint();dtrPaint();if(DSH.wx)dwxPaint();if(DSH.zm)dorgPaint();
+  {const c=$("#dcmd");if(c)c.onclick=()=>cmdOpen();const a=$("#dqRecv");if(a)a.onclick=()=>tunRecv();const b=$("#dqReq");if(b)b.onclick=()=>tunReq();const m=$("#dqMorn");if(m)m.onclick=()=>tunMorning()}
+  $("#dwxc").onclick=$("#dwxc").onkeydown=ev=>{if(ev.type==="keydown"&&ev.key!=="Enter")return;const w=$("#dwx");if(w)w.scrollIntoView({behavior:"smooth",block:"start"})};
+  $("#dwhy").onclick=dshWhy;{const c=$("#dcfg");if(c)c.onclick=dshCfg}
+  clearInterval(DSH.ck);DSH.ck=setInterval(()=>{const c=$("#dclk");if(!c){clearInterval(DSH.ck);return}c.textContent=dshClock()},20000);
+  await dshFlush();
+  const pr=[api("GET","/api/vs/dash").then(j=>{DSH.rank=j.rank||[];DSH.days=j.days||60;DSH.cfg=j.cfg;DSH.ai=!!j.ai;DSH.pult=j.pult;dshTilesPaint();dshAlerts();dtrPaint(true)}).catch(e=>{DSH.rank=DSH.rank||[];dshTilesPaint()}),
+    dwxLoad(),dcalLoad(),zmLoad().then(l=>{DSH.zm=l;dorgPaint()}).catch(()=>{})];
+  await Promise.all(pr);
+}
+function dtNum(k){const P=DSH.pult||{};
+  if(k==="requests"){const R=S.data.requests||[];const o=R.filter(x=>x.status==="open"&&!rqMail(x)).length,m=R.filter(x=>x.status==="open"&&rqMail(x)).length;return [o,"открытых"+(m?` · +${m} на почте`:"")]}
+  if(k==="receive"){const R=S.data.receipts||[];return [R.filter(x=>x.status==="in_progress").length,"приёмок в работе"]}
+  if(k==="resources"){let f=0,n=0;(S.data.resources||[]).forEach(r=>{if(r.category!=="crane")return;n++;if(resInfo(r).st==="free")f++});return [n?f+"/"+n:"—","кранов свободно"]}
+  if(k==="inbox"&&P.inb)return [P.inb.ready||0,"ждут подтверждения"+(P.inb.fresh?` · ${P.inb.fresh} новых`:"")];
+  if(k==="ship"){const L=(S.data.shipments||[]).filter(s=>s.status==="preparing"||s.status==="sent");return [L.length,"готовятся / в пути"]}
+  if(k==="pult"&&P.mail)return [P.mail.n,"заявок на почте"];
+  if(k==="leftovers")return [null,"не выдано при закрытии"];
+  return [null,""]}
+function dshTilesPaint(){const box=$("#dtiles");if(!box)return;
+  const R=(DSH.rank||[]).filter(x=>dtOk(x.k));const keys=R.slice(0,6).map(x=>x.k);
+  DT_DEF.forEach(k=>{if(keys.length<6&&!keys.includes(k)&&dtOk(k))keys.push(k)});
+  const by={};R.forEach(x=>by[x.k]=x);
+  box.innerHTML=keys.map((k,i)=>{const t=DTILE[k],u=by[k],[n,s]=dtNum(k);
+    const us=u?[u.opens?`открыто ${u.opens}`:"",u.acts?`действий ${u.acts}`:""].filter(Boolean).join(" · "):"";
+    return `<div class="dti" style="--c:${t[3]}" data-dt="${k}" role="button" tabindex="0" aria-label="${esc(t[1])}"><div class="ic">${t[0]}</div>
+     <div>${n!=null?`<div class="n">${esc(n)}</div>`:""}<div class="t">${esc(t[1])}</div>${s?`<div class="s">${esc(s)}</div>`:""}<div class="u">${us?esc(us)+" за "+DSH.days+" дн.":DSH.rank?"по умолчанию":""}</div></div></div>`}).join("");
+  box.querySelectorAll("[data-dt]").forEach(el=>{const go=()=>{const h=DTILE[el.dataset.dt][2];if(h==="cmd")cmdOpen();else location.hash=h};el.onclick=go;el.onkeydown=e=>{if(e.key==="Enter")go()}})}
+function dshAlerts(){const box=$("#dalr");if(!box)return;const A=[];
+  const aps=(S.data.approvals||[]).filter(a=>can.manage()&&(a.approver_role!=="admin"||can.admin()));
+  if(aps.length)A.push(["r","#/home",`⚖ Ждут вашего решения: ${aps.length}`]);
+  const P=DSH.pult||{};if(P.inb&&P.inb.ready)A.push(["","#/inbox",`📥 Папки: ждут подтверждения ${P.inb.ready}`]);
+  if((S.data.debt||[]).length)A.push(["","#/requests",`✍ Без подписей: ${(S.data.debt||[]).length}`]);
+  const W=DSH.wx&&DSH.wx.days&&DSH.wx.days.find(d=>d.crane==="stop");if(W){const td=dkey(new Date());A.push(["r","",`⛔ Ветер — краны стоп: ${W.d===td?"сегодня":esc(dshDay(W.d))} (порывы ${W.g} м/с)`])}
+  box.innerHTML=A.map(a=>`<a class="${a[0]}" href="${a[1]||"javascript:void 0"}" ${a[1]?"":'data-wxgo="1"'}>${a[2]}</a>`).join("");
+  box.querySelectorAll("[data-wxgo]").forEach(a=>a.onclick=()=>{const w=$("#dwx");if(w)w.scrollIntoView({behavior:"smooth"})});
+  box.querySelectorAll('a[href="#/requests"]').forEach(a=>a.addEventListener("click",()=>{RQ.status="debt"}))}
+function dshWhy(){const R=(DSH.rank||[]).filter(x=>dtOk(x.k));
+  modal(`<h3>Почему такой порядок</h3><div class="muted">Считаю по вашей истории за ${DSH.days} дней: каждое ваше действие в разделе (выдача, приёмка, проверка УПД…) — 2 балла, каждое открытие раздела — 1 балл (открытия старше 14 дней — 0,5). Открытия считаются с версии 1.9.68, действия — из журнала за всё это время.</div>
+   ${R.length?`<div class="tw" style="margin-top:10px"><table><tr><th>Раздел</th><th>Открытий</th><th>Действий</th><th>Баллы</th></tr>${R.map(x=>`<tr><td>${DTILE[x.k][0]} ${esc(DTILE[x.k][1])}</td><td class="r">${x.opens}</td><td class="r">${x.acts}</td><td class="r"><b>${x.score}</b></td></tr>`).join("")}</table></div>`:`<div class="empty">Пока нет истории — показаны основные разделы.</div>`}
+   <div class="row" style="margin-top:14px"><button class="btn grow" data-close>Закрыть</button></div>`)}
+function dshCfg(){const c=DSH.cfg||{};
+  modal(`<h3>⚙ Погода на дашборде</h3><div class="muted">Место стройки — для прогноза. Порог ветра — из паспорта крана (порывы на высоте 10 м).</div>
+   <label class="f" for="dcpl">Место</label><input id="dcpl" value="${esc(c.place||"")}">
+   <div class="row"><div class="grow"><label class="f" for="dcla">Широта</label><input id="dcla" inputmode="decimal" value="${esc(c.lat!=null?c.lat:"")}"></div><div class="grow"><label class="f" for="dclo">Долгота</label><input id="dclo" inputmode="decimal" value="${esc(c.lon!=null?c.lon:"")}"></div></div>
+   <label class="f" for="dccr">Краны: стоп при порывах от, м/с</label><input id="dccr" inputmode="decimal" value="${esc(c.crane_ms||15)}">
+   <div class="row" style="margin-top:14px"><button class="btn p grow" id="dcok">Сохранить</button><button class="btn" data-close>Отмена</button></div>`,
+  box=>{$("#dcok",box).onclick=e=>act(e.target,async()=>{const j=await api("POST","/api/vs/dash/config",{place:$("#dcpl",box).value,lat:$("#dcla",box).value,lon:$("#dclo",box).value,crane_ms:$("#dccr",box).value});
+    DSH.cfg=j.cfg;closeModal();await dwxLoad(true)},"Сохранено")})}
+// ---- погода ----
+const wdir=d=>d==null?"":["С","СВ","В","ЮВ","Ю","ЮЗ","З","СЗ"][Math.round(d/45)%8];
+const warr=d=>d==null?"":`<span class="wxa" style="transform:rotate(${d}deg)" title="ветер ${wdir(d)}">↓</span>`;
+function dshDay(d){const x=new Date(d+"T12:00:00");return DWD[(x.getDay()+6)%7]+" "+x.getDate()+"."+p2(x.getMonth()+1)}
+async function dwxLoad(force){try{const j=await api("GET","/api/vs/dash/wx"+(force?"?force=1":""));if(j&&j.none){DSH.wxErr=j.err||"Прогноз не получен";if(!DSH.wx||force)DSH.wx=null}else{DSH.wx=j;DSH.wxErr=""}}catch(e){DSH.wxErr=e.message||String(e)}dwxPaint();dshAlerts();dcalPaint()}
+function wxCrane(st,g,lim){return st==="stop"?`<div class="wxc stop">⛔ Краны: СТОП — порывы ${g} м/с (порог ${lim})</div>`:st==="warn"?`<div class="wxc warn">⚠ Краны: осторожно — порывы до ${g} м/с (порог ${lim})</div>`:`<div class="wxc ok">🏗 Краны: можно — порывы до ${g==null?"—":g} м/с</div>`}
+function dwxPaint(){const box=$("#dwx"),chip=$("#dwxc");const w=DSH.wx;
+  if(!w){if(box)box.innerHTML=`<h3>☁ Погода</h3><div class="dm">${esc(DSH.wxErr||"Загрузка прогноза…")}</div>${DSH.wxErr?`<button class="btn sm" id="dwxr" style="margin-top:8px">↻ Повторить</button>`:""}`;if(chip)chip.textContent="☁ —";{const r=$("#dwxr");if(r)r.onclick=()=>dwxLoad(true)}return}
+  const n=w.now||{},lim=w.crane_ms||15;
+  if(chip)chip.innerHTML=`${n.ic||"☁"} ${n.t!=null?Math.round(n.t)+"°":"—"} · порывы ${n.g!=null?Math.round(n.g):"—"} м/с ${n.crane==="stop"?"· ⛔":n.crane==="warn"?"· ⚠":"· 🏗 ок"}`;
+  if(!box)return;
+  const D=w.days||[],mn=Math.min(...D.map(d=>d.tmin).filter(x=>x!=null)),mx=Math.max(...D.map(d=>d.tmax).filter(x=>x!=null)),rg=Math.max(1,mx-mn);
+  const ag=w.agree>=80?"высокое":w.agree>=55?"среднее":"низкое";
+  box.innerHTML=`<h3>☁ Погода · ${esc(w.place||"")}<span class="dsp"></span><button class="gbtn" id="dwxr" title="Обновить">↻</button></h3>
+   <div class="wxn"><div class="ic">${n.ic||"☁"}</div><div><div class="t">${n.t!=null?Math.round(n.t)+"°":"—"}</div><div class="dm">${esc(n.tx||"")}${n.fl!=null?` · ощущается ${Math.round(n.fl)}°`:""}</div></div></div>
+   <div class="wxk"><div>Ветер <b>${n.w!=null?n.w:"—"} м/с</b> ${warr(n.dir)} ${wdir(n.dir)}</div><div>Порывы <b>${n.g!=null?n.g:"—"} м/с</b>${n.gx!=null&&n.gx>n.g+1?` <span class="dm">(до ${n.gx} по одной из моделей)</span>`:""}</div>
+    <div>Осадки <b>${n.p!=null?n.p:0} мм/ч</b>${n.pp!=null?` · ${n.pp}%`:""}</div><div>Влажность <b>${n.hu!=null?Math.round(n.hu)+"%":"—"}</b> · облачность ${n.cl!=null?n.cl+"%":"—"}</div></div>
+   ${wxCrane(n.crane,n.gx!=null&&n.crane!=="ok"?Math.max(n.g||0,n.gx):n.g,lim)}${n.bora?`<div class="wxc warn">🌬 Возможна бора — северо-восточный ветер с сильными порывами</div>`:""}
+   <div class="ogh">По часам</div><div class="wxh">${(w.hours||[]).slice(0,24).map((h,i)=>`<div><span class="dm">${i?h.h.slice(0,2):"сейчас"}</span><span class="i">${h.ic}</span><b>${h.t!=null?Math.round(h.t)+"°":"—"}</b>${h.p>=0.1?`<span style="color:#7dd3fc">${h.p} мм</span>`:`<span class="dm">${h.pp!=null&&h.pp>0?h.pp+"%":"&nbsp;"}</span>`}<span class="g ${h.g>=lim?"s":h.g>=lim*.75?"w":""}">💨${h.g!=null?Math.round(h.g):"—"}</span></div>`).join("")}</div>
+   <div class="ogh">8 дней</div>${D.map((d,i)=>`<div class="wxd"><span>${i===0?"Сегодня":esc(dshDay(d.d))}</span><span style="font-size:20px" title="${esc(d.tx)}">${d.ic}</span>
+     <span class="wxr"><span class="dm">${d.tmin}°</span><span class="wxbar"><i style="left:${(d.tmin-mn)/rg*100}%;width:${Math.max(6,(d.tmax-d.tmin)/rg*100)}%"></i></span><b>${d.tmax}°</b></span>
+     <span class="dm" style="text-align:right">${d.p>=0.2?`💧${d.p} `:""}💨${Math.round(d.g)}${d.crane==="stop"?` <b style="color:#fca5a5">⛔</b>`:d.crane==="warn"?" ⚠":""}${d.bora?" 🌬":""}</span></div>`).join("")}
+   <div class="wxm"><span>Согласие моделей: <b>${w.agree}%</b> (${ag})</span>${(w.models||[]).map(m=>`<span title="${esc(m.name)}: сейчас ${m.t}°, порывы ${m.g} м/с">${esc(m.name.split(" ")[0])} ${m.t!=null?m.t+"°":"—"}</span>`).join("")}</div>
+   <div class="dm" style="margin-top:6px">Медиана ${(w.models||[]).length} прогнозных моделей для точки ${esc(w.lat)}, ${esc(w.lon)} · обновлено ${tm(w.at)}${w.stale?" · ⚠ сервер прогноза не ответил, показан прошлый":""} · Open-Meteo</div>`;
+  $("#dwxr").onclick=()=>{box.querySelector("h3").insertAdjacentHTML("beforeend",'<span class="dm"> …</span>');dwxLoad(true)}}
+// ---- календарь ----
+function dcalRange(){const [y,m]=DSH.m.split("-").map(Number);const f=new Date(y,m-1,1);const s=new Date(y,m-1,1-((f.getDay()+6)%7));const e=new Date(s);e.setDate(s.getDate()+41);return [s,e]}
+async function dcalLoad(force){const mk=DSH.m;if(!force&&DSH.cal[mk]&&Date.now()-(DSH.calAt[mk]||0)<60000){dcalPaint();return}
+  const [s,e]=dcalRange();try{const j=await api("GET",`/api/vs/dash/cal?from=${dkey(s)}&to=${dkey(e)}&tz=${new Date().getTimezoneOffset()}`);DSH.cal[mk]=j.events||[];DSH.calAt[mk]=Date.now()}catch(err){DSH.cal[mk]=DSH.cal[mk]||[];DSH.calErr=err.message}
+  dcalPaint();dorgPaint()}
+function dcalPaint(){const box=$("#dcal");if(!box)return;const [y,m]=DSH.m.split("-").map(Number);const [s]=dcalRange();const td=dkey(new Date());
+  const E=DSH.cal[DSH.m]||[],byD={};E.forEach(e=>(byD[e.d]=byD[e.d]||[]).push(e));
+  const W={};((DSH.wx&&DSH.wx.days)||[]).forEach(d=>W[d.d]=d);
+  let cells="";for(let i=0;i<42;i++){const d=new Date(s);d.setDate(s.getDate()+i);const k=dkey(d),L=byD[k]||[],wk=(d.getDay()+6)%7,hol=DHOL[k.slice(5)];
+    const kinds=[...new Set(L.map(e=>e.k==="res"&&e.cat==="worker"?"worker":e.k))].slice(0,4);
+    cells+=`<button type="button" data-cd="${k}" class="${d.getMonth()!==m-1?"o ":""}${wk>4||hol?"we ":""}${k===td?"td ":""}${k===DSH.sel?"sel":""}" aria-label="${d.getDate()} ${DMN[d.getMonth()]}${L.length?", событий "+L.length:""}">
+      <span>${d.getDate()}</span>${W[k]?`<span class="wi">${W[k].crane==="stop"?"⛔":W[k].ic}</span>`:""}<span class="dt">${kinds.map(c=>`<i style="--c:${DEVC[c]}"></i>`).join("")}</span></button>`}
+  const sd=DSH.sel,sl=(byD[sd]||[]).slice(),sw=W[sd],sx=new Date(sd+"T12:00:00");
+  if(DHOL[sd.slice(5)])sl.unshift({k:"hol",ti:"🎉 Праздничный день (ТК РФ, ст. 112)",s:"",t:""});
+  box.innerHTML=`<h3>📅 Календарь</h3><div class="cgh"><button type="button" id="dcp" aria-label="Предыдущий месяц">‹</button><b>${DMN[m-1]} ${y}</b><button type="button" id="dcn" aria-label="Следующий месяц">›</button><button type="button" id="dct">Сегодня</button></div>
+   <div class="cgw">${DWD.map(w=>`<div>${w}</div>`).join("")}</div><div class="cgd">${cells}</div>
+   <div class="cday"><div class="ogh">${sx.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"})}</div>
+    ${sw?`<div class="dm" style="margin-top:4px">${sw.ic} ${esc(sw.tx||"")} ${sw.tmin}…${sw.tmax}° · порывы до ${sw.g} м/с${sw.p>=0.2?" · осадки "+sw.p+" мм":""} · ${sw.crane==="stop"?"⛔ краны стоп":sw.crane==="warn"?"⚠ краны — осторожно":"🏗 краны можно"}${sw.sr?" · ☀ "+sw.sr+"–"+sw.ss:""}</div>`:""}
+    ${sl.length?sl.map(e=>`<${e.h?`a href="${e.h}"`:"div"} class="cev" style="--c:${DEVC[e.k==="res"&&e.cat==="worker"?"worker":e.k]||"#94a3b8"}">${e.t?`<span class="dm">${esc(e.t)}${e.t2?"–"+esc(e.t2):""}</span> `:""}<b>${esc(e.ti)}</b>${e.s?`<small>${esc(e.s)}</small>`:""}</${e.h?"a":"div"}>`).join(""):`<div class="dm" style="margin-top:6px">Ничего не запланировано.</div>`}
+    <button type="button" class="gbtn" id="dcadd" style="margin-top:8px">＋ Дело на этот день</button></div>
+   <div class="dleg">${[["res","Краны/техника"],["worker","Люди"],["req","Получение по заявке"],["ship","Отгрузки"],["note","Мои дела"],["rnote","Напоминания"],["sum","Итог дня"]].map(x=>`<span><i style="--c:${DEVC[x[0]]}"></i>${x[1]}</span>`).join("")}</div>`;
+  const mv=dm=>{const [yy,mm]=DSH.m.split("-").map(Number);const d=new Date(yy,mm-1+dm,1);DSH.m=d.getFullYear()+"-"+p2(d.getMonth()+1);DSH.sel=DSH.m===dkey(new Date()).slice(0,7)?dkey(new Date()):DSH.m+"-01";dcalPaint();dcalLoad()};
+  $("#dcp").onclick=()=>mv(-1);$("#dcn").onclick=()=>mv(1);
+  $("#dct").onclick=()=>{const t=new Date();DSH.m=t.getFullYear()+"-"+p2(t.getMonth()+1);DSH.sel=dkey(t);dcalPaint();dcalLoad()};
+  box.querySelectorAll("[data-cd]").forEach(b=>b.onclick=()=>{const k=b.dataset.cd;DSH.sel=k;if(k.slice(0,7)!==DSH.m){DSH.m=k.slice(0,7);dcalLoad()}dcalPaint()});
+  $("#dcadd").onclick=()=>{const i=$("#dorgd"),t=$("#dorgt");if(i)i.value=DSH.sel+"T09:00";if(t){t.focus();t.scrollIntoView({behavior:"smooth",block:"center"})}}}
+// ---- органайзер (дела = «📝 Заметки», общие с телефоном) ----
+function dorgPaint(){const box=$("#dorg");if(!box)return;const L=(DSH.zm||[]).filter(x=>x&&!x.del&&!x.done);const now=Date.now(),td=dkey(new Date()),wk=now+7*864e5;
+  const G={over:[],today:[],soon:[],later:[],none:[]};
+  L.forEach(x=>{const t=x.remind?Date.parse(x.remind):NaN;if(isNaN(t))G.none.push(x);else if(t<now)G.over.push(x);else if(dkey(new Date(t))===td)G.today.push(x);else if(t<wk)G.soon.push(x);else G.later.push(x)});
+  Object.values(G).forEach(a=>a.sort((p,q)=>(p.remind||p.at||"").localeCompare(q.remind||q.at||"")));
+  const ag=((DSH.cal[td.slice(0,7)]||[]).filter(e=>e.d===td&&e.k!=="sum"&&e.k!=="note"));
+  const row=(x,cls)=>`<div class="otd"><input type="checkbox" data-zd="${esc(x.id)}" aria-label="Сделано"><div class="x">${esc(String(x.text||"").slice(0,300))}${x.remind?`<small class="${cls||""}">${cls==="r"?"просрочено · ":""}${esc(dt(x.remind))}</small>`:""}</div></div>`;
+  const grp=(k,t,cls)=>G[k].length?`<div class="ogh">${t} · ${G[k].length}</div>${G[k].slice(0,6).map(x=>row(x,cls)).join("")}${G[k].length>6?`<div class="dm">и ещё ${G[k].length-6}</div>`:""}`:"";
+  box.innerHTML=`<h3>🗂 Органайзер<span class="dsp"></span><a class="dm" href="/zametki/" target="_blank" rel="noopener">все заметки ↗</a></h3>
+   ${ag.length?`<div class="ogh">Сегодня по складу · ${ag.length}</div>${ag.slice(0,4).map(e=>`<a class="cev" href="${e.h||"javascript:void 0"}" style="--c:${DEVC[e.k==="res"&&e.cat==="worker"?"worker":e.k]}">${e.t?`<span class="dm">${esc(e.t)}</span> `:""}<b>${esc(e.ti)}</b></a>`).join("")}${ag.length>4?`<div class="dm">и ещё ${ag.length-4} — в календаре</div>`:""}`:""}
+   <form id="dorgf" class="dorgf"><input id="dorgt" placeholder="Новое дело: позвонить поставщику…" autocomplete="off" maxlength="500"><button class="btn p" type="submit" aria-label="Добавить">＋</button>
+    <input id="dorgd" type="datetime-local" aria-label="Когда напомнить" title="Когда (необязательно)"></form>
+   ${grp("over","Просрочено","r")}${grp("today","Сегодня")}${grp("soon","На неделе")}${grp("later","Позже")}${grp("none","Без срока")}
+   ${L.length?"":`<div class="dm" style="margin-top:8px">Дел нет. Добавьте первое — оно появится и в «📝 Заметки» на телефоне.</div>`}${ZMS.local?"":`<div class="dm" style="margin-top:6px">⚠ ${esc(ZMS.msg)}</div>`}`;
+  $("#dorgf").onsubmit=async ev=>{ev.preventDefault();const t=$("#dorgt").value.trim();if(!t){toast("Напишите, что сделать","err");return}const d=$("#dorgd").value;
+    const it={id:"d"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),text:t,at:new Date().toISOString(),done:false,done_at:"",remind:d?new Date(d).toISOString():"",fired:false,edited:"",u:Date.now(),del:false};
+    const l=zmLocal();l.push(it);zmPut(l);DSH.zm=l;dorgPaint();
+    try{const j=await api("POST","/api/vs/zametki/sync",{items:l});if(Array.isArray(j.items)){zmPut(j.items);DSH.zm=j.items}toast("Дело добавлено","ok")}catch(e){toast("Сохранено в телефоне, на сервер уйдёт позже","err")}
+    dorgPaint();if(it.remind)dcalLoad(true)};
+  box.querySelectorAll("[data-zd]").forEach(c=>c.onchange=async()=>{await zmDone(c.dataset.zd);DSH.zm=zmLocal();dorgPaint();dcalLoad(true)})}
+// ---- переводчик ----
+const DTL={ru:["🇷🇺","Русский"],sr:["🇷🇸","Српски / Srpski"],en:["🇬🇧","English"],uz:["🇺🇿","O‘zbek"],tg:["🇹🇯","Тоҷикӣ"],ky:["🇰🇬","Кыргызча"]};
+const DPI={ru:1,uz:2,tg:3,ky:4,sr:5,en:6};
+function dtrState(){if(!DSH.tr){let o={};try{o=JSON.parse(localStorage.getItem("vs_dash_tr")||"{}")||{}}catch(_){}DSH.tr={from:DTL[o.from]?o.from:"ru",to:DTL[o.to]?o.to:"sr",q:"",out:"",via:"",alt:[]}}return DSH.tr}
+function dtrBook(q,from,to){const fi=DPI[from],ti=DPI[to],R=[];if(!q.trim())return R;
+  PH.forEach(p=>{if(wmatch(q,p[fi]))R.push([p[fi],p[ti]])});GL.forEach(g=>{if(wmatch(q,g[fi-1]))R.push([g[fi-1],g[ti-1]])});return R.slice(0,6)}
+function dtrPaint(keep){const box=$("#dtr");if(!box)return;const T=dtrState();if(keep&&$("#dtrq"))T.q=$("#dtrq").value;
+  const opt=s=>Object.keys(DTL).map(k=>`<option value="${k}" ${k===s?"selected":""}>${DTL[k][0]} ${DTL[k][1]}</option>`).join("");
+  box.innerHTML=`<h3>🗣 Переводчик<span class="dsp"></span><span class="dm">${DSH.ai?"Yandex AI":"разговорник"}</span></h3>
+   <div class="trr"><select id="dtrf" aria-label="С языка">${opt(T.from)}</select><button type="button" class="gbtn" id="dtrs" aria-label="Поменять языки">⇄</button><select id="dtrt" aria-label="На язык">${opt(T.to)}</select></div>
+   <textarea id="dtrq" placeholder="Текст или фраза: «Где разгрузить арматуру?»" style="margin-top:8px;min-height:70px">${esc(T.q)}</textarea>
+   <div class="dtrb"><button class="btn p" id="dtrg" type="button">Перевести</button><button class="btn" id="dtrv" type="button" title="Озвучить" aria-label="Озвучить">🔊</button><button class="btn" id="dtrb" type="button" title="Показать крупно" aria-label="Показать крупно">🔍</button><button class="btn" id="dtrc" type="button" title="Копировать" aria-label="Копировать">⧉</button></div>
+   <div class="trout" id="dtro">${T.out?esc(T.out):`<span class="dm">Перевод появится здесь</span>`}</div>
+   <div class="dm" id="dtrn" style="margin-top:4px">${esc(T.via)}</div>
+   ${T.alt&&T.alt.length?`<div class="ogh">Из разговорника</div>${T.alt.map((a,i)=>`<a class="cev" href="javascript:void 0" data-tra="${i}" style="--c:#34d399"><b>${esc(a[1])}</b><small>${esc(a[0])}</small></a>`).join("")}`:""}`;
+  const save=()=>{try{localStorage.setItem("vs_dash_tr",JSON.stringify({from:T.from,to:T.to}))}catch(_){}};
+  $("#dtrf").onchange=()=>{T.from=$("#dtrf").value;if(T.from===T.to)T.to=T.from==="ru"?"sr":"ru";save();T.q=$("#dtrq").value;dtrPaint()};
+  $("#dtrt").onchange=()=>{T.to=$("#dtrt").value;if(T.from===T.to)T.from=T.to==="ru"?"sr":"ru";save();T.q=$("#dtrq").value;dtrPaint()};
+  $("#dtrs").onclick=()=>{const f=T.from;T.from=T.to;T.to=f;if(T.out){T.q=T.out;T.out=""}else T.q=$("#dtrq").value;T.alt=[];T.via="";save();dtrPaint()};
+  $("#dtrq").onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey))$("#dtrg").click()};
+  $("#dtrg").onclick=e=>act(e.target,async()=>{T.q=$("#dtrq").value.trim();if(!T.q)throw new Error("Напишите текст для перевода");T.alt=dtrBook(T.q,T.from,T.to);T.out="";T.via="";
+    if(DSH.ai){try{const j=await api("POST","/api/vs/dash/tr",{text:T.q,from:T.from,to:T.to});T.out=j.text;T.via="Перевёл Yandex AI — проверьте числа и названия"}catch(err){T.via="Yandex не ответил: "+err.message}}
+    if(!T.out&&T.alt.length){T.out=T.alt[0][1];T.via=(T.via?T.via+". ":"")+"Из встроенного разговорника"}
+    if(!T.out)T.via=(T.via?T.via+". ":"")+(DSH.ai?"Фразы нет в разговорнике.":"Yandex не подключён («Инструменты» → «AI-помощник»), а в разговорнике такой фразы нет.");
+    dtrPaint()});
+  $("#dtrv").onclick=()=>{const t=T.out||$("#dtrq").value;if(!t)return;if(!langSay(t,T.out?T.to:T.from))toast("На этом телефоне нет голоса для этого языка","err")};
+  $("#dtrb").onclick=()=>{if(T.out)langBig(T.out,T.q);else toast("Сначала переведите","err")};
+  $("#dtrc").onclick=()=>{if(!T.out)return;try{navigator.clipboard.writeText(T.out);toast("Скопировано","ok")}catch(_){toast("Не удалось скопировать","err")}};
+  box.querySelectorAll("[data-tra]").forEach(a=>a.onclick=()=>{const x=T.alt[+a.dataset.tra];T.out=x[1];T.via="Из встроенного разговорника";dtrPaint()})}
 </script>
 </body>
 </html>
