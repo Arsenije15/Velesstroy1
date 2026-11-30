@@ -35,9 +35,9 @@ function findFree(app, item, razdel) {
   const need = String(item.name).split(/[^A-Za-zА-Яа-яЁёČĆŠŽĐčćšžđ]+/).filter((w) => w.length >= 3).length;   // слов в запросе (без дублей транслита)
   const P = {}; const like = (vars.length ? vars : words.slice(0, 2)).map((w, i) => { P["w" + i] = "%" + w + "%"; return "search_lc LIKE {:w" + i + "}"; }).join(" OR ");
   const R = rows(app, "SELECT id, COALESCE(pid,'') AS pid, COALESCE(name_proj,'') AS np, COALESCE(name_1c,'') AS n1, COALESCE(name_supp,'') AS ns, COALESCE(code,'') AS code, COALESCE(object,'') AS obj, COALESCE(subobject,'') AS sub, " +
-    "COALESCE(unit,'') AS unit, COALESCE(qty,0) AS qty, COALESCE(qty_delivered,0) AS dlv, COALESCE(stage,'') AS st, COALESCE(supplier,'') AS sup, COALESCE(torg,'') AS torg, COALESCE(torg_date,'') AS td FROM oper_rows " +
+    "COALESCE(unit,'') AS unit, COALESCE(qty,0) AS qty, COALESCE(unit_c,'') AS uc, COALESCE(qty_c,0) AS qc, COALESCE(qty_delivered,0) AS dlv, COALESCE(stage,'') AS st, COALESCE(supplier,'') AS sup, COALESCE(torg,'') AS torg, COALESCE(torg_date,'') AS td FROM oper_rows " +
     "WHERE COALESCE(pid,'') != '' AND TRIM(COALESCE(torg,'')) != '' AND (" + like + ") LIMIT 3000",
-    { id: "", pid: "", np: "", n1: "", ns: "", code: "", obj: "", sub: "", unit: "", qty: 0.5, dlv: 0.5, st: "", sup: "", torg: "", td: "" }, P);
+    { id: "", pid: "", np: "", n1: "", ns: "", code: "", obj: "", sub: "", unit: "", qty: 0.5, uc: "", qc: 0.5, dlv: 0.5, st: "", sup: "", torg: "", td: "" }, P);
   const rz = cyr(razdel);
   const G = {};
   R.forEach((r) => {
@@ -45,20 +45,43 @@ function findFree(app, item, razdel) {
     if (rz && cyr(r.code + " " + r.obj + " " + r.sub).indexOf(rz) < 0) return;
     const name = r.n1 || r.np || r.ns; const sc = X().score(item.name, [r.np, r.n1, r.ns].join(" "));
     if (sc < Math.max(1, Math.ceil(need / 2) - 0.01)) return;   // половина слов запроса — в названии
-    const k = nk(r.pid); const g = G[k] || (G[k] = { pid: r.pid, name, name_proj: r.np, name_1c: r.n1, code: r.code, unit: r.unit, max: 0, stage: r.st, sups: [], docs: [], score: sc, td: r.td });
-    g.max = n3(g.max + r.qty); if (r.sup && g.sups.indexOf(r.sup) < 0) g.sups.push(r.sup);
+    const k = nk(r.pid); const g = G[k] || (G[k] = { pid: r.pid, name, name_proj: r.np, name_1c: r.n1, code: r.code, unit: r.unit, max: 0, unit_rd: r.unit, max_rd: 0, unit_c: r.uc, max_c: 0, stage: r.st, sups: [], docs: [], score: sc, td: r.td });
+    g.max_rd = n3(g.max_rd + r.qty); g.max_c = n3(g.max_c + r.qc); if (!g.unit_c && r.uc) g.unit_c = r.uc;
+    if (r.sup && g.sups.indexOf(r.sup) < 0) g.sups.push(r.sup);
     require(`${__hooks}/lib1963.js`).docs(r.torg, dmy(r.td)).forEach((d) => { if (g.docs.indexOf(d) < 0) g.docs.push(d); });
     if (sc > g.score) g.score = sc; if (r.td && (!g.td || r.td < g.td)) g.td = r.td;
   });
   const keys = Object.keys(G); if (!keys.length) return { cands: [], words };
   // уже заявлено по PID (все заявки, кроме отменённых) — у склада Велесстрой и у Монтажа
   const ph = keys.map((k, i) => "{:p" + i + "}").join(","); const PP = {}; keys.forEach((k, i) => { PP["p" + i] = k; });
-  const used = {}; rows(app, "SELECT " + NORM("i.rd") + " AS k, SUM(COALESCE(i.qty_ordered,0)) AS q FROM request_items i JOIN requests r ON r.id = i.request WHERE r.status != 'cancelled' AND " + NORM("i.rd") + " IN (" + ph + ") GROUP BY k",
-    { k: "", q: 0.5 }, PP).forEach((x) => { used[x.k] = n3(x.q); });
+  const usedRows = {}; rows(app, "SELECT " + NORM("i.rd") + " AS k, COALESCE(i.unit,'') AS u, SUM(COALESCE(i.qty_ordered,0)) AS q FROM request_items i JOIN requests r ON r.id = i.request WHERE r.status != 'cancelled' AND " + NORM("i.rd") + " IN (" + ph + ") GROUP BY k, u",
+    { k: "", u: "", q: 0.5 }, PP).forEach((x) => { (usedRows[x.k] = usedRows[x.k] || []).push(x); });
   const U = X().normU(item.unit || "");
-  const cands = keys.map((k) => { const g = G[k]; g.used = used[k] || 0; g.free = n3(g.max - g.used); g.unit_ok = !U || !g.unit || X().normU(g.unit) === U; return g; })
+  const cands = keys.map((k) => { const g = G[k]; pickUnit(g, U); g.used = usedIn(usedRows[k] || [], g); g.free = n3(g.max - g.used); g.unit_ok = !U || !g.unit || X().normU(g.unit) === U; return g; })
     .filter((g) => g.free > 0).sort((a, b) => b.score - a.score || (a.td || "9").localeCompare(b.td || "9") || b.free - a.free).slice(0, 40);
   return { cands, words };
+}
+// 1.9.69: в оперативке два количества — по РД (часто в тн) и по контрактации (часто в шт). Берём то, в чём просят;
+// без единицы в запросе — по РД, как раньше; нет единицы РД — по контрактации.
+function pickUnit(g, U) {
+  const nU = (u) => X().normU(u || "");
+  const useC = g.unit_c && g.max_c > 0 && ((U && nU(g.unit_c) === U && nU(g.unit_rd) !== U) || (!g.unit_rd && !U));
+  g.unit = useC ? g.unit_c : g.unit_rd; g.max = useC ? g.max_c : g.max_rd; g.by = useC ? "c" : "rd";
+  g.ratio = g.max_rd > 0 && g.max_c > 0 ? g.max_c / g.max_rd : 0;   // сколько единиц контрактации в одной единице РД
+  g.alt = useC ? (g.unit_rd ? { unit: g.unit_rd, max: g.max_rd } : null) : (g.unit_c && nU(g.unit_c) !== nU(g.unit_rd) ? { unit: g.unit_c, max: g.max_c } : null);
+  return g;
+}
+// уже заявлено — в выбранной единице; заявленное в другой единице пересчитываем через соотношение РД / контрактация
+function usedIn(list, g) {
+  const nU = (u) => X().normU(u || ""); let s = 0;
+  list.forEach((x) => {
+    const u = nU(x.u), q = +x.q || 0;
+    if (!u || u === nU(g.unit)) s += q;
+    else if (g.ratio && g.by === "c" && u === nU(g.unit_rd)) s += q * g.ratio;
+    else if (g.ratio && g.by === "rd" && u === nU(g.unit_c)) s += q / g.ratio;
+    else s += q;
+  });
+  return n3(s);
 }
 function find(app, text, razdel) {
   const p = parseRequest(text, razdel);
@@ -77,18 +100,21 @@ function create(app, a, L, b) {
     const sum = {}; picks.forEach((p) => { const k = nk(p.pid); sum[k] = n3((sum[k] || 0) + p.qty); });
     const items = [];
     Object.keys(sum).forEach((k) => {
-      const R = rows(tx, "SELECT COALESCE(pid,'') AS pid, COALESCE(name_proj,'') AS np, COALESCE(name_1c,'') AS n1, COALESCE(name_supp,'') AS ns, COALESCE(code,'') AS code, COALESCE(unit,'') AS unit, COALESCE(qty,0) AS qty, COALESCE(stage,'') AS st, COALESCE(supplier,'') AS sup, COALESCE(torg,'') AS torg, COALESCE(torg_date,'') AS td FROM oper_rows WHERE " + NORM("pid") + " = {:k} ORDER BY torg_date",
-        { pid: "", np: "", n1: "", ns: "", code: "", unit: "", qty: 0.5, st: "", sup: "", torg: "", td: "" }, { k });
+      const R = rows(tx, "SELECT COALESCE(pid,'') AS pid, COALESCE(name_proj,'') AS np, COALESCE(name_1c,'') AS n1, COALESCE(name_supp,'') AS ns, COALESCE(code,'') AS code, COALESCE(unit,'') AS unit, COALESCE(qty,0) AS qty, COALESCE(unit_c,'') AS uc, COALESCE(qty_c,0) AS qc, COALESCE(stage,'') AS st, COALESCE(supplier,'') AS sup, COALESCE(torg,'') AS torg, COALESCE(torg_date,'') AS td FROM oper_rows WHERE " + NORM("pid") + " = {:k} ORDER BY torg_date",
+        { pid: "", np: "", n1: "", ns: "", code: "", unit: "", qty: 0.5, uc: "", qc: 0.5, st: "", sup: "", torg: "", td: "" }, { k });
       const ok = R.filter((r) => statusOk(r.st) && String(r.torg).trim());
       if (!ok.length) throw new BadRequestError("PID " + k + ": в оперативке нет позиции с УПД и статусом «поставлено / законтрактовано / отгружено».");
-      const max = n3(ok.reduce((s, r) => s + r.qty, 0));
-      const used = rows(tx, "SELECT COALESCE(SUM(COALESCE(i.qty_ordered,0)),0) AS q FROM request_items i JOIN requests r ON r.id = i.request WHERE r.status != 'cancelled' AND " + NORM("i.rd") + " = {:k}", { q: 0.5 }, { k })[0].q || 0;
-      const free = n3(max - used);
-      if (sum[k] > free + 1e-9) throw new BadRequestError("PID " + ok[0].pid + ": свободно " + free + " " + ok[0].unit + ", а выбрано " + sum[k] + " — кто-то уже заявил. Обновите поиск.");
-      const r0 = ok[0]; const D = require(`${__hooks}/lib1963.js`).docs(r0.torg, dmy(r0.td));
       const want = (b.items || []).find((x) => nk(x.pid) === k) || {};
+      // 1.9.69: единица — та, в которой выбрано (по РД или по контрактации: 0,012 тн = 200 шт)
+      const g = { unit_rd: ok[0].unit, max_rd: n3(ok.reduce((s, r) => s + r.qty, 0)), unit_c: (ok.find((r) => r.uc) || {}).uc || "", max_c: n3(ok.reduce((s, r) => s + r.qc, 0)) };
+      pickUnit(g, X().normU(L.str(want.unit)));
+      const max = g.max;
+      const used = usedIn(rows(tx, "SELECT COALESCE(i.unit,'') AS u, COALESCE(SUM(COALESCE(i.qty_ordered,0)),0) AS q FROM request_items i JOIN requests r ON r.id = i.request WHERE r.status != 'cancelled' AND " + NORM("i.rd") + " = {:k} GROUP BY u", { u: "", q: 0.5 }, { k }), g);
+      const free = n3(max - used);
+      if (sum[k] > free + 1e-9) throw new BadRequestError("PID " + ok[0].pid + ": свободно " + free + " " + g.unit + ", а выбрано " + sum[k] + " — кто-то уже заявил. Обновите поиск.");
+      const r0 = ok[0]; const D = require(`${__hooks}/lib1963.js`).docs(r0.torg, dmy(r0.td));
       const doc = L.str(want.doc) && D.indexOf(L.str(want.doc)) >= 0 ? L.str(want.doc) : D[0] || "";
-      items.push({ material: r0.n1 || r0.np || r0.ns, project_name: r0.np, name1c: r0.n1, objcode: r0.code, unit: r0.unit, qty: sum[k], rd: r0.pid, supplier: r0.sup, supply_doc: doc, line: L.str(want.line).slice(0, 300) });
+      items.push({ material: r0.n1 || r0.np || r0.ns, project_name: r0.np, name1c: r0.n1, objcode: r0.code, unit: g.unit, qty: sum[k], rd: r0.pid, supplier: r0.sup, supply_doc: doc, line: L.str(want.line).slice(0, 300) });
     });
     const r = new Record(tx.findCollectionByNameOrId("requests"));
     r.set("number", number); r.set("number_norm", norm);

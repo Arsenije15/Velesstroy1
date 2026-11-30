@@ -43,6 +43,40 @@ def yandex(im, cfg):
         except Exception as e: err = str(e)[:120]
     return None, err
 
+# 1.9.69: размытость (дисперсия Лапласиана на снимке ~1200 px; резкий документ — сотни, размытый — единицы)
+def blur_score(im):
+    import numpy as np
+    g = ImageOps.grayscale(im); k = 1200 / max(g.size)
+    if k < 1: g = g.resize((max(1, int(g.width * k)), max(1, int(g.height * k))), Image.LANCZOS)
+    a = np.asarray(g, dtype=float)
+    if a.shape[0] < 3 or a.shape[1] < 3: return 999, 0
+    lap = -4 * a[1:-1, 1:-1] + a[:-2, 1:-1] + a[2:, 1:-1] + a[1:-1, :-2] + a[1:-1, 2:]
+    return float(lap.var()), float(a.std())
+BLUR_WARN = "Фото размыто — переснимите ближе, ровно и при хорошем свете (часть текста может быть прочитана неверно)."
+def is_blurry(im):
+    v, sd = blur_score(im); return sd > 20 and v < 30
+# 1.9.69: поворот — снимок может быть вверх ногами или боком: считаем уверенно прочитанные слова при 0/90/180/270
+def words_ok(g):
+    f = tempfile.mktemp(suffix=".png"); g.save(f)
+    r = subprocess.run(["tesseract", f, "-", "-l", "rus+eng", "--psm", "6", "tsv"], capture_output=True, text=True, timeout=90); os.remove(f)
+    n = 0
+    for l in r.stdout.splitlines()[1:]:
+        c = l.split("\t")
+        if len(c) < 12: continue
+        try: conf = float(c[10])
+        except Exception: continue
+        if conf >= 60 and len(re.sub(r"[^A-Za-zА-Яа-яЁё0-9]", "", c[11])) >= 3: n += 1
+    return n
+def orient(im):
+    g = ImageOps.grayscale(im); k = 1600 / max(g.size)
+    if k < 1: g = g.resize((max(1, int(g.width * k)), max(1, int(g.height * k))), Image.LANCZOS)
+    best = (words_ok(g), 0)
+    if best[0] >= 15: return im, 0
+    for r in (180, 90, 270):
+        n = words_ok(g.rotate(-r, expand=True))
+        if n > best[0]: best = (n, r)
+    return (im.rotate(-best[1], expand=True) if best[1] else im), best[1]
+
 def tess(im, psm="6"):
     f = tempfile.mktemp(suffix=".png"); im.save(f)
     r = subprocess.run(["tesseract", f, "-", "-l", "rus+eng", "--psm", psm], capture_output=True, text=True, timeout=90)
@@ -65,8 +99,10 @@ def main():
     path = sys.argv[1]; cfg = env(sys.argv[2]) if len(sys.argv) > 2 else {}
     t0 = time.time(); im = to_image(path)
     if max(im.size) > 4000: im.thumbnail((4000, 4000))
+    warn = BLUR_WARN if is_blurry(im) else ""
+    im, rot = orient(im)
     t, why = yandex(im, cfg)
-    if t: print(json.dumps({"src": "yandex", "texts": [t], "ms": int((time.time() - t0) * 1000)}, ensure_ascii=False)); return
+    if t: print(json.dumps({"src": "yandex", "texts": [t], "rot": rot, "warning": warn, "ms": int((time.time() - t0) * 1000)}, ensure_ascii=False)); return
     g = ImageOps.grayscale(im)
     g2 = g.resize((g.width * 2, g.height * 2), Image.LANCZOS)
     top = text_top(g2)
@@ -75,7 +111,7 @@ def main():
     for sc in (2, 3):
         x = g.resize((g.width * sc, g.height * sc), Image.LANCZOS)
         texts.append(tess(x)); texts.append(tess(x.point(lambda p: 255 if p > 150 else 0)))
-    print(json.dumps({"src": "tesseract", "texts": texts, "yandex": why, "cropped": top is not None, "ms": int((time.time() - t0) * 1000)}, ensure_ascii=False))
+    print(json.dumps({"src": "tesseract", "texts": texts, "yandex": why, "cropped": top is not None, "rot": rot, "warning": warn, "ms": int((time.time() - t0) * 1000)}, ensure_ascii=False))
 
 if __name__ == "__main__":
     try: main()

@@ -181,9 +181,13 @@ routerAdd("POST", "/api/vs/request/uchet", (e) => {
     if (act === "hand") {
       if (r.getString("status") !== "closed") throw new BadRequestError("В учёт передаётся только закрытая заявка.");
       if (us) throw new BadRequestError("Заявка уже в учёте.");
+      // 1.9.69: «Сформированный расходный документ» = номер заявки и дата передачи в учёт (если склад не указал свой)
+      const dd = L.todayLocal().split("-").reverse().join(".");
+      const docNo = r.getString("number") + " от " + dd;
       items.forEach((it) => {
         if (!it.getString("fact_unit")) it.set("fact_unit", it.getString("unit"));
         if (!it.getString("fact_qty")) it.set("fact_qty", String(it.getFloat("qty_issued")).replace(".", ","));
+        if (!it.getString("issue_doc")) it.set("issue_doc", docNo);
       });
       saveItems();
       r.set("uchet_status", "in_uchet"); r.set("uchet_at", L.fmt(new Date())); if (L.authId(a)) r.set("uchet_by", a.id);

@@ -62,6 +62,15 @@ def tess(img, psm=6, extra=None):
     except Exception:
         return ""
 
+# 1.9.69: размытое фото — предупреждаем (дисперсия Лапласиана на ~1200 px; резкий документ — сотни, размытый — единицы)
+BLUR_WARN = "Фото размыто — переснимите ближе, ровно и при хорошем свете (часть текста может быть прочитана неверно)."
+BLURRY = [False]
+def is_blurry(img):
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if len(img.shape) == 3 else img
+    k = 1200 / max(g.shape[:2])
+    if k < 1: g = cv2.resize(g, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    return float(g.std()) > 20 and float(cv2.Laplacian(g, cv2.CV_64F).var()) < 30
+
 def osd_rotation(img):
     # сколько градусов повернуть по часовой стрелке, чтобы текст встал прямо
     small = cv2.resize(img, None, fx=0.5, fy=0.5)
@@ -407,6 +416,7 @@ def main(path):
         for i, p in enumerate(pages):
             img = cv2.imread(p)
             if img is None: continue
+            if i == 0 and not textpdf and is_blurry(img): BLURRY[0] = True
             if textpdf:
                 WORDS = pdf_words(path, i + 1, img.shape[1], img.shape[0])
                 if len(WORDS) > 20:
@@ -435,7 +445,9 @@ def main(path):
             d["rot"] = rot; d["skew"] = skew; d.pop("ratios", None); dbg.append(d)
         fix_units(items)
         for it in items: check_doc(it)
-        out({"header": header, "items": items, "pages": len(pages), "ms": int((time.time() - t0) * 1000), "debug": dbg})
+        res = {"header": header, "items": items, "pages": len(pages), "ms": int((time.time() - t0) * 1000), "debug": dbg}
+        if BLURRY[0]: res["warning"] = BLUR_WARN
+        out(res)
     except Exception as e:
         out({"error": "Не удалось прочитать файл: " + str(e)[:200]})
     finally:

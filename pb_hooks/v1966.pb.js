@@ -9,11 +9,12 @@ routerAdd("POST", "/api/vs/issue/parse", (e) => {
     const rec = $app.findRecordById("request_ocr", L.str(b.upload));
     if (!L.isSuper(a) && rec.getString("uploaded_by") !== a.id) throw new ForbiddenError("Это не ваш файл.");
     const j = X.ocr($app, $app.dataDir() + "/storage/" + rec.collection().id + "/" + rec.id + "/" + rec.getString("file"));
-    texts = j.texts || []; src = j.src; info = { yandex: j.yandex || "", cropped: !!j.cropped };
+    texts = j.texts || []; src = j.src; info = { yandex: j.yandex || "", cropped: !!j.cropped, rot: j.rot || 0, warning: j.warning || "" };
   } else texts = [L.str(b.text).slice(0, 20000)];
   const p = X.proposal($app, texts, src);
+  if (!p.rows && info.warning) throw new BadRequestError("📷 " + info.warning + " На снимке не нашёл строк вида «Заявка 7112: материал - количество».");
   if (!p.rows) throw new BadRequestError(src === "text" ? "Не нашёл строк вида «Заявка 7112: материал - 1800 м2»." : "На снимке не нашёл строк вида «Заявка 7112: материал - количество». Текст должен быть на снимке целиком.");
-  p.ms = Date.now() - t0; p.info = info;
+  p.ms = Date.now() - t0; p.info = info; if (info.warning) p.warning = info.warning;
   try { L.log($app, a, "issue_parse", "requests", "", "📷 Выдача " + (src === "text" ? "по тексту" : "по снимку (" + src + ")") + ": заявки " + p.groups.map((g) => g.no).join(", ") + ", строк " + p.rows, {}); } catch (_) {}
   return e.json(200, p);
 }, $apis.requireAuth("users"));

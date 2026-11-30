@@ -40,8 +40,11 @@ function issues(app, q, days) {
   const withIssue = order.filter((g) => g.items.some((x) => x.issued > 0));
   return { query: q, words: ws, loose_by_word: loose || undefined, days: days || "всё время", requests_total: order.length, requests_with_issue: withIssue.length,
     totals: Object.keys(T).map((u) => T[u]),
-    requests: order.slice(0, 40).map((g) => ({ no: g.no, date: dd(g.date), object: g.object, applicant: g.applicant, status: ST[g.status] || g.status, signed: g.signed,
-      issued: sum(g, "issued"), ordered: sum(g, "ordered"), materials: g.items.map((x) => x.material).filter((v, i, A) => A.indexOf(v) === i).slice(0, 3) })),
+    requests: withIssue.concat(order.filter((g) => withIssue.indexOf(g) < 0)).slice(0, 40).map((g) => ({ no: g.no, date: dd(g.date), object: g.object, applicant: g.applicant, status: ST[g.status] || g.status, signed: g.signed,
+      issued: sum(g, "issued"), ordered: sum(g, "ordered"),
+      // 1.9.69: только реально выданное (> 0) — чтобы в ответе не было «0 кг» и чужих позиций заявки
+      issued_materials: g.items.filter((x) => x.issued > 0).map((x) => x.material + " — " + x.issued + " " + (x.unit || "") + (x.issued_at ? " (" + dd(x.issued_at) + ")" : "")).slice(0, 6),
+      nothing_issued: !g.items.some((x) => x.issued > 0) })),
     _groups: withIssue.concat(order.filter((g) => withIssue.indexOf(g) < 0)) };
 }
 

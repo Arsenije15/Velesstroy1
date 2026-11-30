@@ -51,6 +51,15 @@ def tess_words(img, psm=6, extra=None, lang=LANG):
         except Exception: pass
     return res
 
+# 1.9.69: размытое фото — предупреждаем (дисперсия Лапласиана на ~1200 px; резкий документ — сотни, размытый — единицы)
+BLUR_WARN = "Фото размыто — переснимите ближе, ровно и при хорошем свете (часть текста может быть прочитана неверно)."
+BLURRY = [False]
+def is_blurry(img):
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if len(img.shape) == 3 else img
+    k = 1200 / max(g.shape[:2])
+    if k < 1: g = cv2.resize(g, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    return float(g.std()) > 20 and float(cv2.Laplacian(g, cv2.CV_64F).var()) < 30
+
 def osd_rotation(img):
     small = cv2.resize(img, None, fx=0.5, fy=0.5)
     try:
@@ -548,6 +557,7 @@ def main(path):
                 p = pre + ".png"
             img = cv2.imread(p)
             if img is None: continue
+            if not BLURRY[0] and not is_pdf and is_blurry(img): BLURRY[0] = True
             global PDFW
             PDFW = None
             if max(img.shape[:2]) < 2400:
@@ -653,7 +663,9 @@ def main(path):
             chk["missing"] = [v for v in range(1, mx + 1) if v not in seen][:50]
             chk["dup"] = [v for v, c in seen.items() if c > 1][:50]
             chk["no_ok"] = not chk["missing"] and not chk["dup"] and mx == len(items)
-        out({"header": h, "items": items, "check": chk, "pages": len(pages), "pages_read": len(dbg), "ms": int((time.time() - t0) * 1000), "debug": dbg})
+        res = {"header": h, "items": items, "check": chk, "pages": len(pages), "pages_read": len(dbg), "ms": int((time.time() - t0) * 1000), "debug": dbg}
+        if BLURRY[0]: res["warning"] = BLUR_WARN
+        out(res)
     except Exception as e:
         out({"error": "Не удалось прочитать УПД: " + str(e)[:200]})
     finally:

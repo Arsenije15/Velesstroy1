@@ -1224,7 +1224,7 @@ async function vRequests(_id,changed){
       return (j.totalItems?`<button class="btn sm" id="toAr" style="margin-top:8px">📦 В архиве найдено строк: ${j.totalItems} — показать</button> `:"")+(mz?`<button class="btn sm" id="toMpz" style="margin-top:8px">▦ В остатках МПЗ: ${mz} поз. — показать</button>`:"")}catch(_){return""}};
     const bindAr=()=>{const b=$("#toAr");if(b)b.onclick=()=>{AR.q=RQ.mat||RQ.q;AR.page=1;RQ.status="archive";vRequests()};const m=$("#toMpz");if(m)m.onclick=()=>{MPZ.q=RQ.mat;MPZ.wh="";MPZ.ql="";MPZ.page=1;location.hash="#/mpz"}};
     if(f===null){if(!$("#rql"))return;$("#rql").innerHTML=`<div class="empty">Материал «${esc(RQ.mat)}» в заявках не найден</div>`+await arHint();bindAr();return}
-    const j=await api("GET","/api/collections/requests/records?"+new URLSearchParams({page:RQ.page,perPage:50,sort:"-created",filter:f}));
+    const j=await api("GET","/api/collections/requests/records?"+new URLSearchParams({page:RQ.page,perPage:50,sort:"-"+rqDateF()+",-created",filter:f}));
     if(S.route!=="requests")return;
     const ids=j.items.map(x=>x.id);
     const items=ids.length?await all("request_items",ids.map(i=>`request="${i}"`).join("||"),"sort"):[];
@@ -1232,7 +1232,7 @@ async function vRequests(_id,changed){
     const html=j.items.length?j.items.map(r=>{const its=items.filter(i=>i.request===r.id);const full=its.filter(i=>itemState(i)==="full").length;const s=rqPill(r);
       const hit=mq?its.filter(i=>i.material.toLowerCase().includes(mq)):[];
       return `<a class="it ${isDebt(r)?"debtrow":""}" href="#/request/${r.id}" style="color:inherit;text-decoration:none"><div style="flex:1;min-width:0"><b>Заявка № ${esc(r.number)}</b> ${r.object?"· "+esc(r.object):""}
-      <div class="muted">${r.req_date?dt(r.req_date).slice(0,10):dt(r.created).slice(0,10)} · ${esc(r.recipient||uname(r.created_by))} · выдано полностью ${full} из ${its.length} поз.${r.status==="open"?(rqMail(r)?` · <b style="color:var(--y)">на почте, ещё не передали</b>${can.write()&&!can.zay()?` <button class="btn sm p" data-rqacc="${r.id}" style="min-height:32px;padding:2px 10px">✔ Принято</button>`:""}`:` · <b style="color:${rqDays(r)>=7?"var(--r)":"inherit"}">в работе ${rqDays(r)} дн.</b>`):""}</div>
+      <div class="muted">${r.req_date?dt(r.req_date).slice(0,10):dt(r.created).slice(0,10)} · ${esc(r.recipient||uname(r.created_by))} · выдано полностью ${full} из ${its.length} поз.${r.status==="closed"&&r.closed_at?` · <b data-cl="1">закрыта ${dt(r.closed_at)}</b>`:""}${RQ.status==="uchet"&&r.uchet_at?` · в учёте с ${dt(r.uchet_at)}`:""}${r.status==="open"?(rqMail(r)?` · <b style="color:var(--y)">на почте, ещё не передали</b>${can.write()&&!can.zay()?` <button class="btn sm p" data-rqacc="${r.id}" style="min-height:32px;padding:2px 10px">✔ Принято</button>`:""}`:` · <b style="color:${rqDays(r)>=7?"var(--r)":"inherit"}">в работе ${rqDays(r)} дн.</b>`):""}</div>
       ${hit.length?`<div class="muted">🔎 ${hit.map(i=>esc(i.material)+": "+fmtQ(i.qty_issued)+" из "+fmtQ(i.qty_ordered)+" "+esc(i.unit)).join("; ")}</div>`:""}</div>
       <span class="pill ${s[1]}">${s[0]}</span>${uchetPill(r)}</a>`}).join("")+pager(j)+await arHint():`<div class="empty">Заявок нет</div>`+await arHint();
     if(!$("#rql"))return; // человек уже ушёл на другую страницу
@@ -1255,11 +1255,13 @@ const wmatch=(q,t)=>{const T=lcq(t).replace(/x/g,"х").replace(/(\d),(?=\d)/g,"$
 // поиск по видимым полям строки оперативки / МПЗ (а не по служебным колонкам файла)
 const operText=x=>[x.pid,x.object,x.subobject,x.code,x.name_proj,x.name_supp,x.name_1c,x.supplier,x.torg,x.gost,x.stage].join(" ");
 const mpzText=x=>[x.name,x.code,x.warehouse,x.quality].join(" ");
+const rqDateF=()=>RQ.status==="closed"||RQ.status==="debt"?"closed_at":RQ.status==="uchet"?"uchet_at":"created";
 async function rqFilter(){const f=[];const qq=s=>s.replace(/["\\]/g,"");
   if(RQ.status==="mail")f.push(`status="open"&&handed_at=""`);else if(RQ.status==="open")f.push(`status="open"&&handed_at!=""`);else if(RQ.status==="debt")f.push(`status="closed"&&signed_all=false`);else if(RQ.status==="uchet")f.push(`status="closed"&&uchet_status="in_uchet"`);else if(RQ.status!=="all"&&RQ.status!=="open")f.push(`status="${RQ.status}"`);
   if(RQ.q)f.push("("+wfil(RQ.q)+")");
-  if(RQ.from)f.push(`created>="${new Date(RQ.from+"T00:00").toISOString().replace("T"," ")}"`);
-  if(RQ.to)f.push(`created<"${new Date(new Date(RQ.to+"T00:00").getTime()+86400000).toISOString().replace("T"," ")}"`);
+  const df=rqDateF();   // 1.9.69: «Закрытые» — по дате закрытия, «В учёте» — по дате передачи в учёт
+  if(RQ.from)f.push(`${df}>="${new Date(RQ.from+"T00:00").toISOString().replace("T"," ")}"`);
+  if(RQ.to)f.push(`${df}<"${new Date(new Date(RQ.to+"T00:00").getTime()+86400000).toISOString().replace("T"," ")}"`);
   if(RQ.mat){const its=await all("request_items",wfil(RQ.mat),"-created");const ids=[...new Set(its.map(i=>i.request))].slice(0,150);
     if(!ids.length)return null;f.push("("+ids.map(i=>`id="${i}"`).join("||")+")")}
   return f.join("&&")}
@@ -2641,7 +2643,7 @@ async function tunReq(){await sugFresh(["object","recipient","material","unit","
     bind:(box,_,T)=>{tunFileBind(box,"tq",c.files,()=>{const f=c.files[c.files.length-1];c.files=[f];const st=$("#tqs",box);
        act(null,async()=>{st.innerHTML=`<div class="muted">⏳ Читаю заявку… PDF из Excel — пара секунд, скан или фото — 10–40 секунд на страницу</div>`;const fd=new FormData();fd.append("uploaded_by",S.user.id);fd.append("file",/^image\//.test(f.type)&&f.size>4e6?await shrink(f):f);
          const up=await api("POST","/api/collections/request_ocr/records",fd,true);const res=await api("POST","/api/vs/request/ocr",{upload:up.id});const h=res.header||{};
-         c.ocr=res;c.number=c.number||h.number||"";if(h.date)c.date=h.date;c.object=c.object||h.object||"";c.recipient=c.recipient||h.recipient||"";
+         if(res.warning)toast(res.warning,"err");c.ocr=res;c.number=c.number||h.number||"";if(h.date)c.date=h.date;c.object=c.object||h.object||"";c.recipient=c.recipient||h.recipient||"";
          c.items=(res.items||[]).map(it=>Object.assign({},it,{material:it.material||"",qty_ordered:it.qty_ordered||it.qty||"",unit:it.unit||"",supplier:it.supplier||"",supply_doc:it.supply_doc||"",rd:it.rd||""}));
          const ov=c.items.filter(x=>(x.warn||[]).includes("pid_limit")).length;
          if(T.c===c&&$("#tqs"))$("#tqs").innerHTML=`<div class="banner ${ov?"yellow":"green"}" style="margin:0">Прочитано позиций: ${c.items.length}${res.pid_hits?` · по PID из оперативки: ${res.pid_hits} (поставщик и УПД подставлены)`:""}${ov?` · <b>больше остатка по PID: ${ov}</b>`:""}. Дальше — проверьте шапку и позиции.</div>`}).catch(()=>{const s=$("#tqs");if(s)s.innerHTML=`<div class="muted" style="color:var(--r)">Не получилось прочитать — заполните вручную.</div>`})});
@@ -2764,7 +2766,7 @@ async function updRead(files,say){const pdf=files.find(f=>/pdf/i.test(f.type)||/
     say("⏳ Читаю УПД"+(s.pages?` — лист ${s.page} из ${s.pages}`:"")+"… обычно 1–3 минуты");
     if(s.status==="done")break;if(s.status==="error"||s.status==="none")throw new Error(s.message||"чтение не запустилось");if(Date.now()-t0>620000)throw new Error("чтение не закончилось за 10 минут")}
   return updFromRec(await api("GET","/api/collections/upd_docs/records/"+rec.id))}
-function updFromRec(u){const o=u.ocr||{},h=o.header||{};
+function updFromRec(u){const o=u.ocr||{},h=o.header||{};if(o.warning)toast(o.warning,"err");
   let sup=h.seller||"";if(sup){const fx=fixSuppliers([sup],o.known_suppliers||[]);if(fx[0]&&fx[0].v)sup=fx[0].v}
   return {id:u.id,number:h.number||"",date:h.date||"",supplier:sup,items:(o.items||[]).map(x=>({name:x.name||"",unit:x.unit||"",qty:x.qty==null?"":x.qty,no:x.no})),check:o.check||{}}}
 const updSumLine=ck=>ck.sum_ok?`<div class="pill g" style="margin-top:6px">✔ Сумма строк = «Всего к оплате»: ${fmtRub(ck.total_sum)} ₽ — все строки на месте</div>`
@@ -4705,6 +4707,7 @@ async function vUpdEdit(id,changed){await xfLoad();
     <td><input data-k="qty" value="${x.qty??""}" inputmode="decimal" style="width:84px"${W(x.warn.includes("qty"),"Количество прочитано неуверенно — сверьте с документом")}></td><td><input data-k="unit" value="${esc(x.unit||"")}" style="width:64px"${W(x.warn.includes("unit"),"Проверьте единицу")}></td>
     <td>${HID.map(k=>`<input type="hidden" data-k="${k}" value="${esc(x[k]??"")}">`).join("")}<button class="btn sm" data-uix="${i}" aria-label="Удалить строку">✕</button></td></tr>`;
   const warns=[];if(draft&&!o&&u.file)warns.push("Файл не прочитан. Достаточно вписать № УПД и поставщика и сохранить — фото УПД (все листы) и фото груза добавите на следующем шаге.");if(draft&&o){if(!h.number)warns.push("Номер УПД не прочитан — впишите № и поставщика; остальное необязательно.");if(h.number_unsure||h.date_unsure)warns.push("Номер или дата прочитаны неуверенно — сверьте с документом.");
+    if(o&&o.warning)warns.push(o.warning);
     if(h.buyer_ok===false)warns.push("В документе не найден покупатель «Велесстрой» — проверьте, наш ли это УПД.");
     if(ck&&ck.missing&&ck.missing.length)warns.push("Не прочитаны строки № "+ck.missing.join(", ")+" (по сквозной нумерации) — допишите их по документу.");
     if(ck&&ck.dup&&ck.dup.length)warns.push("Строки № "+ck.dup.join(", ")+" прочитаны дважды — удалите лишние.");
@@ -4880,7 +4883,7 @@ async function vSkkActEdit(id,changed){await xfLoad();
         await api("POST","/api/vs/upd/ocr",{id:rec.id});const t0=Date.now();
         for(;;){await new Promise(r=>setTimeout(r,2000));const s2=await api("GET","/api/vs/upd/ocr_status/"+rec.id);say("⏳ Читаю УПД"+(s2.pages?` — лист ${s2.page} из ${s2.pages}`:"")+"…");
           if(s2.status==="done")break;if(s2.status==="error"||s2.status==="none")throw new Error(s2.message||"чтение не запустилось");if(Date.now()-t0>620000)throw new Error("чтение не закончилось за 10 минут")}
-        const u=await api("GET","/api/collections/upd_docs/records/"+rec.id);const o=u.ocr||{},h=o.header||{};
+        const u=await api("GET","/api/collections/upd_docs/records/"+rec.id);const o=u.ocr||{},h=o.header||{};if(o.warning)toast(o.warning,"err");
         let sup=h.seller||st.supplier||"";if(sup){const fx=fixSuppliers([sup],o.known_suppliers||[]);if(fx[0]&&fx[0].v)sup=fx[0].v}
         if(!h.number){toast("№ УПД не прочитан — откройте УПД, впишите № и сохраните","err");location.hash="#/updedit/"+rec.id;return}
         const its=(o.items||[]).map(x=>({name:x.name,unit:x.unit,qty:x.qty,no:x.no}));
@@ -5336,17 +5339,20 @@ async function exportArchive(){
 
 /* ---------- Excel (.xlsx) без внешних библиотек ---------- */
 const XS={def:0,title:1,head:2,txt:3,num:4,lock:5,full:6,part:7,none:8,lbl:9,sG:10,sY:11,sR:12,sB:13,sGr:14,sub:15,sV:16,sO:17,over:18,tO:19,cC:20,cR:21,cG:22,cD:23,cN:24,
-  fT16:25,fC14:26,fC12:27,fN12:28,fL14:29};   // 1.9.66: бланки по образцу заказчика — Times New Roman, по центру, тонкая рамка
+  fT16:25,fC14:26,fC12:27,fN12:28,fL14:29,dt:30};   // 1.9.69: dt — настоящая дата Excel (дд.мм.гггг чч:мм)
+// дата из базы (UTC) → число Excel в местном времени
+const xDate=v=>{const t=Date.parse(String(v||"").replace(" ","T"));if(isNaN(t))return "";return Math.round(((t-new Date(t).getTimezoneOffset()*60000)/864e5+25569)*1e6)/1e6};   // 1.9.66: бланки по образцу заказчика — Times New Roman, по центру, тонкая рамка
 function xlsxBlob(sheets){
   const enc=new TextEncoder(),x=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"");
   const col=n=>{let s="";n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
   const fills=["FFFFFFFF","FF1C2430","FFF1F5F9","FFDCFCE7","FFFEF3C7","FFFEE2E2","FFDBEAFE","FFE5E7EB","FFEDE9FE","FFFFEDD5","FFFF0000","FF92D050"];
   const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="dd.mm.yyyy hh:mm"/></numFmts>
 <fonts count="8"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><i/><sz val="10"/><color rgb="FF5B6472"/><name val="Calibri"/></font><font><sz val="16"/><name val="Times New Roman"/></font><font><sz val="14"/><name val="Times New Roman"/></font><font><sz val="12"/><name val="Times New Roman"/></font></fonts>
 <fills count="${fills.length+2}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fills.map(c=>`<fill><patternFill patternType="solid"><fgColor rgb="${c}"/><bgColor indexed="64"/></patternFill></fill>`).join("")}</fills>
 <borders count="4"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFB8C0CC"/></left><right style="thin"><color rgb="FFB8C0CC"/></right><top style="thin"><color rgb="FFB8C0CC"/></top><bottom style="thin"><color rgb="FFB8C0CC"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border><border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="30">
+<cellXfs count="31">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 <xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
@@ -5377,6 +5383,7 @@ function xlsxBlob(sheets){
 <xf numFmtId="0" fontId="7" fillId="0" borderId="3" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="7" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="0" fontId="6" fillId="0" borderId="3" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="top"/></xf>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   const sheetXml=sh=>{const rows=sh.rows.map((r,ri)=>`<row r="${ri+1}"${r.h?` ht="${r.h}" customHeight="1"`:""}>${(r.c||r).map((c,ci)=>{if(c==null)return"";const o=typeof c==="object"?c:{v:c};const ref=col(ci)+(ri+1);const st=o.s||0;
       if(o.v===""||o.v==null)return st?`<c r="${ref}" s="${st}"/>`:"";
@@ -5448,7 +5455,7 @@ function exportRequest(r,items,ships){
 }
 async function exportRequestList(){
   const f=await rqFilter();if(f===null)throw new Error("Нет заявок для выгрузки по выбранному фильтру.");
-  const reqs=await all("requests",f,"-created");
+  const reqs=await all("requests",f,"-"+rqDateF()+",-created");
   if(!reqs.length)throw new Error("Нет заявок для выгрузки по выбранному фильтру.");
   let items=[];for(let i=0;i<reqs.length;i+=40){const part=reqs.slice(i,i+40);items=items.concat(await all("request_items",part.map(r=>`request="${r.id}"`).join("||"),"sort"))}
   await xfLoad();const XH=xfCols("request"),XI=xfCols("request_item");
@@ -5458,14 +5465,15 @@ async function exportRequestList(){
     r1.push([{v:r.number,s:XS.txt},{v:r.req_date?dt(r.req_date).slice(0,10):dt(r.created).slice(0,10),s:XS.txt},{v:r.object,s:XS.txt},{v:r.recipient,s:XS.txt},{v:its.length,s:XS.num},
       {v:full,s:full===its.length?XS.full:full?XS.part:XS.none},{v:rqPill(r)[0],s:rqXStyle(r)},{v:n+" из "+SIGNS.length,s:n===SIGNS.length?XS.sG:XS.sV},
       {v:r.status!=="open"?uname(r.closed_by)+", "+dt(r.closed_at):"",s:XS.txt},{v:r.close_comment,s:XS.txt}].concat(XH.map(d=>({v:xfCell(d,r.extra),s:d.type==="number"?XS.num:XS.txt}))))});
-  const H2=["№ заявки","Статус заявки","Объект","Заявитель (получатель)","РД","Материал","Поставщик","Ед. изм.","Заказано","Выдано","Осталось","Статус позиции"].concat(XI.map(d=>d.label));
+  const H2=["№ заявки","Статус заявки","Объект","Заявитель (получатель)","РД","Материал","Поставщик","Ед. изм.","Заказано","Выдано","Осталось","Статус позиции","Дата закрытия","Закрыл"].concat(XI.map(d=>d.label));
   const r2=[{h:30,c:H2.map(h=>({v:h,s:XS.head}))}];
   reqs.forEach(r=>items.filter(i=>i.request===r.id).forEach(it=>{const st=itemState(it);
+    const clo=r.status!=="open"&&r.closed_at;
     r2.push([{v:r.number,s:XS.txt},{v:rqPill(r)[0],s:XS.txt},{v:r.object,s:XS.txt},{v:r.recipient,s:XS.txt},{v:it.rd,s:XS.txt},{v:it.material,s:XS.txt},{v:it.supplier,s:XS.txt},{v:it.unit,s:XS.txt},
-      {v:num(it.qty_ordered),s:XS.lock},{v:num(it.qty_issued),s:overQ(it)>0?XS.over:qStyle[st]},{v:overQ(it)>0?-overQ(it):Math.max(0,Math.round((num(it.qty_ordered)-num(it.qty_issued))*1000)/1000),s:overQ(it)>0?XS.over:XS.num},{v:istOf(it)[0],s:overQ(it)>0?XS.sO:stStyle[st]}].concat(XI.map(d=>({v:xfCell(d,it.extra),s:d.type==="number"?XS.num:XS.txt}))))}));
+      {v:num(it.qty_ordered),s:XS.lock},{v:num(it.qty_issued),s:overQ(it)>0?XS.over:qStyle[st]},{v:overQ(it)>0?-overQ(it):Math.max(0,Math.round((num(it.qty_ordered)-num(it.qty_issued))*1000)/1000),s:overQ(it)>0?XS.over:XS.num},{v:istOf(it)[0],s:overQ(it)>0?XS.sO:stStyle[st]},clo?{v:xDate(r.closed_at),s:XS.dt}:{v:"",s:XS.txt},{v:clo?uname(r.closed_by):"",s:XS.txt}].concat(XI.map(d=>({v:xfCell(d,it.extra),s:d.type==="number"?XS.num:XS.txt}))))}));
   const cl=n=>{let x="";n++;while(n>0){const m=(n-1)%26;x=String.fromCharCode(65+m)+x;n=Math.floor((n-1)/26)}return x};
   saveBlob(xlsxBlob([{name:"Заявки",cols:[14,12,28,24,10,16,22,12,30,30].concat(XH.map(()=>18)),rows:r1,freeze:4,merges:["A1:J1"],filter:"A4:"+cl(H1.length-1)+(r1.length)},
-    {name:"Позиции",cols:[14,22,24,24,12,36,24,8,11,11,11,14].concat(XI.map(()=>18)),rows:r2,freeze:1,filter:"A1:"+cl(H2.length-1)+r2.length}]),"Zayavki_"+new Date().toISOString().slice(0,10)+".xlsx");
+    {name:"Позиции",cols:[14,22,24,24,12,36,24,8,11,11,11,14,17,20].concat(XI.map(()=>18)),rows:r2,freeze:1,filter:"A1:"+cl(H2.length-1)+r2.length}]),"Zayavki_"+new Date().toISOString().slice(0,10)+".xlsx");
 }
 
 /* ---------- АКТЫ НЕСООТВЕТСТВИЯ ---------- */
@@ -6043,12 +6051,12 @@ function mzzPaint(){const box=$("#mzzres");if(!box||!MZZ.res)return;const R=MZZ.
     <div class="muted" style="font-size:13px">${ln.cands.length?`свободных позиций: ${ln.cands.length}${ln.qty!=null?` · свободно всего ${fmtQ(ln.free_total)} ${esc(ln.unit||"")}${ln.enough?" ✓":' — <span style="color:#dc2626">не хватает</span>'}`:""}`:'<span style="color:#dc2626">свободных позиций нет (нет PID / № УПД, другой статус или раздел, или всё уже заявлено)</span>'}</div>
     ${ln.cands.map(c=>`<div class="row" style="gap:8px;align-items:center;border-top:1px solid #e2e8f0;margin-top:6px;padding-top:6px;flex-wrap:wrap">
       <div class="grow" style="min-width:200px"><b>PID ${esc(c.pid)}</b> · ${esc(c.name)}${!c.unit_ok?` <span class="pill y">ед. ${esc(c.unit)}</span>`:""}
-       <div class="muted" style="font-size:12px">свободно <b>${fmtQ(c.free)} ${esc(c.unit)}</b> (по оперативке ${fmtQ(c.max)}, заявлено ${fmtQ(c.used)}) · ${esc(c.stage)} · ${esc(c.sups.join(", "))} · ${esc(c.code)}</div>
+       <div class="muted" style="font-size:12px">свободно <b>${fmtQ(c.free)} ${esc(c.unit)}</b> (по оперативке ${fmtQ(c.max)}${c.by==="c"?" по контрактации":""}, заявлено ${fmtQ(c.used)})${c.alt?` <span title="второе количество в оперативке">· ${c.by==="c"?"по РД":"по контрактации"} ${fmtQ(c.alt.max)} ${esc(c.alt.unit)}</span>`:""} · ${esc(c.stage)} · ${esc(c.sups.join(", "))} · ${esc(c.code)}</div>
        <div style="font-size:12px">УПД: ${c.docs.length>1?`<select data-zd="${li}:${esc(c.pid)}">${c.docs.map(d=>`<option>${esc(d)}</option>`).join("")}</select>`:esc(c.docs[0]||"")}</div></div>
       <input data-zq="${li}:${esc(c.pid)}" data-free="${c.free}" inputmode="decimal" placeholder="0" style="width:90px" aria-label="Сколько взять"><span class="muted">${esc(c.unit)}</span><button class="btn sm" type="button" data-zall="${li}:${esc(c.pid)}">все</button></div>`).join("")}
     <div data-zsum="${li}" style="margin-top:6px;font-weight:600"></div></div>`).join("")+
    (R.lines.some(l=>l.cands.length)?`<div class="card" style="margin-top:12px"><b>Шапка заявки</b> <span class="muted">— запоминается на этом телефоне</span>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><div class="grow" style="min-width:130px"><label class="f" for="zno">№ заявки</label><input id="zno" value=""></div><div class="grow" style="min-width:130px"><label class="f" for="zdt">Дата</label><input id="zdt" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="grow" style="min-width:130px"><label class="f" for="zpl">Планируемая дата получения</label><input id="zpl" value="${plus7()}"></div></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><div class="grow" style="min-width:130px"><label class="f" for="zno">№ заявки</label><input id="zno" value="${esc(mzzNext(cfg.last_no))}" placeholder="например 456-АР"></div><div class="grow" style="min-width:130px"><label class="f" for="zdt">Дата</label><input id="zdt" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="grow" style="min-width:130px"><label class="f" for="zpl">Планируемая дата получения</label><input id="zpl" value="${esc(cfg.planned&&cfg.planned_on===new Date().toISOString().slice(0,10)?cfg.planned:plus7())}"></div></div>
     <label class="f" for="zob">Обособленное подразделение, проект</label><input id="zob" value="${esc(cfg.object||'ОП "Геленджик Марина"')}">
     <div class="row" style="gap:8px;flex-wrap:wrap"><div class="grow" style="min-width:130px"><label class="f" for="zfw">Со склада</label><input id="zfw" value="${esc(cfg.from_wh||'Основной склад ООО "Велесстрой"')}"></div><div class="grow" style="min-width:130px"><label class="f" for="zto">для (организация)</label><input id="zto" value="${esc(cfg.to_org||'ООО "ВелесстройМонтаж"')}"></div></div>
     <label class="f" for="zmol">МОЛ — должность, ФИО получателя</label><input id="zmol" value="${esc(cfg.recipient||S.user.name||"")}">
@@ -6061,7 +6069,7 @@ function mzzPaint(){const box=$("#mzzres");if(!box||!MZZ.res)return;const R=MZZ.
     let other=0;box.querySelectorAll(`[data-zq^="${li}:"]`).forEach(x=>{if(x!==i)other+=num(x.value)||0});const need=ln.qty!=null?Math.max(0,ln.qty-other):+i.dataset.free;i.value=String(Math.min(+i.dataset.free,need)).replace(".",",");sumUp()});
   const ok=$("#zok");if(ok)ok.onclick=()=>{const items=[];let bad="";
     box.querySelectorAll("[data-zq]").forEach(i=>{const v=num(i.value);if(!(v>0))return;const [li,pid]=[i.dataset.zq.split(":")[0],i.dataset.zq.slice(i.dataset.zq.indexOf(":")+1)];if(v>+i.dataset.free+1e-9)bad=`PID ${pid}: свободно только ${i.dataset.free}`;
-      const d=box.querySelector(`[data-zd="${i.dataset.zq}"]`);items.push({pid,qty:v,doc:d?d.value:"",line:R.lines[+li].text})});
+      const d=box.querySelector(`[data-zd="${i.dataset.zq}"]`);const cc=(R.lines[+li].cands||[]).find(c=>c.pid===pid)||{};items.push({pid,qty:v,unit:cc.unit||"",doc:d?d.value:"",line:R.lines[+li].text})});
     if(bad)return toast(bad,"err");if(!items.length)return toast("Впишите, сколько взять из позиций","err");
     const h={number:$("#zno").value.trim(),req_date:$("#zdt").value,planned_date:$("#zpl").value.trim(),object:$("#zob").value.trim(),from_wh:$("#zfw").value.trim(),to_org:$("#zto").value.trim(),recipient:$("#zmol").value.trim(),contract_no:$("#zcn").value.trim(),contract_date:$("#zcd").value.trim(),poa_no:$("#zpn").value.trim(),poa_date:$("#zpd").value.trim()};
     if(!h.number)return toast("Впишите № заявки","err");
@@ -6070,9 +6078,15 @@ function mzzPaint(){const box=$("#mzzres");if(!box||!MZZ.res)return;const R=MZZ.
       ${items.map((x,k)=>{const c=R.lines.flatMap(l=>l.cands).find(c=>c.pid===x.pid)||{};return `<div style="border-top:1px solid #e2e8f0;padding:6px 0">${k+1}. <b>PID ${esc(x.pid)}</b> ${esc(c.name||"")} — <b>${fmtQ(x.qty)} ${esc(c.unit||"")}</b><div class="muted" style="font-size:12px">${esc((c.sups||[]).join(", "))} · УПД ${esc(x.doc||(c.docs||[])[0]||"")}</div></div>`}).join("")}
       <div class="row" style="margin-top:12px"><button class="btn p grow" id="zgo">✅ Создать заявку</button><button class="btn" data-close>Назад</button></div>`,
      mb=>{$("#zgo",mb).onclick=e=>act(e.target,async()=>{const j=await api("POST","/api/vs/mz/zay/create",Object.assign({},h,{razdel:R.razdel,items}));
-       closeModal();MZZ.res=null;mzzSave({text:""});toast(`Заявка № ${j.number} создана — у склада Велесстрой «на почте». Распечатайте форму и подпишите.`,"ok");
+       closeModal();MZZ.res=null;mzzSave({text:"",last_no:j.number||h.number});toast(`Заявка № ${j.number} создана — у склада Велесстрой «на почте». Распечатайте форму и подпишите.`,"ok");
        const d=await api("GET","/api/vs/mz/zay/print/"+j.request);printRequest(d.r,d.items);vMzZay()})})};
-  sumUp()}
+  sumUp();
+  // 1.9.69: шапка запоминается сразу при вводе (а не только после создания заявки)
+  const HF={zob:"object",zfw:"from_wh",zto:"to_org",zmol:"recipient",zcn:"contract_no",zcd:"contract_date",zpn:"poa_no",zpd:"poa_date"};
+  Object.keys(HF).forEach(id=>{const el=$("#"+id);if(el)el.addEventListener("input",()=>mzzSave({[HF[id]]:el.value.trim()}))});
+  {const pl=$("#zpl");if(pl)pl.addEventListener("input",()=>mzzSave({planned:pl.value.trim(),planned_on:new Date().toISOString().slice(0,10)}))}}
+// следующий номер заявки: «455-АР» → «456-АР», «7015» → «7016»
+function mzzNext(n){n=String(n||"").trim();if(!n)return "";const m=n.match(/^(\D*)(\d+)(.*)$/);if(!m)return "";const v=String(+m[2]+1);return m[1]+(v.length<m[2].length?"0".repeat(m[2].length-v.length)+v:v)+m[3]}
 /* ===================== 1.9.66: 📋 СКК — УВЕДОМЛЕНИЕ НА ВХОДНОЙ КОНТРОЛЬ (УПД + спецификация → Excel по образцу) ===================== */
 // Объект — из шифра РД: «ВС.24.П0-Э1.3-1.5-РД-НК2» → «1.3-1.5», «…-ЭЗ-…» и «…-Э4-…» → «3, 4»
 function skkObj(code){const o=[];String(code||"").split(/[,;\n]+/).forEach(c=>{const m=c.match(/(?:^|[-.\s])Э\s*([0-9З][0-9.]*(?:\s*-\s*[0-9][0-9.]*)?)(?=[-\s]|$)/i);if(m){const v=m[1].replace(/З/g,"3").replace(/\s+/g,"").replace(/\.$/,"");if(!o.includes(v))o.push(v)}});return o.join(", ")}
@@ -6125,6 +6139,7 @@ async function issueFromFile(file,say){if(!can.write())throw new Error("Выда
 async function issueFromText(text){if(!can.write())throw new Error("Выдавать может кладовщик, руководитель или администратор.");issueModal(await api("POST","/api/vs/issue/parse",{text}),null)}
 function issueModal(p,file){const fq=v=>v==null||v===""?"":fmtQ(v);const G=p.groups||[];
   modal(`<h3>📷 Выдача по ${file?"снимку":"тексту"} — проверьте</h3><div class="muted">${p.src==="yandex"?"Текст снимка прочитан Yandex.":p.src==="tesseract"?"Текст снимка прочитан на сервере — <b>цифры сверьте со снимком</b>.":"Прочитано из текста."} Ничего не выдано, пока не нажмёте «Выдать».</div>
+   ${p.warning?`<div class="banner yellow" style="margin:6px 0">📷 ${esc(p.warning)}</div>`:""}
    ${file&&/^image\//.test(file.type)?`<details style="margin:6px 0"><summary class="muted" style="cursor:pointer">Показать снимок</summary><img id="isimg" alt="снимок" style="max-width:100%;border-radius:8px;margin-top:6px"></details>`:""}
    <div id="isg">${G.map((g,gi)=>`<div class="card" data-ig="${gi}" style="padding:10px;margin-top:8px">
      <div><b>📋 Заявка № ${esc(g.req?g.req.number:g.no)}</b>${g.req?` · ${esc(g.req.object||"")}${g.req.applicant?" · "+esc(g.req.applicant):""}${g.req.status!=="open"?' <span class="pill r">закрыта — выдать нельзя</span>':""}`:' <span class="pill r">заявка не найдена</span>'}${g.read_no!==g.no?` <span class="muted">(прочитано «${esc(g.read_no)}»)</span>`:""}${g.req?` <a href="#/request/${g.req.id}" target="_blank" rel="noopener" class="muted">открыть</a>`:""}</div>
