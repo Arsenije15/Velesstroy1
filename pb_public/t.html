@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>ВЕЛЕССТРОЙ — задача</title>
+<style>
+:root{--ink:#111827;--mut:#5b6472;--line:#d6dbe3;--acc:#f59e0b;--g:#15803d;--gbg:#dcfce7}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:linear-gradient(180deg,#eef2ff,#fff7ed) fixed;color:var(--ink);font-size:17px}
+main{max-width:900px;margin:0 auto;padding:14px 12px 60px}
+.hd{background:#111827;color:#fff;border-radius:18px;padding:16px;border-top:6px solid var(--acc)}
+.hd h1{margin:0 0 4px;font-size:26px;color:#fbbf24}.hd .t{font-size:19px;font-weight:700;margin-bottom:8px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:3px 12px;font-size:16px}.kv .k{color:#cbd5e1}
+.pr{height:12px;border-radius:8px;background:rgba(255,255,255,.18);overflow:hidden;margin-top:12px}.pr i{display:block;height:100%;background:#22c55e}
+.who{display:flex;gap:8px;align-items:center;margin:12px 0;flex-wrap:wrap}.who input{flex:1;min-width:180px;font-size:17px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.st{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;box-shadow:0 4px 14px rgba(15,23,42,.06)}
+.st.ok{border-left:6px solid #22c55e;background:#f7fef9}
+.st .n{color:var(--mut);font-size:14px}.st .w{font-size:21px;font-weight:800;margin:2px 0}.st .ft{font-size:17px}
+.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
+.bt{display:block;width:100%;margin-top:12px;min-height:56px;font-size:20px;font-weight:800;border-radius:14px;border:0;cursor:pointer;background:#16a34a;color:#fff}
+.bt.undo{background:#e5e7eb;color:#111827;font-size:16px;min-height:44px}
+.dn{color:var(--g);font-weight:700;margin-top:6px}
+.err{background:#fee2e2;color:#991b1b;padding:14px;border-radius:12px}
+.foot{color:var(--mut);font-size:13px;text-align:center;margin-top:20px}
+@media print{@page{size:A4;margin:12mm}body{background:#fff;font-size:12pt}main{max-width:none;padding:0}.noprint{display:none!important}
+ .hd{background:#fff;color:#000;border:2px solid #000;border-top:6px solid #000}.hd h1{color:#000}.kv .k{color:#444}.pr{display:none}
+ .st{box-shadow:none;break-inside:avoid;border:1px solid #000}.ph{grid-template-columns:repeat(4,1fr)}.ph img{aspect-ratio:4/3}.box{display:inline-block;width:16px;height:16px;border:2px solid #000;vertical-align:-2px;margin-right:6px}}
+.box{display:none}@media print{.box{display:inline-block}}
+</style>
+</head>
+<body>
+<main id="m"><div>Загрузка…</div></main>
+<script>
+const qs=new URLSearchParams(location.search),tok=qs.get("t")||"",PRINT=qs.get("print")==="1";
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dt=s=>{const d=new Date(String(s||"").replace(" ","T"));return isNaN(d)?"":d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})};
+const ph=n=>"/api/vs/pub/stask/"+encodeURIComponent(tok)+"/photo/"+encodeURIComponent(n);
+let who="";try{who=localStorage.getItem("vs_crew_name")||""}catch(_){}
+let T=null,busy=false;
+async function load(){try{const r=await fetch("/api/vs/pub/stask/"+encodeURIComponent(tok));const j=await r.json();if(!r.ok)throw new Error(j.message||"Ссылка не работает");T=j;paint()}
+  catch(e){document.getElementById("m").innerHTML=`<div class="err">⛔ ${esc(e.message)}</div>`}}
+function paint(){const m=document.getElementById("m");const live=T.status!=="cancelled";
+  document.title="Задача № "+T.no+(T.title?" — "+T.title:"");
+  m.innerHTML=`<div class="hd"><h1>📋 ЗАДАЧА № ${T.no}</h1>${T.title?`<div class="t">${esc(T.title)}</div>`:""}
+    <div class="kv">${[["Бригада",T.crew],["Техника / кран",T.crane],["Место",T.place],["Ответственный",T.resp],["Когда",T.when],["Заявки №",T.requests],["Примечание",T.note]].filter(x=>x[1]).map(x=>`<div class="k">${x[0]}</div><div>${esc(x[1])}</div>`).join("")}
+     ${T.geo?`<div class="k">Карта</div><div><a href="${esc(T.geo)}" style="color:#fbbf24" target="_blank" rel="noopener">📍 открыть место</a></div>`:""}</div>
+    <div class="pr"><i style="width:${T.n?Math.round(T.done/T.n*100):0}%"></i></div><div style="margin-top:6px;color:#cbd5e1">Сделано шагов: <b style="color:#fff">${T.done} из ${T.n}</b>${T.status==="done"?" · ✅ ВСЁ СДЕЛАНО":T.status==="cancelled"?" · ⛔ ЗАДАЧА ОТМЕНЕНА":""}</div></div>
+   ${live&&!PRINT?`<div class="who noprint"><b>Кто отмечает:</b><input id="who" value="${esc(who)}" placeholder="ваша фамилия"></div>`:""}
+   ${T.steps.map((s,i)=>`<div class="st ${s.done_at?"ok":""}"><div class="n"><span class="box"></span>Шаг ${i+1} из ${T.n}</div>
+     <div class="w">${esc(s.what||"—")}${s.qty?` — ${esc(s.qty)} ${esc(s.unit)}`:""}</div>${s.from||s.to?`<div class="ft">📍 ${esc(s.from||"…")} → ${esc(s.to||"…")}</div>`:""}${s.note?`<div style="color:#5b6472">${esc(s.note)}</div>`:""}
+     ${s.ph.length?`<div class="ph">${s.ph.map((n,j)=>`<a href="${ph(n)}" target="_blank" rel="noopener"><img src="${ph(n)}" alt="Шаг ${i+1}, фото ${j+1}" loading="${PRINT?"eager":"lazy"}"></a>`).join("")}</div>`:""}
+     ${s.done_at?`<div class="dn">✔ сделано ${dt(s.done_at)}${s.done_by?" · "+esc(s.done_by):""}</div>`:""}
+     ${live&&!PRINT?(s.done_at?`<button class="bt undo noprint" data-u="${i}">↩ Снять отметку</button>`:`<button class="bt noprint" data-d="${i}">✔ СДЕЛАНО</button>`):""}</div>`).join("")}
+   <div class="foot">ВЕЛЕССТРОЙ склад · ${PRINT?"напечатано "+new Date().toLocaleString("ru-RU"):"страница обновляется сама"}</div>`;
+  const w=document.getElementById("who");if(w)w.oninput=()=>{who=w.value.trim();try{localStorage.setItem("vs_crew_name",who)}catch(_){}};
+  m.querySelectorAll("[data-d],[data-u]").forEach(b=>b.onclick=async()=>{if(busy)return;busy=true;b.disabled=true;
+    try{const r=await fetch("/api/vs/pub/stask/"+encodeURIComponent(tok)+"/step",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({i:+(b.dataset.d||b.dataset.u),done:!!b.dataset.d,who:who||"бригада"})});
+      const j=await r.json();if(!r.ok)throw new Error(j.message||"Не получилось");T=j;paint()}catch(e){alert(e.message)}finally{busy=false}});
+  if(PRINT){const imgs=[...document.images];Promise.all(imgs.map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))).then(()=>setTimeout(()=>window.print(),300))}}
+load();if(!PRINT)setInterval(()=>{if(!busy&&document.visibilityState==="visible")load()},30000);
+</script>
+</body>
+</html>

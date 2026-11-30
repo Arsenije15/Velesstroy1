@@ -49,7 +49,7 @@ routerAdd("GET", "/api/vs/pub/ship/{token}", (e) => {
   const reqs = X.shipRequests(s).map((id) => { try { return $app.findRecordById("requests", id); } catch (_) { return null; } }).filter(Boolean);
   const nm = (id) => { if (!id) return ""; try { const u = $app.findRecordById("users", id); return u.getString("name") || u.getString("username"); } catch (_) { return ""; } };
   const res = X.jsonArr(s, "resource_ids").map((id) => { try { const r = $app.findRecordById("resources", id); return { name: r.getString("name"), category: r.getString("category") }; } catch (_) { return null; } }).filter(Boolean);
-  const photos = $app.findRecordsByFilter("request_files", "shipment = {:s}", "created", 50, 0, { s: s.id })
+  const photos = $app.findRecordsByFilter("request_files", "shipment = {:s} && src = ''", "created", 50, 0, { s: s.id })
     .filter((f) => /\.(jpe?g|png|webp|heic|heif)$/i.test(f.getString("file"))).map((f) => ({ id: f.id, at: f.getString("created") }));
   link.set("views", link.getInt("views") + 1); link.set("last_view", L.fmt(new Date()));
   try { $app.saveNoValidate(link); } catch (_) {}

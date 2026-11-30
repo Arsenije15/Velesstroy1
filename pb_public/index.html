@@ -246,7 +246,144 @@ input:focus,textarea:focus,select:focus{outline:none;box-shadow:0 0 0 3px rgba(5
 .dbc{background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.35);border-left:4px solid #fbbf24;border-radius:12px;padding:8px 12px;margin:0 0 12px;color:#fde68a}
 .dsh .banner{margin:0 0 12px}
 @media print{.dsh{display:none}}
+/* 1.9.71: задачи стропальщикам */
+.stg{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+.stc{display:flex;gap:12px;text-decoration:none;color:inherit;padding:10px}.stc img,.stc .stni{width:86px;height:86px;object-fit:cover;border-radius:12px;flex:none;background:rgba(127,127,127,.15);display:flex;align-items:center;justify-content:center;font-size:34px}
+.stb{flex:1;min-width:0}.stpr{height:8px;border-radius:6px;background:rgba(127,127,127,.2);overflow:hidden;margin:6px 0 2px}.stpr i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#4ade80)}
+.sts{margin-top:10px}.sts.ok{border-left:4px solid #22c55e}.g3x{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.stph{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.stph span{position:relative}.stph img{width:96px;height:96px;object-fit:cover;border-radius:10px;display:block}
+.stph span button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:#dc2626;color:#fff;font-weight:800;cursor:pointer}
+.stph.view img{width:140px;height:140px}.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px}.mpzl{font-size:14px;margin-top:2px;color:var(--g,#15803d)}html.dk .mpzl{color:#86efac}
+/* 1.9.70: показатели склада */
+.dkh{align-items:center;flex-wrap:wrap}.dper{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.dkb{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:inherit;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;min-height:34px}
+.dkb.on{background:var(--accg,#818cf8);border-color:transparent;color:#fff}.dkb:hover{border-color:var(--acc)}
+.dkpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:12px}
+@media(max-width:1200px){.dkpis{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:560px){.dkpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dkc{position:relative;padding:12px 12px 8px;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.16);overflow:hidden;min-width:0}
+.dkc::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--kc,#818cf8)}
+.dkt{font-size:12.5px;font-weight:700;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dkv{font-size:30px;font-weight:800;line-height:1.15;margin-top:4px;letter-spacing:-.02em}
+.dktr{font-size:12px;font-weight:700;opacity:.8}.dktr.up{color:#4ade80;opacity:1}.dktr.dn{color:#f87171;opacity:1}
+.dksp{display:block;width:100%;height:34px;margin-top:4px}.dkc.sk .dkv{opacity:.4}
+.dkrow{display:grid;gap:12px;grid-template-columns:minmax(0,1.5fr) minmax(0,.9fr) minmax(0,1.2fr)}
+@media(max-width:1100px){.dkrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.dkbw{grid-column:1/-1}}@media(max-width:700px){.dkrow{grid-template-columns:minmax(0,1fr)}}
+.dkbar{width:100%;height:auto;display:block}.dkgl{stroke:currentColor;opacity:.12}.dkax{fill:currentColor;opacity:.6;font-size:11px}
+.dleg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;margin-top:6px}.dleg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.dkg{display:block;width:100%;max-width:240px;margin:0 auto}.dkgt{fill:none;stroke:rgba(127,127,127,.25);stroke-width:14;stroke-linecap:round}.dkgv{fill:none;stroke-width:14;stroke-linecap:round}.dkgn{fill:currentColor;font-size:28px;font-weight:800}
+.dknow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.dknow a{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:12px;background:rgba(127,127,127,.1);text-decoration:none;color:inherit!important;font-size:11.5px;text-align:center;line-height:1.2}
+.dknow a b{font-size:20px;line-height:1.1}.dknow a.bad b{color:#f87171}.dknow a.warn b{color:#fbbf24}.dknow a:hover{background:rgba(127,127,127,.2)}
+.dkcl{max-height:420px;overflow:auto}.dkst{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:2px 16px}.dkcs{font-size:13px;font-weight:800;margin:6px 0 4px;opacity:.9}
+.dclr{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:7px 8px;border-radius:10px;text-decoration:none;color:inherit!important;border-bottom:1px solid rgba(127,127,127,.15)}
+.dclr:hover{background:rgba(127,127,127,.12)}.dclr .grow{flex:1;min-width:120px;font-size:13.5px}.dclr small{flex-basis:100%;opacity:.75;font-size:12px}
+.dkob{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:4px 18px}
+.dkor{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 34px 56px;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.dkor .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dkor .bar{position:relative;height:10px;border-radius:6px;background:rgba(127,127,127,.15);overflow:hidden}
+.dkor .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--acc,#818cf8)}.dkor .bar i.op{background:#fbbf24;opacity:.9}.dkor b{text-align:right}.dkor small{opacity:.7}
+html:not(.dk) .dsh :is(.dkc,.dkb){background:#fff;border-color:var(--line)}html:not(.dk) .dsh .dkb.on{background:var(--acc);color:#fff}
+html.dk .dsh{background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.015));border:1px solid var(--line);box-shadow:none}
+/* ===== 1.9.70: темы оформления (10) для всей программы + левая панель ===== */
+html[data-th]{--rail:rgba(255,255,255,.75);--accg:linear-gradient(135deg,var(--acc),var(--acc2,var(--acc)));--panel:#fff;--glass:none}
+/* --- тёмные темы: общий слой --- */
+html.dk{--ink:#e8edf8;--muted:#a3b1cc;--line:rgba(255,255,255,.14);--card:rgba(255,255,255,.065);--bg:#0b1026;--head:rgba(8,11,28,.72);
+ --g:#4ade80;--gbg:rgba(34,197,94,.16);--r:#f87171;--rbg:rgba(239,68,68,.17);--y:#fcd34d;--ybg:rgba(234,179,8,.15);--b:#7dd3fc;--bbg:rgba(56,189,248,.14);
+ --v:#c4b5fd;--vbg:rgba(167,139,250,.16);--o:#fdba74;--obg:rgba(251,146,60,.16);--gr:#cbd5e1;--grbg:rgba(148,163,184,.16);
+ --rail:rgba(12,16,40,.62);--panel:#121836;--glass:blur(14px) saturate(140%);color-scheme:dark}
+html.dk{background:radial-gradient(1100px 620px at -10% -15%,var(--b1),transparent 60%),radial-gradient(900px 620px at 110% -10%,var(--b2),transparent 60%),radial-gradient(1000px 760px at 40% 120%,var(--b3),transparent 60%),linear-gradient(160deg,var(--d1),var(--d2) 55%,var(--d3)) fixed}
+html.dk body::before{display:none}
+html.dk .card,html.dk .kpi,html.dk .spcol,html.dk .tab{background:var(--card);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass)}
+html.dk .card{border-radius:16px;box-shadow:0 10px 30px rgba(2,6,23,.28)}
+html.dk .tab.on{background:var(--accg);border-color:transparent;color:#fff}
+html.dk .btn{background:rgba(255,255,255,.08);color:var(--ink);border-color:var(--line)}
+html.dk .btn.p{background:var(--accg);border-color:transparent;color:#fff}
+html.dk .btn.g{background:#16a34a;color:#fff}html.dk .btn.r{background:#dc2626;color:#fff}html.dk .btn.o{background:#ea580c;color:#fff}
+html.dk input,html.dk select,html.dk textarea{background:rgba(6,10,28,.55);color:var(--ink);border-color:rgba(255,255,255,.2)}
+html.dk input::placeholder,html.dk textarea::placeholder{color:#8090b0}html.dk select option{background:#111827;color:#e8edf8}
+html.dk th{background:rgba(255,255,255,.07);color:var(--muted)}
+html.dk .modal{background:rgba(2,6,23,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+html.dk .modal .box{background:linear-gradient(165deg,var(--panel),#0c1128);color:var(--ink);border:1px solid var(--line)}
+html.dk .sugpop{background:var(--panel)}html.dk .sugpop .sgi{border-color:var(--line)}html.dk .sugpop .sgi:hover,html.dk .sugpop .sgi.on{background:rgba(255,255,255,.08)}
+html.dk .mysl{background:rgba(251,191,36,.08);border-color:rgba(251,191,36,.35)}
+html.dk .pickl{background:rgba(16,185,129,.15);color:#a7f3d0}html.dk .phb{background:rgba(59,130,246,.15);color:#bfdbfe}html.dk .ackb{background:rgba(239,68,68,.15);color:#fecaca}
+html.dk .chips .chip,html.dk .mzr{background:rgba(255,255,255,.07)}html.dk .photos a{background:rgba(255,255,255,.06)}
+html.dk input.ocrw,html.dk textarea.ocrw{background:rgba(234,179,8,.18)}html.dk input.ocrf{background:rgba(59,130,246,.14)}
+html.dk .qneed{background:rgba(245,158,11,.14)!important}html.dk .ocrp{background:rgba(59,130,246,.14)!important}
+html.dk mark{background:rgba(253,230,138,.35);color:#fff}
+html.dk a:not([class]){color:#93c5fd}html.dk nav a{color:inherit}
+html.dk #toast div{background:#1e2547}
+/* светлые фоны, вписанные прямо в разметку (style="background:#f…") — на тёмной теме приглушаем */
+html.dk [style*="background:#f"],html.dk [style*="background: #f"],html.dk [style*="background:#e"],html.dk [style*="background:#d"]{background:rgba(255,255,255,.07)!important}
+html.dk [style*="color:#1"],html.dk [style*="color:#0"],html.dk [style*="color:#3"],html.dk [style*="color:#4"]{color:var(--ink)!important}
+/* --- темы --- */
+html[data-th=cosmos]{--acc:#818cf8;--acc2:#ec4899;--b1:rgba(124,58,237,.50);--b2:rgba(236,72,153,.32);--b3:rgba(14,165,233,.36);--d1:#0b1026;--d2:#141a3c;--d3:#0c1a30}
+html[data-th=aurora]{--acc:#2dd4bf;--acc2:#22c55e;--b1:rgba(20,184,166,.42);--b2:rgba(34,197,94,.28);--b3:rgba(99,102,241,.30);--d1:#04141a;--d2:#0a2228;--d3:#07161f}
+html[data-th=sunset]{--acc:#fb923c;--acc2:#f43f5e;--b1:rgba(249,115,22,.40);--b2:rgba(244,63,94,.32);--b3:rgba(168,85,247,.30);--d1:#1a0b14;--d2:#2a1120;--d3:#1b0f1f}
+html[data-th=ocean]{--acc:#38bdf8;--acc2:#6366f1;--b1:rgba(14,165,233,.45);--b2:rgba(59,130,246,.30);--b3:rgba(6,182,212,.30);--d1:#03101f;--d2:#0a1c36;--d3:#051528}
+html[data-th=graphite]{--acc:#f2b705;--acc2:#f59e0b;--b1:rgba(148,163,184,.22);--b2:rgba(242,183,5,.16);--b3:rgba(100,116,139,.22);--d1:#0d0f13;--d2:#171a21;--d3:#101218}
+html[data-th=emerald]{--acc:#34d399;--acc2:#10b981;--b1:rgba(16,185,129,.40);--b2:rgba(132,204,22,.20);--b3:rgba(20,184,166,.26);--d1:#04120c;--d2:#0a2118;--d3:#061710}
+/* светлые: Vessa (бело-зелёная, как на видео), Классика (прежняя), Песок, Лаванда */
+html[data-th=vessa]{--acc:#16a34a;--acc2:#15803d;--head:#0f2a1c;--bg:#f3f6f4;--line:#dfe7e2;--rail:rgba(255,255,255,.85)}
+html[data-th=vessa]{background:linear-gradient(180deg,#f4f8f5,#eef3f0) fixed}html[data-th=vessa] body::before{display:none}
+html[data-th=vessa] .card,html[data-th=vessa] .kpi{border-radius:18px;box-shadow:0 6px 20px rgba(15,42,28,.06)}
+html[data-th=vessa] .btn.p,html[data-th=vessa] .tab.on{background:#15803d;border-color:#15803d}
+html[data-th=sand]{--acc:#d97706;--acc2:#b45309;--head:#3b2a14;--bg:#f7f1e6;--line:#e8dcc7;--rail:rgba(255,250,240,.85)}
+html[data-th=sand]{background:linear-gradient(180deg,#fbf6ec,#f3ead9) fixed}html[data-th=sand] body::before{opacity:.35}
+html[data-th=lavender]{--acc:#7c3aed;--acc2:#a855f7;--head:#2a1650;--bg:#f5f3ff;--line:#e4defa;--rail:rgba(255,255,255,.85)}
+html[data-th=lavender]{background:linear-gradient(180deg,#f7f5ff,#efeafe) fixed}html[data-th=lavender] body::before{display:none}
+html[data-th=lavender] .btn.p,html[data-th=lavender] .tab.on{background:#6d28d9;border-color:#6d28d9}
+/* дашборд в светлых темах — светлое стекло */
+html:not(.dk) .dsh{background:radial-gradient(900px 520px at -10% -20%,color-mix(in srgb,var(--acc) 22%,transparent),transparent 60%),linear-gradient(160deg,rgba(255,255,255,.92),rgba(255,255,255,.75));color:var(--ink);border:1px solid var(--line)}
+html:not(.dk) .dsh .gl,html:not(.dk) .dsh .dti{background:rgba(255,255,255,.85);border-color:var(--line);box-shadow:0 6px 20px rgba(15,23,42,.06)}
+html:not(.dk) .dsh :is(.dhi,.dh b,.gl h3,.dti .n,.dti .t,.wxn .t,.wxk b,.wxh b,.wxr b,.cgh b,.cev b,.trout,.wxd){color:var(--ink)}
+html:not(.dk) .dsh :is(.dm,.dsub,.dti .s,.dti .u,.ogh,.cgw div,.dleg,.cev small){color:var(--muted)}
+html:not(.dk) .dsh :is(input,textarea,select,.trout){background:#fff;color:var(--ink);border-color:var(--line)}
+html:not(.dk) .dsh :is(.gbtn,.cgh button,.dwxc,.dcmd,.btn){background:#fff;color:var(--ink);border-color:var(--line)}
+html:not(.dk) .dsh .btn.p{background:var(--acc);color:#fff}
+html:not(.dk) .dsh .cgd button{background:rgba(15,23,42,.04);color:var(--ink)}html:not(.dk) .dsh .cgd button.sel{background:var(--acc);color:#fff}
+html:not(.dk) .dsh .cev,html:not(.dk) .dsh .wxh>div{background:rgba(15,23,42,.035);border-color:var(--line)}
+html:not(.dk) .dsh a{color:var(--acc)}
+html:not(.dk) .dsh .dqb:not(:first-child){background:#fff;color:var(--ink);border-color:var(--line)}html:not(.dk) .dsh .dbc{color:#92400e}
+html:not(.dk) .dsh .dalr a{color:#92400e;background:#fef3c7}html:not(.dk) .dsh .dalr a.r{color:#991b1b;background:#fee2e2}
+/* --- левая панель (вместо длинного меню сверху) --- */
+.rail-i{font-style:normal}
+nav.top .more{display:contents}
+body.rail nav.top .more{display:none}
+body.rail .morebtn{display:flex}
+.morebtn{display:none;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:inherit;cursor:pointer;font:inherit}
+@media (min-width:860px){
+ body.rail header{padding-left:14px}
+ body.rail header nav.top{position:fixed;left:10px;top:66px;bottom:10px;width:78px;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:4px;padding:8px 6px;border-radius:22px;background:var(--rail);border:1px solid var(--line);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);overflow:visible;z-index:25;box-shadow:0 10px 30px rgba(2,6,23,.18)}
+ body.rail nav.top>a,body.rail .morebtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px;border-radius:14px;font-size:10.5px;text-align:center;color:var(--muted);font-weight:700;line-height:1.15;letter-spacing:0;text-transform:none}
+ body.rail nav.top>a .rail-i,body.rail .morebtn .rail-i{font-size:21px;line-height:24px}
+ body.rail nav.top>a:hover,body.rail .morebtn:hover{background:rgba(127,127,127,.12);color:var(--ink)}
+ body.rail nav.top>a.on{background:var(--accg);color:#fff;box-shadow:none}
+ body.rail nav.top.open .more{display:flex;flex-direction:column;position:absolute;left:86px;bottom:0;width:250px;max-height:calc(100vh - 90px);overflow:auto;padding:8px;border-radius:18px;background:var(--panel);border:1px solid var(--line);box-shadow:0 18px 50px rgba(2,6,23,.4);z-index:30}
+ body.rail nav.top .more a{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;font-size:14px;font-weight:600;color:var(--ink);text-transform:none}
+ body.rail nav.top .more a:hover,body.rail nav.top .more a.on{background:rgba(127,127,127,.14)}
+ body.rail main{margin-left:96px;max-width:1500px;padding-right:18px}body.rail.wide main{max-width:none}
+ body.rail main>*{max-width:100%}
+}
+@media (max-width:859px){body.rail nav.top.open{display:flex;position:fixed;inset:auto 8px 70px 8px;flex-direction:column;max-height:70vh;overflow:auto;padding:8px;border-radius:18px;background:var(--panel);border:1px solid var(--line);z-index:40}
+ body.rail nav.top.open>a,body.rail nav.top.open .morebtn{display:none}
+ body.rail nav.top.open .more{display:flex;flex-direction:column}body.rail nav.top.open .more a{display:flex;gap:10px;padding:11px 12px;border-radius:12px;color:var(--ink);font-weight:600}}
+html.dk header{background:var(--head);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+body.rail header{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important;transform:none!important}html.dk body.rail header{background:rgba(8,11,28,.96)}
+html.dk nav.bottom{background:rgba(8,11,28,.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+html.dk nav.bottom a.on{color:var(--acc)}
+.tabs>button{padding:8px 13px;border-radius:10px;background:var(--card);color:var(--ink);border:1px solid var(--line);font:inherit;font-weight:700;cursor:pointer;min-height:40px}
+.tabs>button.on{background:var(--accg,var(--head));border-color:transparent;color:#fff}.tabs>button:hover{border-color:var(--acc)}
+html[data-th=classic] .tabs>button.on{background:var(--head)}
+@media(max-width:560px){header .thb{display:none}}
+.thg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.thg button{border:2px solid transparent;border-radius:14px;padding:0;overflow:hidden;cursor:pointer;background:none;text-align:left}
+.thg button.on{border-color:var(--acc)}.thg i{display:block;height:58px}.thg b{display:block;padding:6px 8px;font-size:14px;color:var(--ink)}
+/* таблицы — один экран для всех загрузок */
+.tbh{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.tbh a{display:flex;gap:12px;align-items:flex-start;text-decoration:none;color:inherit;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--card);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);transition:transform .15s,border-color .15s}
+.tbh a:hover{transform:translateY(-2px);border-color:var(--acc)}.tbh .ic{font-size:28px;line-height:1}.tbh b{display:block;font-size:16px}.tbh small{display:block;color:var(--muted);margin-top:3px}
+@media print{html,html[data-th]{--ink:#111827;--muted:#5b6472;--line:#d9dee5;--card:#fff;background:#fff!important}html.dk body{color:#111}html.dk .card{background:#fff;box-shadow:none}html.dk th{background:#f6f7f9;color:#5b6472}}
 </style>
+<script>try{(function(){var t=localStorage.getItem('vs_theme')||'cosmos',dk={cosmos:1,aurora:1,sunset:1,ocean:1,graphite:1,emerald:1};document.documentElement.setAttribute('data-th',t);if(dk[t])document.documentElement.classList.add('dk')})()}catch(e){}</script>
 </head>
 <body>
 <div class="netbar" id="netbar">НЕТ СВЯЗИ С СЕРВЕРОМ — данные на экране могут быть неактуальны</div>
@@ -518,12 +655,18 @@ if(APPM&&window.VSApp){   // мост к телефону: сохранение 
 }
 function shell(){
   const nav=can.omts()?[["omts","Согласование ОМТС","✍"]]:can.mz()?[["mz","Склад","▦"],["mzzay","Заявки","📝"],["mzjournal","Журнал","⇅"],["mzdocs","Документы","📄"],["mztasks","Задачи","✓"],["mztopics","Темы","☰"],["mznorms","Нормативы","📐"],["mzlang","Переводчик","🗣"],["mzhelp","Инструкция","📖"]]:appOn()?[["requests","Заявки","▤"],["find","Поиск","🔎"],["leftovers","Невыданное","📦"],...(zrOk()?[["zreg","Реестр","📒"]]:[])]:role()==="coord"?NAV.filter(n=>n[0]==="topics"):can.zay()?[["resources","Ресурсы склада","⚙"],["requests","Мои заявки","▤"],["skk","Поиск","🔎"]]:can.linkOnly()?NAV.filter(n=>n[0]==="skk").map(n=>[n[0],skkTitle(),n[2]]):can.skkView()?NAV.filter(n=>n[0]==="skk"||n[0]==="topics"):NAV.filter(n=>n[0]!=="users"||can.admin());   // СКК и наблюдатель — только склад; участник согласований — только темы
+  const RL=railOk(),rn=RL?railSplit(nav):null;document.body.classList.toggle("rail",RL);
   $("#app").innerHTML=`<header><div class="logo">ВЕЛЕС<b>СТРОЙ</b></div>
-  <nav class="top">${nav.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}">${n[1].toUpperCase()}</a>`).join("")}</nav>
-  <div class="sp"></div><div class="who">${esc(S.user.name||S.user.username)}<br><span style="opacity:.75">${esc(T.roles[S.user.role]||"")}</span></div>
+  <nav class="top">${RL?rn.main.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}" title="${esc(n[1])}"><i class="rail-i">${n[2]}</i>${esc(n[3]||n[1])}</a>`).join("")+`<button type="button" class="morebtn" id="railMore" aria-label="Ещё разделы"><i class="rail-i">⋯</i>Ещё</button><div class="more">${rn.more.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}"><span>${n[2]}</span>${esc(n[1])}</a>`).join("")}<a href="javascript:void 0" data-thm="1"><span>🎨</span>Оформление (10 тем)</a></div>`
+    :nav.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}">${n[1].toUpperCase()}</a>`).join("")}</nav>
+  <div class="sp"></div><button class="btn sm thb" id="thb" type="button" title="Оформление: 10 тем" aria-label="Тема оформления">🎨</button><div class="who">${esc(S.user.name||S.user.username)}<br><span style="opacity:.75">${esc(T.roles[S.user.role]||"")}</span></div>
   ${cmdOk()?`<button class="btn sm cmdb" id="cmdb" title="Команда (Ctrl+K): пропуск 7015, открытые заявки…" aria-label="Команда">⚡</button>`:""}${fndOk()?`<button class="btn sm" id="fndh" title="Поиск по всему (заявки, отгрузки, УПД, акты…)" style="background:transparent;color:#fff;border-color:#475569">🔎</button>`:""}${ntfOk()?`<button class="btn sm" id="ntfb" title="Уведомления об актах СКК" style="background:transparent;color:#fff;border-color:#475569;position:relative">🔔<span id="ntfn" class="ntfn" hidden></span></button>`:""}<span class="net wait" id="net"></span><button class="btn sm" id="lo" style="background:transparent;color:#fff;border-color:#475569">Выход</button></header>
   <main id="main"></main>${cmdOk()?`<button class="fab" id="cmdfab" type="button" aria-label="Команда">⚡</button>`:""}
-  <nav class="bottom">${nav.slice(0,6).map(n=>`<a href="#/${n[0]}" data-n="${n[0]}"><i>${n[2]}</i>${n[1]}</a>`).join("")}</nav>`;
+  <nav class="bottom">${(RL?rn.main.slice(0,5):nav.slice(0,6)).map(n=>`<a href="#/${n[0]}" data-n="${n[0]}"><i>${n[2]}</i>${esc(n[3]||n[1])}</a>`).join("")}${RL?`<a href="javascript:void 0" id="railMoreB"><i>⋯</i>Ещё</a>`:""}</nav>`;
+  if(RL){const nt=$("nav.top"),tg=e=>{e&&e.stopPropagation();nt.classList.toggle("open")};$("#railMore").onclick=tg;{const mb=$("#railMoreB");if(mb)mb.onclick=tg}
+    nt.querySelectorAll(".more a").forEach(a=>a.addEventListener("click",()=>nt.classList.remove("open")));
+    document.addEventListener("click",e=>{if(!e.target.closest||!e.target.closest("nav.top"))nt.classList.remove("open")})}
+  {const tb=$("#thb");if(tb)tb.onclick=thPick;document.querySelectorAll("[data-thm]").forEach(a=>a.onclick=e=>{e.preventDefault();const nt=$("nav.top");if(nt)nt.classList.remove("open");thPick()})}
   $("#lo").onclick=()=>{if(confirm("Выйти из системы?"))logout()};
   {const nb=$("#ntfb");if(nb){nb.onclick=ntfOpen;setTimeout(ntfLoad,1500)}}
   if(!S.bkT){S.bkT=1;setTimeout(bkAuto,6000)}
@@ -545,7 +688,9 @@ function render(changedCols,force){
   if(!S.user||!$("#main"))return;
   const [p,id]=S.route.split("/");
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.n===(p==="receipt"?"receive":p==="request"||p==="leftovers"||p==="fstock"?"requests":/^(upd|updedit|skkact|skkactedit|oper)$/.test(p)?"skk":p==="topic"?"topics":p)));
-  const V={dash:vDash,mzzay:vMzZay,inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
+  document.body.classList.toggle("wide",p==="dash");
+  if(document.body.classList.contains("rail")&&/^(oper|mpz|zreg|ureg|inbox|fstock|leftovers|tables|uchet)$/.test(p))document.querySelectorAll('nav a[data-n="tables"]').forEach(a=>a.classList.add("on"));
+  const V={uchet:vUchet,stask:vStask,tables:vTables,dash:vDash,mzzay:vMzZay,inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
   if((p==="users"||p==="fields")&&!can.admin())return vHome();
   const key=S.route;if(key!==lastKey){window.scrollTo(0,0);lastKey=key;dirty.clear();const mm=$("#main");if(mm){mm.classList.remove("fxin");void mm.offsetWidth;mm.classList.add("fxin");setTimeout(()=>mm.classList.remove("fxin"),400)}}
   // Обновление пришло, пока человек вводит данные: сохраняем введённое, фокус и курсор
@@ -609,7 +754,7 @@ function vHome(){
   {const hn=$("#hntf");if(hn)hn.onclick=()=>act(hn,async()=>{const p=await Notification.requestPermission();hn.remove();if(p!=="granted")throw new Error("Уведомления запрещены в настройках браузера")},"Уведомления включены")}
   {const a=$("#hmRecv");if(a)a.onclick=()=>tunRecv();const b=$("#hmReq");if(b)b.onclick=()=>tunReq();const m=$("#hmMorn");if(m)m.onclick=()=>tunMorning()}
   document.querySelectorAll("[data-go]").forEach(el=>el.onclick=()=>{if(el.hasAttribute("data-debt"))RQ.status="debt";if(el.hasAttribute("data-ovr")){H.tab="ovr";H.page=1}location.hash=el.dataset.go});
-  const hs=$("#hStrop");if(hs)hs.onclick=()=>stropForm(null);
+  const hs=$("#hStrop");if(hs)hs.onclick=()=>stNew(null);
   const sa=$("#shAny");if(sa)sa.onclick=()=>shipmentForm(null,async()=>{await load(["shipments","reservations"]);render(["shipments"])});
   bindAp();
 }
@@ -835,7 +980,7 @@ function vResources(cat){
   document.querySelectorAll("[data-ra]").forEach(b=>b.onclick=()=>resAction(b.dataset.ra,b.dataset.a));
   document.querySelectorAll("[data-un]").forEach(b=>b.onclick=()=>unavail(b.dataset.un));
   document.querySelectorAll("[data-ed]").forEach(b=>b.onclick=()=>resForm(b.dataset.ed));
-  const ad=$("#addr");if(ad)ad.onclick=()=>resForm(null,cat);const rs_=$("#rStrop");if(rs_)rs_.onclick=()=>stropForm(null);
+  const ad=$("#addr");if(ad)ad.onclick=()=>resForm(null,cat);const rs_=$("#rStrop");if(rs_)rs_.onclick=()=>stNew(null);
   const sb=$("#rSite");if(sb)sb.onclick=()=>act(sb,siteLinkModal);
   const rl=$("#rLink");if(rl)rl.onclick=()=>act(rl,()=>skkLinkModal("zay"));
 }
@@ -1188,7 +1333,7 @@ async function vRequests(_id,changed){
   if(!can.linkOnly()&&!S.lftT){S.lftT=1;api("GET","/api/collections/leftovers/records?perPage=1&filter="+encodeURIComponent('status="open"')).then(j=>{S.lftN=j.totalItems;S.lftT=0;const b=document.querySelector('a[href="#/leftovers"]');if(b&&j.totalItems&&!b.querySelector(".pill"))b.insertAdjacentHTML("beforeend",` <span class="pill y">${j.totalItems}</span>`)}).catch(()=>{S.lftT=0})}
   const W=can.write();
   $("#main").innerHTML=`<h1>Заявки на выдачу ТМЦ</h1>${offCanUse()&&location.protocol!=="https:"&&!/^(localhost|127\.)/.test(location.hostname)?`<div class="muted noprint" style="margin:-4px 0 8px">📴 Работа без интернета на телефоне доступна только по адресу https — попросите администратора включить (bash install.sh auto).</div>`:""}
-  ${!can.zay()?`<a class="btn noprint" href="#/leftovers" style="margin-bottom:10px;display:inline-flex;gap:6px">📦 Невыданное по заявкам${S.lftN?` <span class="pill y">${S.lftN}</span>`:""}</a>`:""}${fsOk()?` <a class="btn noprint" href="#/fstock" style="margin-bottom:10px;display:inline-flex;gap:6px">📊 Фактический остаток</a>`:""}${zrOk()?` <a class="btn noprint" href="#/zreg" style="margin-bottom:10px;display:inline-flex;gap:6px">📒 Реестр заявок</a>`:""}${!can.zay()&&!can.linkOnly()?` <button class="btn acc noprint" id="rqshm" style="margin-bottom:10px">🖼 Отчёт с фото для стропальщиков</button>`:""}
+  ${!can.zay()?`<a class="btn noprint" href="#/leftovers" style="margin-bottom:10px;display:inline-flex;gap:6px">📦 Невыданное по заявкам${S.lftN?` <span class="pill y">${S.lftN}</span>`:""}</a>`:""}${fsOk()?` <a class="btn noprint" href="#/fstock" style="margin-bottom:10px;display:inline-flex;gap:6px">📊 Фактический остаток</a>`:""}${zrOk()?` <a class="btn noprint" href="#/zreg" style="margin-bottom:10px;display:inline-flex;gap:6px">📒 Реестр заявок</a>`:""}${dshOk()?` <a class="btn noprint" href="#/uchet" style="margin-bottom:10px;display:inline-flex;gap:6px">📗 Папка «Учёт»</a>`:""}${!can.zay()&&!can.linkOnly()?` <button class="btn acc noprint" id="rqshm" style="margin-bottom:10px">🖼 Отчёт с фото для стропальщиков</button>`:""}
   ${W?`<div class="row noprint" style="margin-bottom:14px"><button class="btn acc big grow" id="rqNew" style="width:auto">＋ НОВАЯ ЗАЯВКА</button>${can.zay()?"":`<button class="btn big grow" id="rqShip" style="width:auto">🚚 Отгрузка из нескольких заявок</button><a class="btn big" href="#/inbox/zay" id="rqInb" style="width:auto">📁 Папка заявок</a><label class="btn big" id="rqIss" style="width:auto" title="Снимок или текст «Заявка 7112: … - 1800 м2» — спишу количества, вы проверите">📷 Выдача по снимку<input type="file" id="rqIssF" accept="image/*,application/pdf" hidden></label>`}</div>`:""}
   ${rqTabs()}
   <div class="card noprint"><div class="row">
@@ -1450,7 +1595,7 @@ async function vRequest(id,changedCols){
   const full=items.filter(i=>itemState(i)==="full").length,s=rqPill(r),sig=sigsOf(r);
   const missing=SIGNS.filter(x=>!sig[x[0]]);
   $("#main").innerHTML=`<div class="row noprint" style="margin-bottom:8px"><a class="btn sm" href="#/requests">← К заявкам</a><div class="grow"></div>
-   ${W?`<button class="btn sm" id="rqedit">✏ Изменить</button>`:""}<button class="btn sm" id="rqprint">🖨 Печать / PDF</button><button class="btn sm" id="rqxl">⬇ Excel</button>${!can.zay()?`<button class="btn sm acc" id="rqsh" title="Позиции с фото и видео — распечатать или отправить стропальщикам на телефон">🖼 Отчёт с фото для стропальщиков</button>`:""}${W&&!can.zay()?`<button class="btn sm" id="rqmsg" title="Сообщение получателю: сколько осталось и до какого числа забрать">✉ Сообщение заявителю</button>`:""}</div>
+   ${W?`<button class="btn sm" id="rqedit">✏ Изменить</button>`:""}<button class="btn sm" id="rqprint">🖨 Печать / PDF</button><button class="btn sm" id="rqxl">⬇ Excel</button>${dshOk()?`<button class="btn sm" id="rqmz" title="Номенклатурные номера из ведомости МПЗ">🔢 Ном. № МПЗ</button>`:""}${!can.zay()?`<button class="btn sm acc" id="rqsh" title="Позиции с фото и видео — распечатать или отправить стропальщикам на телефон">🖼 Отчёт с фото для стропальщиков</button>`:""}${W&&!can.zay()?`<button class="btn sm" id="rqmsg" title="Сообщение получателю: сколько осталось и до какого числа забрать">✉ Сообщение заявителю</button>`:""}</div>
   <h1>Заявка № ${esc(r.number)} <span class="pill ${s[1]}" style="vertical-align:middle">${s[0]}</span> ${uchetPill(r)}</h1><div id="oldrem"></div>
   ${rqMail(r)?`<div class="banner orange noprint" id="rqmb">📬 ЗАЯВКА НА ПОЧТЕ — заявитель ещё не передал её на склад<small>Прочитана с PDF, но пока не считается: нет в «Открытых», в счётчиках и в 7-дневном сроке. Неделя пойдёт с даты «Принято».</small>
     ${W&&!can.zay()?`<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center"><input id="rqhd" type="date" value="${new Date(Date.now()+180*60000).toISOString().slice(0,10)}" style="max-width:180px"><button class="btn p" id="rqhb">✔ ПРИНЯТО — заявитель передал заявку</button></div>`:""}</div>`:""}
@@ -1469,6 +1614,7 @@ async function vRequest(id,changedCols){
    return `<div class="card res st-${ov>0?"over":itemState(it)==="full"?"free":itemState(it)==="part"?"reserved":"unavailable"}">
    <div class="top"><div style="min-width:0"><div class="muted">Позиция ${i+1}${it.rd?" · РД "+esc(it.rd):""}</div><div class="name">${esc(it.material)}</div>
     <div class="muted">${it.supplier?"Поставщик: "+esc(it.supplier):"Поставщик не указан"}${it.supply_doc?" · "+esc(it.supply_doc):""}</div>
+    ${it.mpz_code?`<div class="mpzl">🔢 Ном. № <b>${esc(it.mpz_code)}</b>${it.mpz_name?` — взят для «${esc(it.mpz_name)}»`:""}</div>`:""}
     ${it.project_name&&it.project_name!==it.material?`<div class="muted">Проектное: ${esc(it.project_name)}</div>`:""}${it.name1c&&it.name1c!==it.material?`<div class="muted">В 1С: ${esc(it.name1c)}</div>`:""}${it.objcode?`<div class="muted">Объект/код: ${esc(it.objcode)}</div>`:""}${it.stock_note?`<div class="muted">Наличие: ${esc(it.stock_note)}</div>`:""}
     ${xfLine("request_item",it.extra)?`<div class="muted">${xfLine("request_item",it.extra)}</div>`:""}${acts.length?`<div style="color:var(--v);font-weight:700;margin-top:4px">⚠ Неустранённый акт № ${acts.map(a=>esc(a.act_no)).filter((v,k,a)=>a.indexOf(v)===k).join(", ")} — служебная записка</div>`:""}<div data-acn="${it.id}"></div>
     ${it.pick_place||it.pick_tool?`<div class="pickl">📍 Взяли: <b>${esc(it.pick_place||"—")}</b>${it.pick_tool?` · чем: <b>${esc(it.pick_tool)}</b>`:""} <span class="muted">(${esc(it.pick_by_name||"")}, ${dt(it.pick_at)})</span></div>`:""}
@@ -1534,6 +1680,7 @@ async function vRequest(id,changedCols){
     pb.querySelectorAll("[data-psid]").forEach(a=>a.onclick=()=>passEdit(P.find(z=>z.id===a.dataset.psid)))}).catch(()=>{pb.innerHTML='<div class="muted">—</div>'});
    const pn=$("#rqpsNew");if(pn)pn.onclick=e=>act(e.target,()=>cmdPass({request:id}))}
   $("#rqxl").onclick=e=>act(e.target,()=>exportRequest(r,items,ships));
+  {const mz=$("#rqmz");if(mz)mz.onclick=e=>act(e.target,()=>mpzCodes(id,refresh))}
   const cl=$("#rqclose");const oldClose=()=>{const short=items.filter(i=>itemState(i)!=="full");const hasPh=files.some(f=>f.kind==="close"&&f.request===id);
     const transit=ships.filter(x=>x.status==="preparing"||x.status==="sent");const over=items.filter(i=>overQ(i)>0);
     modal(`<h3>Закрыть заявку № ${esc(r.number)}</h3>
@@ -1609,6 +1756,7 @@ function shipCard(sh,curId,files,ft,WS){const ss=SHS[sh.status];const rs=jarr(sh
     ${ln.length&&sh.status!=="cancelled"?`<div class="row noprint" style="margin-top:8px"><button class="btn sm acc" data-shplan="${sh.id}">🗺 План погрузки${ln.some(l=>l.place||l.load)?"":" — заполнить"}</button></div>`:""}
     ${WS&&sh.status!=="cancelled"?`<div class="row noprint" style="margin-top:8px"><button class="btn sm" data-shx="pass" data-sh="${sh.id}">🛡 Пропуск для охраны</button>
       ${live?`<button class="btn sm" data-shx="share" data-sh="${sh.id}">🔗 Ссылка получателю</button>`:""}<button class="btn sm" data-shx="strop" data-sh="${sh.id}">📋 Задача</button>${live||(sh.status==="delivered"&&can.manage())?`<button class="btn sm" data-shx="edit" data-sh="${sh.id}">✏ Изменить</button>`:""}</div>`:""}
+    ${WS&&sh.status!=="cancelled"&&others.length?`<div class="muted noprint" style="margin-top:8px" data-shpto="${sh.id}">📷 Фото этой машины попадёт в каждую заявку: № ${shipNums(sh).map(esc).join(", ")} — у каждой в «фото груза»</div>`:""}
     ${WS&&sh.status!=="cancelled"?`<div class="row noprint" style="margin-top:10px">
       <label class="btn acc sm">📷 Фото${live?" погрузки":""}<input type="file" accept="image/*" capture="environment" data-shp="${sh.id}" hidden></label>
       <label class="btn sm">Из галереи<input type="file" accept="image/*,application/pdf" multiple data-shp="${sh.id}" hidden></label>
@@ -1617,7 +1765,8 @@ function shipCard(sh,curId,files,ft,WS){const ss=SHS[sh.status];const rs=jarr(sh
    </div>`}
 function bindShip(curId,refresh){
   const shOf=id=>(S.curReq&&S.curReq.ships||[]).find(x=>x.id===id)||(S.data.shipments||[]).find(x=>x.id===id);
-  document.querySelectorAll("[data-shp]").forEach(inp=>inp.onchange=()=>act(null,async()=>{await uploadReqFiles(curId||shOf(inp.dataset.shp).request,inp.files,"shipment",inp.dataset.shp);await refresh()},"Фото загружено"));
+  document.querySelectorAll("[data-shp]").forEach(inp=>inp.onchange=()=>act(null,async()=>{const sh=shOf(inp.dataset.shp);await uploadReqFiles(curId||sh.request,inp.files,"shipment",inp.dataset.shp);await refresh()},
+    (()=>{const sh=shOf(inp.dataset.shp);const n=sh?shipNums(sh):[];return n.length>1?"Фото загружено — в заявки № "+n.join(", "):"Фото загружено"})()));
   document.querySelectorAll("[data-stp]").forEach(c=>c.onchange=()=>act(null,async()=>{await api("POST","/api/vs/shipment/step",{shipment:c.dataset.stp,index:+c.dataset.i,done:c.checked});await refresh()},c.checked?"Этап отмечен":"Этап снят"));
   document.querySelectorAll("[data-sta]").forEach(b=>b.onclick=()=>modal(`<h3>Добавить этап</h3><label class="f">Название этапа</label><input id="stn" data-sug="step" data-chips placeholder="например: Разгрузка на объекте">
     <div class="row" style="margin-top:14px"><button class="btn p grow" id="mok">ДОБАВИТЬ</button><button class="btn" data-close>Отмена</button></div>`,
@@ -1625,7 +1774,7 @@ function bindShip(curId,refresh){
       await api("POST","/api/vs/shipment/step",{shipment:b.dataset.sta,add:v});closeModal();await refresh()},"Этап добавлен")}));
   document.querySelectorAll("[data-shplan]").forEach(b=>b.onclick=()=>{const sh=shOf(b.dataset.shplan);if(sh)shipPlan(sh,refresh)});
   document.querySelectorAll("[data-shx]").forEach(b=>b.onclick=()=>{const sh=shOf(b.dataset.sh);if(!sh)return;const a=b.dataset.shx;
-    if(a==="pass")passForm(sh);else if(a==="share")shareForm(sh);else if(a==="edit")shipEditForm(sh,refresh);else stropForm(sh)});
+    if(a==="pass")passForm(sh);else if(a==="share")shareForm(sh);else if(a==="edit")shipEditForm(sh,refresh);else stNew(sh)});
   document.querySelectorAll("[data-shdel]").forEach(b=>b.onclick=()=>{const sh=shOf(b.dataset.shdel);if(sh)shipDelete(sh,refresh)});
   document.querySelectorAll("[data-sha]").forEach(b=>b.onclick=()=>{const a=b.dataset.sha,sh=shOf(b.dataset.sh);
     if(a==="deliver")return deliverForm(sh,refresh);
@@ -5421,7 +5570,7 @@ const stStyle={full:XS.sG,part:XS.sY,none:XS.sR},qStyle={full:XS.full,part:XS.pa
 const rqXStyle=r=>isDebt(r)?XS.sV:r.status==="closed"?XS.sG:r.status==="open"?XS.sB:XS.sGr;
 function exportRequest(r,items,ships){
   ships=ships||[];const sig=sigsOf(r);
-  const H=["№","РД / № поз.","Материал","Поставщик","Док. поставки","Ед. изм.","Заказано","Выдано","Осталось","Статус позиции","Кто внёс выдачу","Когда","Учёт: ед.","Учёт: факт. кол-во","Расходный документ"];
+  const H=["№","РД / № поз.","Материал","Поставщик","Док. поставки","Ед. изм.","Заказано","Выдано","Осталось","Статус позиции","Кто внёс выдачу","Когда","Учёт: ед.","Учёт: факт. кол-во","Расходный документ","Ном. № МПЗ","Наименование в МПЗ"];
   const rows=[[{v:"ЗАЯВКА НА ВЫДАЧУ ТМЦ № "+r.number,s:XS.title}],
     [{v:"Статус:",s:XS.lbl},{v:rqPill(r)[0],s:rqXStyle(r)}],
     [{v:"Дата заявки:",s:XS.lbl},r.req_date?dt(r.req_date).slice(0,10):"",null,{v:"Объект:",s:XS.lbl},r.object||""],
@@ -5431,7 +5580,7 @@ function exportRequest(r,items,ships){
   items.forEach((it,i)=>{const st=itemState(it);const rest=Math.max(0,Math.round((num(it.qty_ordered)-num(it.qty_issued))*1000)/1000);
     rows.push([{v:i+1,s:XS.num},{v:it.rd,s:XS.txt},{v:it.material,s:XS.txt},{v:it.supplier,s:XS.txt},{v:it.supply_doc,s:XS.txt},{v:it.unit,s:XS.txt},
       {v:num(it.qty_ordered),s:XS.lock},{v:num(it.qty_issued),s:overQ(it)>0?XS.over:qStyle[st]},{v:overQ(it)>0?-overQ(it):rest,s:overQ(it)>0?XS.over:XS.num},{v:istOf(it)[0],s:overQ(it)>0?XS.sO:stStyle[st]},{v:it.issued_at?uname(it.issued_by):"",s:XS.txt},{v:it.issued_at?dt(it.issued_at):"",s:XS.txt},
-      {v:it.fact_unit||"",s:XS.txt},{v:it.fact_qty?num(it.fact_qty):"",s:it.fact_qty?XS.num:XS.txt},{v:it.issue_doc||"",s:XS.txt}])});
+      {v:it.fact_unit||"",s:XS.txt},{v:it.fact_qty?num(it.fact_qty):"",s:it.fact_qty?XS.num:XS.txt},{v:it.issue_doc||"",s:XS.txt},{v:it.mpz_code||"",s:XS.txt},{v:it.mpz_name||"",s:XS.txt}])});
   const full=items.filter(i=>itemState(i)==="full").length;
   rows.push([],[{v:"Итого позиций:",s:XS.lbl},items.length,null,{v:"Выдано полностью:",s:XS.lbl},full+" из "+items.length],[],
     {h:24,c:[{v:"Подпись",s:XS.head},null,{v:"",s:XS.head},{v:"Статус",s:XS.head},{v:"Кто подписал",s:XS.head},{v:"Отметил / когда",s:XS.head}]});
@@ -5442,7 +5591,7 @@ function exportRequest(r,items,ships){
     ovr.forEach(o=>{rows.push([{v:dt(o.at),s:XS.tO},{v:o.name,s:XS.tO},{v:o.what,s:XS.tO},{v:(o.rules||[]).join("; "),s:XS.tO},{v:"",s:XS.tO},{v:o.reason,s:XS.tO}]);mergeSig.push("D"+rows.length+":E"+rows.length)})}
   rows.push([],[{v:"Выгружено из системы ВЕЛЕССТРОЙ "+new Date().toLocaleString("ru-RU")+" · "+(S.user.name||S.user.username),s:XS.sub}]);
   if(r.uchet_status)rows.splice(2,0,[{v:"Учёт:",s:XS.lbl},{v:r.uchet_status==="done"?"УЧЁТ ЗАВЕРШЁН":"В УЧЁТЕ",s:r.uchet_status==="done"?XS.sG:XS.sB}]);
-  const sheets=[{name:"Заявка "+r.number,cols:[5,12,38,24,18,8,11,11,11,14,22,17,9,12,22],rows,freeze:r.uchet_status?8:7,merges:["A1:O1"].concat(r.uchet_status?mergeSig.map(m=>m.replace(/\d+/g,n=>+n+1)):mergeSig)}];
+  const sheets=[{name:"Заявка "+r.number,cols:[5,12,38,24,18,8,11,11,11,14,22,17,9,12,22,14,36],rows,freeze:r.uchet_status?8:7,merges:["A1:O1"].concat(r.uchet_status?mergeSig.map(m=>m.replace(/\d+/g,n=>+n+1)):mergeSig)}];
   if(ships.length){const H2=["Машина","Водитель","Статус","Заявки","Позиции на машине","Этапы","Техника и люди","Подготовил","Отправлено","Доставлено","Примечание"];
     const r2=[{h:30,c:H2.map(h=>({v:h,s:XS.head}))}];
     ships.forEach(sh=>r2.push([{v:sh.vehicle,s:XS.txt},{v:sh.driver,s:XS.txt},{v:SHS[sh.status][0],s:sh.status==="delivered"?XS.sG:sh.status==="sent"?XS.sB:sh.status==="preparing"?XS.sY:XS.sGr},
@@ -5465,15 +5614,15 @@ async function exportRequestList(){
     r1.push([{v:r.number,s:XS.txt},{v:r.req_date?dt(r.req_date).slice(0,10):dt(r.created).slice(0,10),s:XS.txt},{v:r.object,s:XS.txt},{v:r.recipient,s:XS.txt},{v:its.length,s:XS.num},
       {v:full,s:full===its.length?XS.full:full?XS.part:XS.none},{v:rqPill(r)[0],s:rqXStyle(r)},{v:n+" из "+SIGNS.length,s:n===SIGNS.length?XS.sG:XS.sV},
       {v:r.status!=="open"?uname(r.closed_by)+", "+dt(r.closed_at):"",s:XS.txt},{v:r.close_comment,s:XS.txt}].concat(XH.map(d=>({v:xfCell(d,r.extra),s:d.type==="number"?XS.num:XS.txt}))))});
-  const H2=["№ заявки","Статус заявки","Объект","Заявитель (получатель)","РД","Материал","Поставщик","Ед. изм.","Заказано","Выдано","Осталось","Статус позиции","Дата закрытия","Закрыл"].concat(XI.map(d=>d.label));
+  const H2=["№ заявки","Статус заявки","Объект","Заявитель (получатель)","РД","Материал","Поставщик","Ед. изм.","Заказано","Выдано","Осталось","Статус позиции","Дата закрытия","Закрыл","Ном. № МПЗ","Наименование в МПЗ"].concat(XI.map(d=>d.label));
   const r2=[{h:30,c:H2.map(h=>({v:h,s:XS.head}))}];
   reqs.forEach(r=>items.filter(i=>i.request===r.id).forEach(it=>{const st=itemState(it);
     const clo=r.status!=="open"&&r.closed_at;
     r2.push([{v:r.number,s:XS.txt},{v:rqPill(r)[0],s:XS.txt},{v:r.object,s:XS.txt},{v:r.recipient,s:XS.txt},{v:it.rd,s:XS.txt},{v:it.material,s:XS.txt},{v:it.supplier,s:XS.txt},{v:it.unit,s:XS.txt},
-      {v:num(it.qty_ordered),s:XS.lock},{v:num(it.qty_issued),s:overQ(it)>0?XS.over:qStyle[st]},{v:overQ(it)>0?-overQ(it):Math.max(0,Math.round((num(it.qty_ordered)-num(it.qty_issued))*1000)/1000),s:overQ(it)>0?XS.over:XS.num},{v:istOf(it)[0],s:overQ(it)>0?XS.sO:stStyle[st]},clo?{v:xDate(r.closed_at),s:XS.dt}:{v:"",s:XS.txt},{v:clo?uname(r.closed_by):"",s:XS.txt}].concat(XI.map(d=>({v:xfCell(d,it.extra),s:d.type==="number"?XS.num:XS.txt}))))}));
+      {v:num(it.qty_ordered),s:XS.lock},{v:num(it.qty_issued),s:overQ(it)>0?XS.over:qStyle[st]},{v:overQ(it)>0?-overQ(it):Math.max(0,Math.round((num(it.qty_ordered)-num(it.qty_issued))*1000)/1000),s:overQ(it)>0?XS.over:XS.num},{v:istOf(it)[0],s:overQ(it)>0?XS.sO:stStyle[st]},clo?{v:xDate(r.closed_at),s:XS.dt}:{v:"",s:XS.txt},{v:clo?uname(r.closed_by):"",s:XS.txt},{v:it.mpz_code||"",s:XS.txt},{v:it.mpz_name||"",s:XS.txt}].concat(XI.map(d=>({v:xfCell(d,it.extra),s:d.type==="number"?XS.num:XS.txt}))))}));
   const cl=n=>{let x="";n++;while(n>0){const m=(n-1)%26;x=String.fromCharCode(65+m)+x;n=Math.floor((n-1)/26)}return x};
   saveBlob(xlsxBlob([{name:"Заявки",cols:[14,12,28,24,10,16,22,12,30,30].concat(XH.map(()=>18)),rows:r1,freeze:4,merges:["A1:J1"],filter:"A4:"+cl(H1.length-1)+(r1.length)},
-    {name:"Позиции",cols:[14,22,24,24,12,36,24,8,11,11,11,14,17,20].concat(XI.map(()=>18)),rows:r2,freeze:1,filter:"A1:"+cl(H2.length-1)+r2.length}]),"Zayavki_"+new Date().toISOString().slice(0,10)+".xlsx");
+    {name:"Позиции",cols:[14,22,24,24,12,36,24,8,11,11,11,14,17,20,14,36].concat(XI.map(()=>18)),rows:r2,freeze:1,filter:"A1:"+cl(H2.length-1)+r2.length}]),"Zayavki_"+new Date().toISOString().slice(0,10)+".xlsx");
 }
 
 /* ---------- АКТЫ НЕСООТВЕТСТВИЯ ---------- */
@@ -6451,7 +6600,7 @@ function dshHello(){const h=new Date().getHours();return h<5?"Доброй но�
 function dshClock(){const d=new Date();return d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"})+" · "+d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}
 async function vDash(id,changed){
   if(!dshOk()){location.hash="#/home";return}
-  if(changed&&$("#dsh")){dshTilesPaint();dshAlerts();return}
+  if(changed&&$("#dsh")){dshTilesPaint();dshAlerts();if(Date.now()-DK.at>300000)dkLoad();return}   // показатели — не чаще раза в 5 минут
   const nm=(S.user.name||S.user.username||"").split(" ")[0];
   if(!DSH.m){const t=new Date();DSH.m=t.getFullYear()+"-"+p2(t.getMonth()+1);DSH.sel=dkey(t)}
   $("#main").innerHTML=`<div class="dsh" id="dsh">
@@ -6461,6 +6610,8 @@ async function vDash(id,changed){
    ${BC.last?`<div class="dbc">💬 <i>${esc(BC.last.text)}</i> <span class="dm">— ${esc(BC.last.author_name||"")}, ${dt(BC.last.created)}</span></div>`:""}
    ${can.write()?`<div class="dqa"><button type="button" class="dqb" id="dqRecv">＋ Новая приёмка</button><button type="button" class="dqb" id="dqReq">＋ Новая заявка</button><button type="button" class="dqb" id="dqMorn">☀ Утро на складе</button></div>`:""}
    <div class="dalr" id="dalr"></div>
+   <div class="dh dkh"><b>Показатели склада</b><span class="dper" id="dper"></span><button type="button" class="dkb" id="dkx" title="Отчёт за выбранный период — цветная таблица Excel">⬇ Excel</button></div>
+   <div id="dkw"></div>
    <div class="dh"><b>Чаще всего открываете</b><a class="dm" href="javascript:void 0" id="dwhy">почему так?</a></div>
    <div class="dtiles" id="dtiles"></div>
    <div class="dgrid">
@@ -6470,14 +6621,14 @@ async function vDash(id,changed){
     <section class="gl dtr" id="dtr"></section>
    </div>
    <div class="dfoot"><a href="#/home">⌂ Классическая главная — отгрузки, согласования, открытые приёмки</a>${can.manage()?` · <a href="javascript:void 0" id="dcfg">⚙ Погода: место и ветер для кранов</a>`:""}</div></div>`;
-  dshTilesPaint();dshAlerts();dcalPaint();dtrPaint();if(DSH.wx)dwxPaint();if(DSH.zm)dorgPaint();
+  dshTilesPaint();dshAlerts();dcalPaint();dtrPaint();if(DSH.wx)dwxPaint();if(DSH.zm)dorgPaint();dkPaint();$("#dkx").onclick=e=>act(e.target,dkExcel,"Отчёт сохранён");
   {const c=$("#dcmd");if(c)c.onclick=()=>cmdOpen();const a=$("#dqRecv");if(a)a.onclick=()=>tunRecv();const b=$("#dqReq");if(b)b.onclick=()=>tunReq();const m=$("#dqMorn");if(m)m.onclick=()=>tunMorning()}
   $("#dwxc").onclick=$("#dwxc").onkeydown=ev=>{if(ev.type==="keydown"&&ev.key!=="Enter")return;const w=$("#dwx");if(w)w.scrollIntoView({behavior:"smooth",block:"start"})};
   $("#dwhy").onclick=dshWhy;{const c=$("#dcfg");if(c)c.onclick=dshCfg}
   clearInterval(DSH.ck);DSH.ck=setInterval(()=>{const c=$("#dclk");if(!c){clearInterval(DSH.ck);return}c.textContent=dshClock()},20000);
   await dshFlush();
   const pr=[api("GET","/api/vs/dash").then(j=>{DSH.rank=j.rank||[];DSH.days=j.days||60;DSH.cfg=j.cfg;DSH.ai=!!j.ai;DSH.pult=j.pult;dshTilesPaint();dshAlerts();dtrPaint(true)}).catch(e=>{DSH.rank=DSH.rank||[];dshTilesPaint()}),
-    dwxLoad(),dcalLoad(),zmLoad().then(l=>{DSH.zm=l;dorgPaint()}).catch(()=>{})];
+    dkLoad(true),dwxLoad(),dcalLoad(),zmLoad().then(l=>{DSH.zm=l;dorgPaint()}).catch(()=>{})];
   await Promise.all(pr);
 }
 function dtNum(k){const P=DSH.pult||{};
@@ -6619,6 +6770,351 @@ function dtrPaint(keep){const box=$("#dtr");if(!box)return;const T=dtrState();if
   $("#dtrb").onclick=()=>{if(T.out)langBig(T.out,T.q);else toast("Сначала переведите","err")};
   $("#dtrc").onclick=()=>{if(!T.out)return;try{navigator.clipboard.writeText(T.out);toast("Скопировано","ok")}catch(_){toast("Не удалось скопировать","err")}};
   box.querySelectorAll("[data-tra]").forEach(a=>a.onclick=()=>{const x=T.alt[+a.dataset.tra];T.out=x[1];T.via="Из встроенного разговорника";dtrPaint()})}
+
+/* ---------- 1.9.70: темы оформления (10) и левая панель ---------- */
+const THEMES=[["cosmos","Космос",1,"linear-gradient(135deg,#1e1b4b,#6d28d9,#db2777)"],["aurora","Аврора",1,"linear-gradient(135deg,#042f2e,#0d9488,#22c55e)"],["sunset","Закат",1,"linear-gradient(135deg,#3b0a1e,#f97316,#f43f5e)"],
+ ["ocean","Океан",1,"linear-gradient(135deg,#082f49,#0284c7,#6366f1)"],["graphite","Графит",1,"linear-gradient(135deg,#111318,#374151,#f2b705)"],["emerald","Изумруд",1,"linear-gradient(135deg,#022c22,#059669,#84cc16)"],
+ ["vessa","Vessa (светлая)",0,"linear-gradient(135deg,#f4f8f5,#bbf7d0,#16a34a)"],["classic","Классика",0,"linear-gradient(135deg,#eaf5ff,#fff6ea,#f2b705)"],["sand","Песок",0,"linear-gradient(135deg,#fbf6ec,#f3d9a6,#d97706)"],["lavender","Лаванда",0,"linear-gradient(135deg,#f5f3ff,#ddd6fe,#7c3aed)"]];
+const thGet=()=>{try{const t=localStorage.getItem("vs_theme");return THEMES.some(x=>x[0]===t)?t:"cosmos"}catch(_){return "cosmos"}};
+function thApply(t){const T=THEMES.find(x=>x[0]===t)||THEMES[0],h=document.documentElement;h.setAttribute("data-th",T[0]);h.classList.toggle("dk",!!T[2]);
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content",T[2]?"#0b1026":"#1c2430")}
+function thPick(){const cur=thGet();
+  modal(`<h3>🎨 Оформление</h3><div class="muted">Тема — на этом устройстве. Тёмные — «космос», светлые — для яркого солнца и печати.</div>
+   <div class="thg">${THEMES.map(t=>`<button type="button" data-th="${t[0]}" class="${t[0]===cur?"on":""}" aria-label="${esc(t[1])}"><i style="background:${t[3]}"></i><b>${t[2]?"🌙":"☀️"} ${esc(t[1])}</b></button>`).join("")}</div>
+   <div class="row" style="margin-top:14px"><button class="btn grow" data-close>Готово</button></div>`,
+  box=>box.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{try{localStorage.setItem("vs_theme",b.dataset.th)}catch(_){}thApply(b.dataset.th);box.querySelectorAll("[data-th]").forEach(x=>x.classList.toggle("on",x===b))}))}
+thApply(thGet());
+// левая панель — для обычной работы склада (не по ссылкам, не в приложении для телефона)
+const railOk=()=>dshOk();
+const RAIL=[["dash","Дашборд","◈"],["requests","Заявки","▤"],["receive","Приёмка","▣"],["resources","Ресурсы","🏗"],["stask","Задачи","📋"],["map","Карта склада","🗺"],["tables","Таблицы","📂"]];
+function railSplit(nav){const keys=RAIL.map(r=>r[0]);const main=RAIL.filter(r=>r[0]==="tables"||r[0]==="stask"||nav.some(n=>n[0]===r[0]));
+  const more=nav.filter(n=>!keys.includes(n[0]));return {main,more}}
+/* ---------- 📂 Таблицы — все загрузки в одном месте ---------- */
+const TBL=[["oper","📊","Оперативка","Позиции по PID, поставщики, УПД, статусы — для заявок и Монтажа","#/oper"],["mpz","📦","Остатки МПЗ","Ведомость из 1С: номенклатурные номера и остатки","#/mpz"],
+ ["zreg","📒","Реестр заявок","Реестр склада — проверка номеров заявок","#/zreg"],["ureg","📗","Сводный отчёт прихода","№ УПД и кто принял материал","#/ureg"],
+ ["archive","🗄","Архив заявок","Старые заявки из Excel — поиск по материалу и шифру","#/requests",()=>{RQ.status="archive";RQ.page=1}],["acts","📑","Журнал актов СКК","Акты несоответствия из Excel СКК","#/skk",()=>{SKK.tab="acts"}],
+ ["fstock","🧮","Фактический остаток","Остаток на складе по факту (выдачи и приходы)","#/fstock"],["inbox","📥","Папки: заявки и УПД","PDF заявок и УПД — в очередь на чтение","#/inbox"],
+ ["leftovers","♻","Невыданное по заявкам","Что осталось при закрытии заявок","#/leftovers"],["uchet","📗","Папка «Учёт»","Заявки пачкой в учёт — реестр PDF и Excel, история","#/uchet"]];
+async function vTables(){
+  const ok=k=>k==="zreg"?zrOk():k==="ureg"?urOk():k==="inbox"?can.write():k==="fstock"||k==="leftovers"?true:true;
+  $("#main").innerHTML=`<h1>📂 Таблицы</h1><div class="muted" style="margin:-6px 0 12px">Все места, куда загружаются таблицы и файлы, — в одном окне.</div>
+   <div class="tbh">${TBL.filter(t=>ok(t[0])).map(t=>`<a href="${t[4]}" data-tb="${t[0]}"><span class="ic">${t[1]}</span><span><b>${esc(t[2])}</b><small>${esc(t[3])}</small></span></a>`).join("")}</div>`;
+  document.querySelectorAll("[data-tb]").forEach(a=>{const t=TBL.find(x=>x[0]===a.dataset.tb);if(t&&t[5])a.addEventListener("click",()=>t[5]())})}
+
+/* ---------- 1.9.70: показатели склада — карточки с трендом, графики, «Пора закрыть», отчёт за период в Excel ---------- */
+const DK_DEF=[["created","Заявок поступило","📥","#818cf8",0],["closed","Заявок закрыто","✅","#34d399",1],["issued","Выдач записано","📤","#f472b6",1],["receipts","Приёмок закрыто","▣","#38bdf8",1],["shipments","Отгрузок отправлено","🚚","#fbbf24",1],["uchet","Передано в учёт","📗","#a78bfa",1]];
+const DK_PER=[["7","7 дней"],["30","30 дней"],["90","90 дней"],["year","Этот год"]];
+const DK={p:(()=>{try{return localStorage.getItem("vs_dkp")||"30"}catch(_){return "30"}})(),d:null,at:0,busy:0,more:{}};
+const dkPerName=p=>(DK_PER.find(x=>x[0]===p)||DK_PER[1])[1].toLowerCase();
+function dkSpark(v,col){const n=v.length;if(!n)return"";const mx=Math.max(1,...v),W=120,H=34;
+  const pt=v.map((x,i)=>[(n===1?W/2:i*W/(n-1)).toFixed(1),(H-3-(x/mx)*(H-8)).toFixed(1)]);
+  return `<svg class="dksp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,${H} ${pt.map(p=>p.join(",")).join(" ")} ${W},${H}" fill="${col}" opacity=".18"/><polyline points="${pt.map(p=>p.join(",")).join(" ")}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`}
+function dkTrend(cur,prev,good){if(!cur&&!prev)return `<span class="dktr">— как раньше</span>`;if(!prev)return `<span class="dktr up">▲ новое</span>`;
+  const pc=Math.round((cur-prev)/prev*100);const cl=pc===0?"":good?(pc>0?"up":"dn"):"";
+  return `<span class="dktr ${cl}" title="Предыдущий такой же период: ${prev}">${pc>0?"▲":pc<0?"▼":"="} ${Math.abs(pc)}%</span>`}
+// группировка для столбиков: дни / недели / месяцы
+function dkBuckets(days,a,b){const n=days.length;const mode=n<=31?"d":n<=120?"w":"m";const B=[];
+  days.forEach((d,i)=>{const k=mode==="d"?d:mode==="m"?d.slice(0,7):String(Math.floor(i/7));let x=B[B.length-1];
+    if(!x||x.k!==k){x={k,d,a:0,b:0};B.push(x)}x.a+=a[i]||0;x.b+=b[i]||0;x.e=d});
+  const MN=["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"];
+  B.forEach(x=>{x.l=mode==="d"?x.d.slice(8,10):mode==="m"?MN[+x.d.slice(5,7)-1]:x.d.slice(8,10)+"."+x.d.slice(5,7);x.t=mode==="d"?dmy(x.d):mode==="m"?MN[+x.d.slice(5,7)-1]+" "+x.d.slice(0,4):dmy(x.d)+" – "+dmy(x.e)});return {B,mode}}
+function dkBars(d){const {B,mode}=dkBuckets(d.days,d.series.created,d.series.closed);const mx=Math.max(1,...B.map(x=>Math.max(x.a,x.b)));
+  const W=640,H=190,pl=26,pb=22,bw=(W-pl)/B.length,g=Math.max(1,bw*.12),w=Math.max(1.5,(bw-g*3)/2);const y=v=>H-pb-(v/mx)*(H-pb-10);
+  const step=Math.ceil(B.length/16);const tk=[0,Math.round(mx/2),mx].filter((v,i,a)=>a.indexOf(v)===i);
+  return `<svg class="dkbar" viewBox="0 0 ${W} ${H}" role="img" aria-label="Заявки: поступило и закрыто">
+    ${tk.map(v=>`<line x1="${pl}" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="dkgl"/><text x="${pl-4}" y="${(y(v)+4).toFixed(1)}" text-anchor="end" class="dkax">${v}</text>`).join("")}
+    ${B.map((x,i)=>{const x0=pl+i*bw+g;return `<g><title>${esc(x.t)}: поступило ${x.a}, закрыто ${x.b}</title>
+      <rect x="${x0.toFixed(1)}" y="${y(x.a).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0,H-pb-y(x.a)).toFixed(1)}" rx="2" fill="#818cf8"/>
+      <rect x="${(x0+w+g).toFixed(1)}" y="${y(x.b).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0,H-pb-y(x.b)).toFixed(1)}" rx="2" fill="#34d399"/>
+      ${i%step===0?`<text x="${(x0+w).toFixed(1)}" y="${H-6}" text-anchor="middle" class="dkax">${esc(x.l)}</text>`:""}</g>`}).join("")}</svg>
+   <div class="dleg"><span><i style="background:#818cf8"></i>Поступило</span><span><i style="background:#34d399"></i>Закрыто</span><span class="dm">${mode==="d"?"по дням":mode==="w"?"по неделям":"по месяцам"}</span></div>`}
+function dkGauge(g){const pc=g.n?Math.round(g.ok/g.n*100):0,col=!g.n?"#94a3b8":pc>=80?"#34d399":pc>=50?"#fbbf24":"#f87171";
+  const R=70,cx=90,cy=86,a=Math.PI*(1-pc/100),x=cx+R*Math.cos(a),y=cy-R*Math.sin(a);
+  return `<svg class="dkg" viewBox="0 0 180 100" role="img" aria-label="Закрыто в срок ${pc}%"><path d="M20 86 A70 70 0 0 1 160 86" class="dkgt"/>
+    ${g.n?`<path d="M20 86 A70 70 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}" stroke="${col}" class="dkgv"/>`:""}<text x="90" y="80" text-anchor="middle" class="dkgn">${g.n?pc+"%":"—"}</text></svg>`}
+function dkPaint(){const box=$("#dkw");if(!box)return;const d=DK.d;
+  $("#dper").innerHTML=DK_PER.map(p=>`<button type="button" class="dkb ${p[0]===DK.p?"on":""}" data-dkp="${p[0]}">${p[1]}</button>`).join("");
+  $("#dper").querySelectorAll("[data-dkp]").forEach(b=>b.onclick=()=>{DK.p=b.dataset.dkp;try{localStorage.setItem("vs_dkp",DK.p)}catch(_){}DK.d=null;dkPaint();dkLoad()});
+  {const k=JSON.stringify([DK.p,d,DK.st,DK.more]);if(d&&box.dataset.k===k)return;box.dataset.k=d?k:""}   // те же данные — не перерисовываем (не сдвигаем страницу)
+  if(!d){box.innerHTML=`<div class="dkpis">${DK_DEF.map(k=>`<div class="dkc sk"><div class="dkt">${k[2]} ${k[1]}</div><div class="dkv">…</div></div>`).join("")}</div>`;return}
+  const now=d.now||{},g=d.gauge||{},cl=d.close||{all:[],one:[]};
+  const row=(x,kind)=>`<a class="dclr" href="#/request/${esc(x.id)}"><b>№ ${esc(x.no||"—")}</b><span class="grow">${esc(x.obj||"")}${x.rec?" · "+esc(x.rec):""}</span>
+     <small>${kind==="all"?`все ${x.n} поз. выданы`:x.left?`осталось: ${esc(String(x.left.m).slice(0,60))} — ${fmtQ(Math.max(0,num(x.left.o)-num(x.left.q)))} ${esc(x.left.u)}`:"осталась 1 позиция"}</small></a>`;
+  const list=(L,kind)=>{const k=kind+"_m",show=DK.more[k]?L:L.slice(0,6);return show.map(x=>row(x,kind)).join("")+(L.length>6&&!DK.more[k]?`<button type="button" class="dkb" data-dkm="${k}">Показать все (${L.length})</button>`:"")};
+  const mxo=Math.max(1,...(d.objects||[]).map(o=>o.n));
+  box.innerHTML=`<div class="dkpis">${DK_DEF.map(k=>`<div class="dkc" style="--kc:${k[3]}"><div class="dkt">${k[2]} ${esc(k[1])}</div>
+      <div class="dkv">${d.sum[k[0]]||0}</div>${dkTrend(d.sum[k[0]]||0,d.prev[k[0]]||0,k[4])}${dkSpark(d.series[k[0]]||[],k[3])}</div>`).join("")}</div>
+    <div class="dkrow">
+     <section class="gl dkbw"><h3>📊 Заявки: поступило и закрыто <span class="dm">· ${esc(dkPerName(DK.p))}</span></h3>${dkBars(d)}</section>
+     <section class="gl"><h3>⏱ Закрыто в срок</h3>${dkGauge(g)}<div class="dm" style="text-align:center">за 7 дней от передачи на склад · ${g.ok||0} из ${g.n||0}${g.n?` · в среднем ${String(g.avg).replace(".",",")} дн.`:""}</div>
+      <div class="dknow">
+       <a href="#/requests" data-rqs="open"><b>${now.open||0}</b>в работе</a><a href="#/requests" data-rqs="mail"><b>${now.mail||0}</b>на почте</a>
+       <a href="#/pult" class="${now.late?"bad":""}"><b>${now.late||0}</b>срок вышел</a><a href="#/requests" data-rqs="debt" class="${now.debt?"warn":""}"><b>${now.debt||0}</b>без подписей</a>
+       <a href="#/receive"><b>${now.rcp||0}</b>приёмок открыто</a><a href="#/requests" data-rqs="open"><b>${now.ship||0}</b>отгрузок в пути</a></div></section>
+     <section class="gl dkcl" id="dcls"><h3>🔒 Пора закрыть <span class="dm">· ${cl.all.length+cl.one.length}</span></h3>
+      ${cl.all.length?`<div class="dkcs">✅ Выдано всё — можно закрывать (${cl.all.length})</div>${list(cl.all,"all")}`:""}
+      ${cl.one.length?`<div class="dkcs">⏳ Осталась одна позиция (${cl.one.length})</div>${list(cl.one,"one")}`:""}
+      ${!cl.all.length&&!cl.one.length?`<div class="dm">Нет открытых заявок, где выдано всё или осталась одна позиция.</div>`:""}</section>
+    </div>
+    ${(d.objects||[]).length?`<section class="gl" style="margin-top:12px"><h3>🏗 По объектам <span class="dm">· заявок поступило за ${esc(dkPerName(DK.p))} / из них открыто</span></h3><div class="dkob">
+      ${d.objects.map(o=>`<div class="dkor"><span class="t" title="${esc(o.o)}">${esc(o.o)}</span><span class="bar"><i style="width:${(o.n/mxo*100).toFixed(1)}%"></i><i class="op" style="width:${(o.op/mxo*100).toFixed(1)}%"></i></span><b>${o.n}</b><small>${o.op?o.op+" откр.":""}</small></div>`).join("")}</div></section>`:""}`;
+  if(DK.st)box.insertAdjacentHTML("beforeend",`<section class="gl" style="margin-top:12px" id="dstk"><h3>📋 Задачи стропальщикам <span class="dm">· открыто ${DK.st.length}</span>${can.write()?`<a class="dkb" href="javascript:void 0" id="dstn" style="margin-left:auto">＋ Новая</a>`:""}</h3>
+    ${DK.st.length?`<div class="dkst">${DK.st.slice(0,8).map(t=>`<a class="dclr" href="#/stask/${esc(t.id)}"><b>№ ${t.no}</b><span class="grow">${esc(t.title||"")}${t.crew?" · 👷 "+esc(t.crew):""}</span><span class="pill ${STS[t.status][1]}">${t.done}/${t.n}</span>
+      <small><span class="stpr" style="display:block"><i style="width:${t.n?Math.round(t.done/t.n*100):0}%"></i></span></small></a>`).join("")}</div>${DK.st.length>8?`<a class="dkb" href="#/stask">Все (${DK.st.length})</a>`:""}`:`<div class="dm">Открытых задач нет.</div>`}</section>`);
+  {const n=$("#dstn");if(n)n.onclick=()=>stNew(null)}
+  box.querySelectorAll("[data-dkm]").forEach(b=>b.onclick=()=>{DK.more[b.dataset.dkm]=1;dkPaint()});
+  box.querySelectorAll("[data-rqs]").forEach(a=>a.addEventListener("click",()=>{RQ.status=a.dataset.rqs;RQ.page=1}))}
+async function dkLoad(force){if(!$("#dkw"))return;if(DK.busy)return;if(!force&&DK.d&&DK.d.p===DK.p&&Date.now()-DK.at<60000)return dkPaint();
+  DK.busy=1;const p=DK.p;try{const [j,st]=await Promise.all([api("GET","/api/vs/dash/kpi?p="+encodeURIComponent(p)),api("GET","/api/vs/stask?status=open").catch(()=>null)]);if(st)DK.st=st.items||[];if(p===DK.p){DK.d=j;DK.at=Date.now()}}catch(e){const b=$("#dkw");if(b&&!DK.d)b.innerHTML=`<div class="dm">Показатели не загрузились: ${esc(e.message)}</div>`;DK.busy=0;return}
+  DK.busy=0;dkPaint()}
+async function dkExcel(){if(!DK.d)await dkLoad(true);const d=DK.d;if(!d)throw new Error("Нет данных");const T=XS.txt,H=v=>({v,s:XS.head}),per=dkPerName(DK.p);
+  const pct=(c,p)=>p?Math.round((c-p)/p*100)/100:"";
+  const s1=[[{v:"ПОКАЗАТЕЛИ СКЛАДА — "+per.toUpperCase(),s:XS.title}],[{v:"Период: "+dmy(d.days[0])+" – "+dmy(d.days[d.days.length-1])+" · выгружено "+dt(new Date().toISOString()),s:T}],[],
+    ["Показатель","За период","Предыдущий такой же период","Изменение"].map(H)];
+  DK_DEF.forEach(k=>{const c=d.sum[k[0]]||0,p=d.prev[k[0]]||0,ch=pct(c,p);s1.push([{v:k[1],s:XS.lbl},{v:c,s:XS.num},{v:p,s:XS.num},{v:ch===""?"—":(ch>0?"▲ ":ch<0?"▼ ":"")+Math.round(Math.abs(ch)*100)+"%",s:ch===""?T:k[4]?(ch>=0?XS.sG:XS.sR):T}])});
+  const g=d.gauge||{},n=d.now||{};
+  s1.push([],[{v:"Сейчас",s:XS.head},{v:"",s:XS.head},{v:"",s:XS.head},{v:"",s:XS.head}]);
+  [["Заявок в работе",n.open],["Заявок на почте (не переданы)",n.mail],["Срок 7 дней вышел",n.late,n.late?XS.sR:XS.sG],["Закрыто без подписей",n.debt,n.debt?XS.sY:XS.sG],["Приёмок открыто",n.rcp],["Отгрузок готовится / в пути",n.ship],
+   ["Закрыто в срок (≤ 7 дней), %",g.n?Math.round(g.ok/g.n*100):"—",g.n?(g.ok/g.n>=.8?XS.sG:g.ok/g.n>=.5?XS.sY:XS.sR):T],["Среднее время закрытия, дней",g.n?g.avg:"—"]]
+    .forEach(x=>s1.push([{v:x[0],s:XS.lbl},{v:x[1]==null?0:x[1],s:x[2]||XS.num}]));
+  const s2=[[{v:"ПО ДНЯМ — "+per.toUpperCase(),s:XS.title}],[],["Дата"].concat(DK_DEF.map(k=>k[1])).map(H)];
+  d.days.forEach((day,i)=>s2.push([{v:dmy(day),s:T}].concat(DK_DEF.map(k=>({v:d.series[k[0]][i]||0,s:XS.num})))));
+  s2.push([{v:"Итого",s:XS.head}].concat(DK_DEF.map(k=>({v:d.sum[k[0]]||0,s:XS.head}))));
+  const cl=d.close||{all:[],one:[]};
+  const s3=[[{v:"ПОРА ЗАКРЫТЬ",s:XS.title}],[{v:"Открытые заявки: выдано всё / осталась одна позиция · на "+dt(new Date().toISOString()),s:T}],[],["№ заявки","Объект","Заявитель","Позиций","Что осталось","Осталось","Ед.","Последняя выдача","Состояние"].map(H)];
+  cl.all.concat(cl.one).forEach(x=>{const all=!x.left&&cl.all.includes(x);s3.push([{v:x.no,s:T},{v:x.obj,s:T},{v:x.rec,s:T},{v:x.n,s:XS.num},{v:x.left?x.left.m:"",s:T},{v:x.left?Math.max(0,num(x.left.o)-num(x.left.q)):"",s:XS.num},{v:x.left?x.left.u:"",s:T},
+    x.last?{v:xDate(x.last),s:XS.dt}:{v:"",s:T},{v:all?"выдано всё — закрыть":"осталась 1 позиция",s:all?XS.sG:XS.sY}])});
+  const s4=[[{v:"ПО ОБЪЕКТАМ — "+per.toUpperCase(),s:XS.title}],[],["Объект","Заявок поступило","Из них открыто"].map(H)];
+  (d.objects||[]).forEach(o=>s4.push([{v:o.o,s:T},{v:o.n,s:XS.num},{v:o.op,s:o.op?XS.sY:XS.sG}]));
+  s4.push([],["Заявитель (получатель)","Заявок"].map(H));(d.people||[]).forEach(o=>s4.push([{v:o.o,s:T},{v:o.n,s:XS.num}]));
+  saveBlob(xlsxBlob([{name:"Показатели",cols:[38,14,26,14],rows:s1,merges:["A1:D1","A2:D2"],freeze:4},
+    {name:"По дням",cols:[12,16,16,16,16,18,16],rows:s2,merges:["A1:G1"],freeze:3,filter:"A3:G"+(3+d.days.length)},
+    {name:"Пора закрыть",cols:[12,30,24,9,50,10,7,17,22],rows:s3,merges:["A1:I1","A2:I2"],freeze:4,filter:"A4:I"+(4+cl.all.length+cl.one.length)},
+    {name:"Объекты",cols:[44,16,16],rows:s4,merges:["A1:C1"],freeze:3}]),"Pokazateli_sklada_"+(DK.p==="year"?"god":DK.p+"dn")+"_"+new Date().toISOString().slice(0,10)+".xlsx")}
+
+/* ---------- 1.9.71: 📋 задачи стропальщикам по шагам — на сервере, фото со штампом, MAX, печать A4, ссылка для бригады ---------- */
+const STK={status:"open",q:"",pre:null,draft:null,cur:null};
+const STS={new:["НОВАЯ","b"],work:["В РАБОТЕ","y"],done:["СДЕЛАНО","g"],cancelled:["ОТМЕНЕНА","gr"]};
+const stUrl=t=>location.origin+"/t.html?t="+encodeURIComponent(t);
+const stPh=(t,n)=>"/api/vs/pub/stask/"+encodeURIComponent(t)+"/photo/"+encodeURIComponent(n);
+function stNew(sh){const pre={steps:[]};
+  if(sh&&sh.id){const o=shipObj(sh),rs=jarr(sh.resource_ids);pre.title="Погрузка: "+(sh.vehicle||"")+(o.nums.length?" · заявка № "+o.nums.join(", "):"");pre.place=o.objects.join(", ");pre.shipment=sh.id;pre.requests=o.nums.join(", ");
+    pre.crane=rs.map(id=>(S.data.resources||[]).find(r=>r.id===id)).filter(r=>r&&r.category==="crane").map(r=>r.name).join(", ");
+    pre.crew=rs.map(id=>(S.data.resources||[]).find(r=>r.id===id)).filter(r=>r&&r.category==="worker").map(r=>r.name).join(", ");
+    pre.steps=jarr(sh.lines).map(l=>({what:l.material,qty:String(l.qty==null?"":l.qty),unit:l.unit||"",from:l.place||"",to:sh.vehicle||"",ph:[],nf:[]}))}
+  STK.pre=pre;location.hash="#/stask/new"}
+async function vStask(id){if(!dshOk()){location.hash="#/home";return}
+  if(id==="new"||(id&&id.startsWith("edit-")))return stForm(id==="new"?null:id.slice(5));
+  if(id)return stView(id);
+  $("#main").innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><h1 style="margin:0">📋 Задачи стропальщикам</h1>${can.write()?`<button class="btn p" id="stnew">＋ Новая задача</button>`:""}</div>
+   <div class="muted" style="margin:4px 0 10px">По шагам: что грузить и сколько, откуда → куда, фото к каждому шагу. Отправка в MAX — фото со штампом, печать A4, ссылка для бригады с «✔ сделано».</div>
+   <div class="tabs" style="margin-bottom:10px">${[["open","Открытые"],["done","Сделанные"],["cancelled","Отменённые"],["all","Все"]].map(t=>`<button class="${STK.status===t[0]?"on":""}" data-sts="${t[0]}">${t[1]}</button>`).join("")}</div>
+   <div class="row"><input id="stq" class="grow" placeholder="🔎 № задачи, груз, бригада, место" value="${esc(STK.q)}" style="flex:1"><button class="btn" id="stgo">Найти</button></div>
+   <div id="stl" style="margin-top:10px"><div class="muted">Загрузка…</div></div>`;
+  {const b=$("#stnew");if(b)b.onclick=()=>stNew(null)}
+  document.querySelectorAll("[data-sts]").forEach(b=>b.onclick=()=>{STK.status=b.dataset.sts;vStask()});
+  const go=()=>{STK.q=$("#stq").value.trim();stList()};$("#stgo").onclick=go;$("#stq").onkeydown=e=>{if(e.key==="Enter")go()};
+  await stList()}
+async function stList(){const box=$("#stl");if(!box)return;let L=[];
+  try{L=(await api("GET","/api/vs/stask?status="+STK.status+"&q="+encodeURIComponent(STK.q))).items||[]}catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
+  box.innerHTML=L.length?`<div class="stg">${L.map(t=>`<a class="card stc" href="#/stask/${t.id}">${t.first?`<img src="${stPh(t.token,t.first)}" alt="" loading="lazy">`:`<div class="stni">📋</div>`}
+     <div class="stb"><div class="row" style="justify-content:space-between;gap:6px"><b>№ ${t.no}${t.title?" · "+esc(t.title):""}</b><span class="pill ${STS[t.status][1]}">${STS[t.status][0]}</span></div>
+     <div class="muted">${[t.crew&&"👷 "+esc(t.crew),t.crane&&"🏗 "+esc(t.crane),t.place&&"📍 "+esc(t.place)].filter(Boolean).join(" · ")}</div>
+     <div class="stpr"><i style="width:${t.n?Math.round(t.done/t.n*100):0}%"></i></div><div class="muted">шагов ${t.done} из ${t.n} · фото ${t.photos} · ${dt(t.created)} · ${esc(t.by_name)}</div></div></a>`).join("")}</div>`
+   :`<div class="empty">Задач нет${STK.status==="open"?" — нажмите «＋ Новая задача»":""}</div>`}
+// ---- форма: шапка + шаги ----
+async function stForm(id){let T=null;
+  if(id){try{T=await api("GET","/api/vs/stask/one/"+encodeURIComponent(id))}catch(e){$("#main").innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}}
+  let last={};try{last=JSON.parse(localStorage.getItem("vs_stask_last")||"{}")}catch(_){}
+  const d=T?{...T,steps:T.steps.map(s=>({...s,nf:[]}))}:Object.assign({title:"",crew:last.crew||"",crane:last.crane||"",place:last.place||"",resp:last.resp||S.user.name||S.user.username||"",when:"",note:"",requests:"",steps:[]},STK.pre||{});
+  STK.pre=null;if(!d.steps.length)d.steps.push({what:"",qty:"",unit:"",from:"",to:"",ph:[],nf:[]});
+  STK.draft=d;const res=S.data.resources||[];const cr=res.filter(r=>r.category==="crane"),wk=res.filter(r=>r.category==="worker");
+  $("#main").innerHTML=`<div class="row" style="justify-content:space-between"><a class="btn sm" href="#/stask${T?"/"+T.id:""}">← ${T?"К задаче":"К задачам"}</a></div>
+   <h1>${T?"✏ Задача № "+T.no:"📋 Новая задача стропальщикам"}</h1>
+   <div class="card"><h3 style="margin-top:0">Шапка</h3>
+    <label class="f" for="sttl">Что делаем (коротко)</label><input id="sttl" value="${esc(d.title)}" placeholder="например: Погрузка КАМАЗ на Корпус 2" data-sug="strop_job">
+    <div class="g2x"><div><label class="f" for="stcr">Бригада (кто)</label>${wk.length?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-bottom:4px">${wk.map(w=>`<label class="btn sm"><input type="checkbox" data-stw value="${esc(w.name)}" ${d.crew.split(/,\s*/).includes(w.name)?"checked":""}> ${esc(w.name)}</label>`).join("")}</div>`:""}
+      <input id="stcr" value="${esc(d.crew.split(/,\s*/).filter(n=>!wk.some(w=>w.name===n)).join(", "))}" placeholder="фамилии через запятую" data-sug="strop_who"></div>
+     <div><label class="f" for="stcn">Техника / кран</label>${cr.length?`<select id="stcs"><option value="">— из списка —</option>${cr.map(c=>`<option ${d.crane===c.name?"selected":""}>${esc(c.name)}</option>`).join("")}</select>`:""}
+      <input id="stcn" value="${esc(cr.some(c=>c.name===d.crane)?"":d.crane)}" placeholder="или вписать" style="margin-top:4px"></div></div>
+    <div class="g2x"><div><label class="f" for="stpl">Место (где работаем)</label><div class="row"><input id="stpl" class="grow" style="flex:1" value="${esc(d.place)}" data-sug="strop_place"><button class="btn sm" id="stgeo" type="button">📍</button></div><div class="muted" id="stgeoo">${d.geo?`📍 <a href="${esc(d.geo)}" target="_blank" rel="noopener">на карте</a>`:""}</div></div>
+     <div><label class="f" for="strs">Ответственный</label><input id="strs" value="${esc(d.resp)}" data-sug="strop_resp"></div></div>
+    <div class="g2x"><div><label class="f" for="stwh">Когда</label><input id="stwh" value="${esc(d.when)}" placeholder="например: сегодня 14:00"></div><div><label class="f" for="strq">Заявки №</label><input id="strq" value="${esc(d.requests)}" placeholder="если по заявкам"></div></div>
+    <label class="f" for="stnt">Примечание</label><textarea id="stnt" rows="2">${esc(d.note)}</textarea></div>
+   <h3>Шаги</h3><div id="stst"></div>
+   <div class="row" style="margin-top:8px"><button class="btn" id="stadd" type="button">＋ Шаг</button></div>
+   <div class="row" style="margin-top:16px;position:sticky;bottom:70px;z-index:5"><button class="btn p grow" id="stsave">💾 СОХРАНИТЬ ЗАДАЧУ</button></div>`;
+  sugAttach($("#main"));let geo=d.geo||"";
+  $("#stgeo").onclick=()=>{if(!navigator.geolocation||!window.isSecureContext){$("#stgeoo").textContent="Место по GPS — только на https. Впишите словами.";return}
+    $("#stgeoo").textContent="Определяю…";navigator.geolocation.getCurrentPosition(p=>{const la=p.coords.latitude.toFixed(6),lo=p.coords.longitude.toFixed(6);geo=`https://yandex.ru/maps/?pt=${lo},${la}&z=17&l=map`;
+      $("#stgeoo").innerHTML=`📍 ${la}, ${lo} · <a href="${geo}" target="_blank" rel="noopener">на карте</a>`},()=>{$("#stgeoo").textContent="Не удалось определить место"},{enableHighAccuracy:true,timeout:15000})};
+  const tok=T?T.token:"";
+  const paint=()=>{$("#stst").innerHTML=d.steps.map((s,i)=>`<div class="card sts" data-sti="${i}"><div class="row" style="justify-content:space-between"><b>Шаг ${i+1}</b><span class="row" style="gap:4px">
+      ${i?`<button class="btn sm" data-stu="${i}" type="button" aria-label="Выше">↑</button>`:""}${i<d.steps.length-1?`<button class="btn sm" data-std="${i}" type="button" aria-label="Ниже">↓</button>`:""}${d.steps.length>1?`<button class="btn sm r" data-stx="${i}" type="button">Убрать</button>`:""}</span></div>
+     ${s.done_at?`<div class="pill g" style="margin:4px 0">✔ сделано ${dt(s.done_at)}${s.done_by?" · "+esc(s.done_by):""}</div>`:""}
+     <label class="f">Что грузить</label><input data-k="what" value="${esc(s.what)}" placeholder="например: Труба 57х3,5" data-sug="strop_load">
+     <div class="g3x"><div><label class="f">Сколько</label><input data-k="qty" value="${esc(s.qty)}" inputmode="decimal"></div><div><label class="f">Ед.</label><input data-k="unit" value="${esc(s.unit)}" placeholder="шт, т, м, пачка" data-sug="unit"></div><div></div></div>
+     <div class="g2x"><div><label class="f">Откуда</label><input data-k="from" value="${esc(s.from)}" placeholder="ряд, участок, флажок" data-sug="strop_from"></div><div><label class="f">Куда</label><input data-k="to" value="${esc(s.to)}" placeholder="машина, объект, площадка" data-sug="strop_to"></div></div>
+     <label class="f">Примечание</label><input data-k="note" value="${esc(s.note||"")}" placeholder="как цеплять, сколько за раз…">
+     <label class="f">Фото (до 10) — что грузить</label><div class="stph">${s.ph.map((n,j)=>`<span><img src="${stPh(tok,n)}" alt="Фото ${j+1}"><button type="button" data-phx="${i}" data-j="${j}" aria-label="Убрать фото">✕</button></span>`).join("")}${s.nf.map((f,j)=>`<span><img src="${f.u}" alt="Новое фото ${j+1}"><button type="button" data-nfx="${i}" data-j="${j}" aria-label="Убрать фото">✕</button></span>`).join("")}</div>
+     ${s.ph.length+s.nf.length<10?`<div class="row" style="margin-top:6px"><label class="btn sm acc">📷 Снять<input type="file" accept="image/*" capture="environment" data-stf="${i}" hidden></label><label class="btn sm">Из галереи<input type="file" accept="image/*" multiple data-stf="${i}" hidden></label><span class="muted">${s.ph.length+s.nf.length} из 10</span></div>`:`<div class="muted">10 фото — больше нельзя</div>`}</div>`).join("");
+    const box=$("#stst");sugAttach(box);
+    box.querySelectorAll("[data-sti]").forEach(c=>{const i=+c.dataset.sti;c.querySelectorAll("[data-k]").forEach(inp=>inp.oninput=()=>{d.steps[i][inp.dataset.k]=inp.value})});
+    box.querySelectorAll("[data-stu]").forEach(b=>b.onclick=()=>{const i=+b.dataset.stu;[d.steps[i-1],d.steps[i]]=[d.steps[i],d.steps[i-1]];paint()});
+    box.querySelectorAll("[data-std]").forEach(b=>b.onclick=()=>{const i=+b.dataset.std;[d.steps[i+1],d.steps[i]]=[d.steps[i],d.steps[i+1]];paint()});
+    box.querySelectorAll("[data-stx]").forEach(b=>b.onclick=()=>{d.steps.splice(+b.dataset.stx,1);paint()});
+    box.querySelectorAll("[data-phx]").forEach(b=>b.onclick=()=>{d.steps[+b.dataset.phx].ph.splice(+b.dataset.j,1);paint()});
+    box.querySelectorAll("[data-nfx]").forEach(b=>b.onclick=()=>{d.steps[+b.dataset.nfx].nf.splice(+b.dataset.j,1);paint()});
+    box.querySelectorAll("[data-stf]").forEach(inp=>inp.onchange=async()=>{const s=d.steps[+inp.dataset.stf];for(const f0 of [...inp.files]){if(s.ph.length+s.nf.length>=10){toast("В шаге не больше 10 фото","err");break}
+      const f=await shrink(f0);s.nf.push({f,u:URL.createObjectURL(f)})}paint()})};
+  paint();
+  $("#stadd").onclick=()=>{const p=d.steps[d.steps.length-1]||{};d.steps.push({what:"",qty:"",unit:"",from:p.from||"",to:p.to||"",ph:[],nf:[]});paint();const l=[...document.querySelectorAll("[data-sti]")].pop();if(l){l.scrollIntoView({behavior:"smooth"});const w=l.querySelector('[data-k="what"]');if(w)w.focus()}};
+  $("#stsave").onclick=e=>act(e.target,async()=>{
+    const crew=[...document.querySelectorAll("[data-stw]:checked")].map(x=>x.value).concat($("#stcr").value.split(/,\s*/).map(x=>x.trim()).filter(Boolean)).join(", ");
+    const crane=[($("#stcs")||{value:""}).value,$("#stcn").value.trim()].filter(Boolean).join(", ");
+    const steps=d.steps.filter(s=>(s.what||"").trim()||s.ph.length||s.nf.length);
+    if(!steps.length)throw new Error("Добавьте хотя бы один шаг: что грузить и сколько.");
+    const data={id:T?T.id:"",title:$("#sttl").value,crew,crane,place:$("#stpl").value,resp:$("#strs").value,when:$("#stwh").value,requests:$("#strq").value,note:$("#stnt").value,geo,shipment:d.shipment||"",
+      steps:steps.map(s=>({sid:s.sid||"",what:s.what,qty:s.qty,unit:s.unit,from:s.from,to:s.to,note:s.note||"",ph:s.ph}))};
+    const fd=new FormData();fd.append("data",JSON.stringify(data));steps.forEach((s,i)=>s.nf.forEach(x=>fd.append("f"+i,x.f,x.f.name||"foto.jpg")));
+    toast("Сохраняю"+(steps.some(s=>s.nf.length)?" и загружаю фото…":"…"));
+    const r=await api("POST","/api/vs/stask/save",fd,true);
+    try{localStorage.setItem("vs_stask_last",JSON.stringify({crew,crane,place:data.place,resp:data.resp}))}catch(_){}
+    STK.draft=null;location.hash="#/stask/"+r.id},"Задача сохранена")}
+// ---- просмотр, отметки, отправка ----
+async function stView(id){let T;try{T=await api("GET","/api/vs/stask/one/"+encodeURIComponent(id))}catch(e){$("#main").innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
+  STK.cur=T;const W=can.write(),live=T.status!=="cancelled";
+  $("#main").innerHTML=`<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px"><a class="btn sm" href="#/stask">← К задачам</a>
+    <span class="row" style="gap:6px;flex-wrap:wrap">${live?`<button class="btn p" id="stsh">📤 Отправить (MAX и др.)</button><button class="btn" id="stmax">MAX — текст и ссылка</button>`:""}<button class="btn" id="stlnk">🔗 Ссылка для бригады</button><button class="btn" id="stpr">🖨 Печать A4</button>
+    ${W&&live?`<a class="btn" href="#/stask/edit-${T.id}">✏ Изменить</a><button class="btn r" id="stcan">Отменить</button>`:""}${W&&!live?`<button class="btn" id="stret">↩ Вернуть</button>`:""}</span></div>
+   <h1>📋 Задача № ${T.no} <span class="pill ${STS[T.status][1]}">${STS[T.status][0]}</span></h1>${T.title?`<div style="font-size:18px;font-weight:700;margin:-6px 0 8px">${esc(T.title)}</div>`:""}
+   <div class="card"><div class="kv">${[["Бригада",T.crew],["Техника / кран",T.crane],["Место",T.place],["Ответственный",T.resp],["Когда",T.when],["Заявки №",T.requests],["Примечание",T.note],["Создал",T.by_name+", "+dt(T.created)]].filter(x=>x[1]).map(x=>`<div class="muted">${x[0]}</div><div>${esc(x[1])}</div>`).join("")}
+     ${T.geo?`<div class="muted">На карте</div><div><a href="${esc(T.geo)}" target="_blank" rel="noopener">📍 открыть</a></div>`:""}</div>
+    <div class="stpr" style="margin-top:10px"><i style="width:${T.n?Math.round(T.done/T.n*100):0}%"></i></div><div class="muted">сделано шагов: ${T.done} из ${T.n}</div></div>
+   ${T.steps.map((s,i)=>`<div class="card sts ${s.done_at?"ok":""}"><div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start"><div><div class="muted">Шаг ${i+1} из ${T.n}</div>
+      <div style="font-size:18px;font-weight:800">${esc(s.what||"—")}${s.qty?` — ${esc(s.qty)} ${esc(s.unit)}`:""}</div>${s.from||s.to?`<div>📍 ${esc(s.from||"…")} → ${esc(s.to||"…")}</div>`:""}${s.note?`<div class="muted">${esc(s.note)}</div>`:""}</div>
+      ${W&&live?`<label class="btn ${s.done_at?"g":""}" style="white-space:nowrap"><input type="checkbox" data-sdn="${i}" ${s.done_at?"checked":""}> ✔ сделано</label>`:s.done_at?`<span class="pill g">✔ сделано</span>`:""}</div>
+     ${s.done_at?`<div class="muted">✔ ${dt(s.done_at)}${s.done_by?" · "+esc(s.done_by):""}</div>`:""}
+     ${s.ph.length?`<div class="stph view">${s.ph.map((n,j)=>`<a href="${stPh(T.token,n)}" target="_blank" rel="noopener"><img src="${stPh(T.token,n)}" alt="Шаг ${i+1}, фото ${j+1}" loading="lazy"></a>`).join("")}</div>`:""}</div>`).join("")}`;
+  document.querySelectorAll("[data-sdn]").forEach(c=>c.onchange=()=>act(null,async()=>{await api("POST","/api/vs/stask/step",{id:T.id,i:+c.dataset.sdn,done:c.checked});await stView(T.id)},c.checked?"Шаг отмечен":"Отметка снята"));
+  {const b=$("#stsh");if(b)b.onclick=e=>act(e.target,()=>stShare(T))}
+  {const b=$("#stmax");if(b)b.onclick=()=>{open("https://max.ru/:share?text="+encodeURIComponent(stText(T)),"_blank");toast("Фото со штампом — кнопкой «📤 Отправить»","ok")}}
+  $("#stlnk").onclick=()=>{copyText(stUrl(T.token));toast("Ссылка скопирована — бригада отмечает «✔ сделано» без входа","ok")};
+  $("#stpr").onclick=()=>open(stUrl(T.token)+"&print=1","_blank");
+  {const b=$("#stcan");if(b)b.onclick=()=>modal(`<h3>Отменить задачу № ${T.no}?</h3><label class="f" for="stcr2">Причина</label><input id="stcr2"><div class="row" style="margin-top:14px"><button class="btn r grow" id="mok">ОТМЕНИТЬ</button><button class="btn" data-close>Назад</button></div>`,
+    mb=>{$("#mok",mb).onclick=e=>act(e.target,async()=>{await api("POST","/api/vs/stask/status",{id:T.id,status:"cancelled",reason:$("#stcr2",mb).value});closeModal();await stView(T.id)},"Задача отменена")})}
+  {const b=$("#stret");if(b)b.onclick=e=>act(e.target,async()=>{await api("POST","/api/vs/stask/status",{id:T.id,status:"new"});await stView(T.id)},"Задача снова в работе")}}
+function stText(T){return [`📋 ЗАДАЧА № ${T.no}${T.title?" — "+T.title:""}`,T.crew&&"👷 Бригада: "+T.crew,T.crane&&"🏗 Техника: "+T.crane,T.place&&"📍 Место: "+T.place,T.resp&&"Ответственный: "+T.resp,T.when&&"Когда: "+T.when,T.note&&"Примечание: "+T.note,"",
+  ...T.steps.map((s,i)=>`${i+1}) ${s.what||"—"}${s.qty?" — "+s.qty+" "+(s.unit||""):""}${s.from||s.to?" ("+(s.from||"…")+" → "+(s.to||"…")+")":""}${s.ph.length?" · фото "+s.ph.length:""}${s.done_at?" ✔":""}`),"",
+  "Отметить «сделано»: "+stUrl(T.token)].filter(x=>x!==""&&x!=null&&x!==false).join("\n").replace(/\n(\d+\))/,"\n\n$1")}
+// штамп на фото: № задачи, шаг, что/сколько, место, кран, бригада, дата (оригинал на сервере остаётся чистым)
+function stWrap(ctx,t,w){const out=[];let line="";String(t).split(/\s+/).forEach(x=>{const tt=line?line+" "+x:x;if(ctx.measureText(tt).width>w&&line){out.push(line);line=x}else line=tt});if(line)out.push(line);return out}
+async function stStamp(url,lines){const r=await fetch(url);if(!r.ok)throw new Error("Фото не загрузилось");const bmp=await createImageBitmap(await r.blob());
+  const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));const W=Math.round(bmp.width*k),H0=Math.round(bmp.height*k);
+  const c=document.createElement("canvas"),x=c.getContext("2d");const fs=Math.max(18,Math.round(W/34)),lh=Math.round(fs*1.3),pad=Math.round(fs*.7);
+  x.font=`700 ${fs}px system-ui,Arial,sans-serif`;const L=lines.flatMap((l,i)=>{x.font=`${i===0?800:600} ${i===0?Math.round(fs*1.1):fs}px system-ui,Arial,sans-serif`;return stWrap(x,l,W-pad*2).map(t=>[t,i])});
+  const band=L.length*lh+pad*2;c.width=W;c.height=H0+band;x.drawImage(bmp,0,0,W,H0);
+  x.fillStyle="#111827";x.fillRect(0,H0,W,band);x.fillStyle="#f59e0b";x.fillRect(0,H0,W,Math.max(4,fs/5));
+  L.forEach((l,i)=>{x.font=`${l[1]===0?800:600} ${l[1]===0?Math.round(fs*1.1):fs}px system-ui,Arial,sans-serif`;x.fillStyle=l[1]===0?"#fbbf24":"#fff";x.fillText(l[0],pad,H0+pad+lh*(i+.8))});
+  return await new Promise(ok=>c.toBlob(ok,"image/jpeg",.88))}
+async function stCover(T){const W=1080,fs=34,lh=46,pad=48;const c=document.createElement("canvas"),x=c.getContext("2d");
+  const head=[["ЗАДАЧА № "+T.no,"t"],[T.title||"","s"],T.crew&&["👷 "+T.crew,""],T.crane&&["🏗 "+T.crane,""],T.place&&["📍 "+T.place,""],T.resp&&["Ответственный: "+T.resp,""],T.when&&["Когда: "+T.when,""]].filter(z=>z&&z[0]);
+  const st=T.steps.map((s,i)=>`${i+1}. ${s.what||"—"}${s.qty?" — "+s.qty+" "+(s.unit||""):""}${s.from||s.to?"  ("+(s.from||"…")+" → "+(s.to||"…")+")":""}${s.ph.length?"  📷"+s.ph.length:""}`);
+  x.font=`600 ${fs}px system-ui,Arial,sans-serif`;const HL=head.flatMap(h=>{x.font=h[1]==="t"?`800 ${fs*1.6}px system-ui,Arial`:`600 ${fs}px system-ui,Arial`;return stWrap(x,h[0],W-pad*2).map(t=>[t,h[1]])});
+  x.font=`600 ${fs}px system-ui,Arial`;const SL=st.flatMap(t=>stWrap(x,t,W-pad*2-10));
+  const H=pad*2+HL.length*lh+lh*1.6+SL.length*lh+lh*1.5;c.width=W;c.height=Math.round(H);
+  const g=x.createLinearGradient(0,0,W,H);g.addColorStop(0,"#1e1b4b");g.addColorStop(1,"#0f172a");x.fillStyle=g;x.fillRect(0,0,W,H);x.fillStyle="#f59e0b";x.fillRect(0,0,W,10);
+  let y=pad+lh*.6;HL.forEach(l=>{x.font=l[1]==="t"?`800 ${fs*1.6}px system-ui,Arial`:l[1]==="s"?`700 ${fs*1.1}px system-ui,Arial`:`500 ${fs}px system-ui,Arial`;x.fillStyle=l[1]==="t"?"#fbbf24":"#fff";x.fillText(l[0],pad,y);y+=l[1]==="t"?lh*1.4:lh});
+  y+=lh*.4;x.font=`800 ${fs}px system-ui,Arial`;x.fillStyle="#a5b4fc";x.fillText("ШАГИ",pad,y);y+=lh;x.font=`600 ${fs}px system-ui,Arial`;x.fillStyle="#fff";SL.forEach(t=>{x.fillText(t,pad,y);y+=lh});
+  x.font=`500 ${Math.round(fs*.7)}px system-ui,Arial`;x.fillStyle="#94a3b8";x.fillText("ВЕЛЕССТРОЙ склад · "+new Date().toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}),pad,H-pad/2);
+  return await new Promise(ok=>c.toBlob(ok,"image/jpeg",.9))}
+async function stFiles(T){const day=new Date().toLocaleDateString("ru-RU");const files=[new File([await stCover(T)],`zadacha_${T.no}_0.jpg`,{type:"image/jpeg"})];let k=0;
+  for(let i=0;i<T.steps.length;i++){const s=T.steps[i];for(let j=0;j<s.ph.length;j++){k++;toast(`Готовлю фото со штампом ${k}…`);
+    const b=await stStamp(stPh(T.token,s.ph[j]),[`ЗАДАЧА № ${T.no} · шаг ${i+1} из ${T.n}${s.ph.length>1?" · фото "+(j+1)+"/"+s.ph.length:""}`,`${s.what||"—"}${s.qty?" — "+s.qty+" "+(s.unit||""):""}`,
+      s.from||s.to?`${s.from||"…"} → ${s.to||"…"}`:"",[T.place&&"📍 "+T.place,T.crane&&"🏗 "+T.crane].filter(Boolean).join(" · "),[T.crew&&"👷 "+T.crew,day].filter(Boolean).join(" · ")].filter(Boolean));
+    files.push(new File([b],`zadacha_${T.no}_${i+1}_${j+1}.jpg`,{type:"image/jpeg"}))}}
+  return files}
+async function stShare(T){const files=await stFiles(T),text=stText(T);
+  if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({text,files});return}catch(e){if(e.name==="AbortError")return}}
+  copyText(text);files.forEach(f=>saveBlob(f,f.name));toast("Текст скопирован, фото со штампом сохранены — отправьте их в MAX","ok")}
+
+/* ---------- 1.9.71: 📗 папка «Учёт» — заявки пачкой в учёт, реестр PDF и Excel, история реестров ---------- */
+const UC={box:[],missing:[]};
+const UCS={ready:["можно передать","g"],in_uchet:["уже в учёте — войдёт в реестр","b"],in_reg:["уже в реестре","gr"],open:["открыта — сначала закрыть","r"],cancelled:["аннулирована","gr"]};
+async function vUchet(){if(!dshOk()){location.hash="#/home";return}
+  $("#main").innerHTML=`<h1>📗 Папка «Учёт»</h1><div class="muted" style="margin:-6px 0 10px">Добавьте сколько угодно заявок — номерами или галочками из закрытых. «Передать в учёт» — все сразу, и готов реестр: PDF и Excel с подписями «Передал (склад)» / «Принял (учёт)».</div>
+   <div class="card"><label class="f" for="ucn">Номера заявок (через запятую, пробел или с новой строки)</label><textarea id="ucn" rows="2" placeholder="например: 7015, 7016, 455-АР"></textarea>
+    <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="btn p" id="ucadd">＋ Добавить в папку</button><button class="btn" id="ucpick">☑ Выбрать из закрытых</button><button class="btn" id="ucclr">Очистить папку</button></div>
+    <div id="ucmiss"></div></div>
+   <div class="card" style="margin-top:10px"><h3 style="margin-top:0">В папке: <span id="ucn2">0</span></h3><div id="ucbox"></div>
+    <div class="row" style="margin-top:10px">${can.write()?`<button class="btn g grow" id="ucgo">📗 ПЕРЕДАТЬ В УЧЁТ И СДЕЛАТЬ РЕЕСТР</button>`:""}</div></div>
+   <h3>История реестров</h3><div id="uchist"><div class="muted">Загрузка…</div></div>`;
+  const add=async(nums,ids)=>{const j=await api("POST","/api/vs/uchet/check",{numbers:nums||[],ids:ids||[]});j.items.forEach(x=>{if(!UC.box.some(y=>y.id===x.id))UC.box.push(x)});UC.missing=j.missing||[];ucPaint()};
+  $("#ucadd").onclick=e=>act(e.target,async()=>{const n=$("#ucn").value.split(/[\s,;]+/).map(x=>x.trim()).filter(Boolean);if(!n.length)throw new Error("Впишите номера заявок");await add(n);$("#ucn").value=""});
+  $("#ucclr").onclick=()=>{UC.box=[];UC.missing=[];ucPaint()};
+  $("#ucpick").onclick=e=>act(e.target,async()=>{const L=(await api("GET","/api/vs/uchet/ready")).items||[];
+    modal(`<h3>Закрытые, ещё не в учёте (${L.length})</h3>${L.length?`<label class="btn sm"><input type="checkbox" id="ucall"> Все</label><div style="max-height:55vh;overflow:auto;margin-top:6px">${L.map(x=>`<label class="row" style="gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-ucp="${x.id}" ${UC.box.some(y=>y.id===x.id)?"checked":""}>
+      <span class="grow"><b>№ ${esc(x.number)}</b> · ${esc(x.object||"")} · ${esc(x.recipient||"")}<br><span class="muted">закрыта ${dt(x.closed_at)}</span></span></label>`).join("")}</div>`:`<div class="muted">Нет закрытых заявок, которые ещё не переданы в учёт.</div>`}
+     <div class="row" style="margin-top:12px"><button class="btn p grow" id="mok">Добавить отмеченные</button><button class="btn" data-close>Отмена</button></div>`,
+    mb=>{const a=$("#ucall",mb);if(a)a.onchange=()=>mb.querySelectorAll("[data-ucp]").forEach(c=>c.checked=a.checked);
+      $("#mok",mb).onclick=ev=>act(ev.target,async()=>{const ids=[...mb.querySelectorAll("[data-ucp]:checked")].map(c=>c.dataset.ucp);closeModal();if(ids.length)await add([],ids)})})});
+  {const g=$("#ucgo");if(g)g.onclick=e=>act(e.target,async()=>{const ok=UC.box.filter(x=>x.state==="ready"||x.state==="in_uchet");
+    if(!ok.length)throw new Error("В папке нет заявок, которые можно передать (нужны закрытые).");
+    const bad=UC.box.filter(x=>!(x.state==="ready"||x.state==="in_uchet"));
+    if(bad.length&&!confirm(`Не войдут в реестр (${bad.length}): ${bad.map(x=>"№ "+x.number+" — "+UCS[x.state][0]).join("; ")}.\nПередать остальные ${ok.length}?`))return;
+    const r=await api("POST","/api/vs/uchet/reg",{ids:ok.map(x=>x.id)});UC.box=UC.box.filter(x=>!ok.includes(x));ucPaint();await ucHist();ucDone(r)},"Передано в учёт")}
+  ucPaint();await ucHist()}
+function ucPaint(){const b=$("#ucbox");if(!b)return;$("#ucn2").textContent=UC.box.length;
+  $("#ucmiss").innerHTML=UC.missing.length?`<div class="banner yellow" style="margin-top:8px">Не найдены: ${UC.missing.map(esc).join(", ")}</div>`:"";
+  b.innerHTML=UC.box.length?UC.box.map((x,i)=>`<div class="row" style="gap:8px;padding:7px 0;border-bottom:1px solid var(--line);align-items:center"><span class="grow" style="flex:1"><b>№ ${esc(x.number)}</b> · ${esc(x.object||"")} · ${esc(x.recipient||"")}
+     <br><span class="muted">${x.closed_at?"закрыта "+dt(x.closed_at):"не закрыта"}${x.reg?" · реестр № "+x.reg:""}</span></span><span class="pill ${UCS[x.state][1]}">${UCS[x.state][0]}</span>
+     ${x.state==="open"?`<a class="btn sm" href="#/request/${x.id}">Закрыть и добавить →</a>`:""}<button class="btn sm" data-ucx="${i}" aria-label="Убрать из папки">✕</button></div>`).join("")
+   :`<div class="muted">Папка пуста.</div>`;
+  b.querySelectorAll("[data-ucx]").forEach(x=>x.onclick=()=>{UC.box.splice(+x.dataset.ucx,1);ucPaint()})}
+async function ucHist(){const h=$("#uchist");if(!h)return;let L=[];try{L=(await api("GET","/api/vs/uchet/regs")).items||[]}catch(e){h.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
+  h.innerHTML=L.length?`<div class="tw"><table><tr><th>Реестр №</th><th>Дата</th><th>Передал</th><th>Заявок</th><th>Позиций</th><th>Заявки</th><th></th></tr>${L.map(g=>`<tr><td><b>${g.no}</b></td><td>${dt(g.created)}</td><td>${esc(g.by_name)}</td><td class="r">${g.n_req}</td><td class="r">${g.n_items}</td>
+    <td style="max-width:420px">${esc(g.numbers.join(", "))}</td><td style="white-space:nowrap"><button class="btn sm" data-ucpdf="${g.id}">🖨 PDF</button> <button class="btn sm" data-ucxl="${g.id}">⬇ Excel</button></td></tr>`).join("")}</table></div>`:`<div class="muted">Реестров пока нет.</div>`;
+  h.querySelectorAll("[data-ucpdf]").forEach(b=>b.onclick=e=>act(e.target,async()=>ucPdf(await api("GET","/api/vs/uchet/reg/"+b.dataset.ucpdf))));
+  h.querySelectorAll("[data-ucxl]").forEach(b=>b.onclick=e=>act(e.target,async()=>ucExcel(await api("GET","/api/vs/uchet/reg/"+b.dataset.ucxl)),"Excel сохранён"))}
+function ucDone(r){modal(`<h3>✅ Реестр № ${r.no} — передано в учёт</h3><div>Заявок: <b>${r.n_req}</b>, позиций: <b>${r.n_items}</b></div>
+   <div class="row" style="margin-top:14px;gap:6px"><button class="btn p grow" id="ucp">🖨 PDF (печать)</button><button class="btn grow" id="ucx">⬇ Excel</button><button class="btn" data-close>Готово</button></div>`,
+  mb=>{$("#ucp",mb).onclick=()=>ucPdf(r);$("#ucx",mb).onclick=e=>act(e.target,async()=>ucExcel(r),"Excel сохранён")})}
+const ucRows=r=>{const R=[];r.snap.forEach(q=>q.items.forEach(it=>R.push({q,it})));return R};
+function ucPdf(r){const R=ucRows(r),day=dmy((r.created||"").slice(0,10));
+  const html=`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Реестр в учёт № ${r.no}</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:10pt;color:#000}
+   h1{font-size:15pt;margin:0 0 4px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top}th{background:#1c2430;color:#fff;font-size:9pt}tr.q td{background:#e8eef7;font-weight:bold}
+   td.n{text-align:right;white-space:nowrap}.sg{display:flex;gap:40px;margin-top:22px}.sg div{flex:1}.ln{border-bottom:1px solid #000;height:22px;margin:4px 0}.m{color:#444;font-size:9pt}</style></head><body>
+   <h1>РЕЕСТР № ${r.no} — заявки, переданные в учёт</h1><div class="m">ВЕЛЕССТРОЙ склад · от ${esc(day)} · заявок: ${r.n_req}, позиций: ${r.n_items} · сформировал: ${esc(r.by_name)}</div><br>
+   <table><tr><th>№</th><th>Заявка №</th><th>Закрыта</th><th>Объект</th><th>Получатель</th><th>Материал</th><th>Ед.</th><th>Выдано</th><th>Факт: ед.</th><th>Факт: кол-во</th><th>Расходный документ</th><th>Ном. №</th><th>Наименование в МПЗ</th></tr>
+   ${r.snap.map(q=>`<tr class="q"><td colspan="13">Заявка № ${esc(q.number)} · ${esc(q.object||"")} · ${esc(q.recipient||"")} · закрыта ${esc(dt(q.closed_at))}</td></tr>`+q.items.map((it,i)=>`<tr><td class="n">${i+1}</td><td>${esc(q.number)}</td><td>${esc(dmy(String(q.closed_at||"").slice(0,10)))}</td><td>${esc(q.object||"")}</td><td>${esc(q.recipient||"")}</td>
+     <td>${esc(it.material)}</td><td>${esc(it.unit)}</td><td class="n">${fmtQ(it.issued)}</td><td>${esc(it.fact_unit)}</td><td class="n">${esc(it.fact_qty)}</td><td>${esc(it.issue_doc)}</td><td>${esc(it.mpz_code||"")}</td><td>${esc(it.mpz_name||"")}</td></tr>`).join("")).join("")}</table>
+   <div class="sg"><div><b>Передал (склад)</b><div class="ln"></div><div class="m">подпись / ФИО / дата</div></div><div><b>Принял (учёт)</b><div class="ln"></div><div class="m">подпись / ФИО / дата</div></div></div></body></html>`;
+  const f=document.createElement("iframe");f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(f);
+  f.contentDocument.open();f.contentDocument.write(html);f.contentDocument.close();window.__ucPdf=html;
+  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(_){}setTimeout(()=>f.remove(),60000)},300)}
+function ucExcel(r){const T=XS.txt,H=v=>({v,s:XS.head}),R=ucRows(r),day=dmy((r.created||"").slice(0,10));
+  const rows=[[{v:"РЕЕСТР № "+r.no+" — ЗАЯВКИ, ПЕРЕДАННЫЕ В УЧЁТ",s:XS.title}],[{v:"ВЕЛЕССТРОЙ склад · от "+day+" · заявок: "+r.n_req+", позиций: "+r.n_items+" · сформировал: "+r.by_name,s:T}],[],
+    ["№","Заявка №","Закрыта","Объект","Получатель","Материал","Ед.","Выдано","Факт: ед.","Факт: кол-во","Расходный документ","Ном. №","Наименование в МПЗ"].map(H)];
+  let n=0;r.snap.forEach(q=>{rows.push([{v:"Заявка № "+q.number+" · "+(q.object||"")+" · "+(q.recipient||""),s:XS.sB}].concat(Array(12).fill({v:"",s:XS.sB})));
+    q.items.forEach((it,i)=>{n++;rows.push([{v:i+1,s:XS.num},{v:q.number,s:T},q.closed_at?{v:xDate(q.closed_at),s:XS.dt}:{v:"",s:T},{v:q.object||"",s:T},{v:q.recipient||"",s:T},{v:it.material,s:T},{v:it.unit,s:T},{v:num(it.issued),s:XS.num},{v:it.fact_unit,s:T},{v:it.fact_qty,s:T},{v:it.issue_doc,s:T},{v:it.mpz_code||"",s:it.mpz_code?XS.sG:T},{v:it.mpz_name||"",s:T}])})});
+  rows.push([],[],[{v:"Передал (склад): ______________________  /  ______________________  /  «___» __________ 20__",s:XS.lbl}],[],[{v:"Принял (учёт):    ______________________  /  ______________________  /  «___» __________ 20__",s:XS.lbl}]);
+  const q2=[[{v:"ЗАЯВКИ В РЕЕСТРЕ № "+r.no,s:XS.title}],[],["Заявка №","Объект","Получатель","Закрыта","Передана в учёт","Позиций"].map(H)];
+  r.snap.forEach(q=>q2.push([{v:q.number,s:T},{v:q.object||"",s:T},{v:q.recipient||"",s:T},q.closed_at?{v:xDate(q.closed_at),s:XS.dt}:{v:"",s:T},q.uchet_at?{v:xDate(q.uchet_at),s:XS.dt}:{v:"",s:T},{v:q.items.length,s:XS.num}]));
+  saveBlob(xlsxBlob([{name:"Реестр",cols:[5,12,17,26,22,52,7,10,9,11,24,14,44],rows,merges:["A1:M1","A2:M2"],freeze:4},{name:"Заявки",cols:[12,30,26,17,17,10],rows:q2,merges:["A1:F1"],freeze:3}]),"Reestr_v_uchet_"+r.no+"_"+(r.created||"").slice(0,10)+".xlsx")}
+
+/* ---------- 1.9.71: 🔢 номенклатурный номер МПЗ к позициям заявки ---------- */
+const MZC={sure:["🟢 уверенно","g"],saved:["🟢 запомнено","g"],set:["🟢 указан","g"],multi:["🟡 выберите","y"],none:["⚪ нет в МПЗ — впишите","gr"]};
+async function mpzCodes(rid,after){const L=(await api("GET","/api/vs/mpz/codes/"+encodeURIComponent(rid))).items||[];const W=can.write();
+  modal(`<h3>🔢 Номенклатурные номера из МПЗ</h3><div class="muted">🟢 — номер найден уверенно или запомнен, 🟡 — несколько похожих: выберите, ⚪ — в МПЗ не нашёл: впишите сами. Выбор запоминается для этого материала.</div>
+   <div style="max-height:62vh;overflow:auto;margin-top:8px">${L.map((x,i)=>{const cur=x.mpz_code?{code:x.mpz_code,name:x.mpz_name}:x.sug;
+     return `<div class="card" style="margin-top:8px;padding:10px" data-mzi="${i}"><div class="row" style="justify-content:space-between;gap:8px"><b>${i+1}. ${esc(x.material)}</b><span class="pill ${MZC[x.state][1]}" data-mzs>${MZC[x.state][0]}</span></div>
+      ${x.cands.length?`<select data-mzc ${W?"":"disabled"} style="margin-top:6px"><option value="">— выбрать из МПЗ (${x.cands.length}) —</option>${x.cands.map((c,j)=>`<option value="${j}" ${c.code===cur.code&&c.name===cur.name?"selected":""}>${esc(c.code)} — ${esc(c.name)}${c.qty?" · ост. "+fmtQ(c.qty)+" "+esc(c.unit):""}</option>`).join("")}</select>`:""}
+      <div class="g2x"><div><label class="f">Ном. №</label><input data-mzk value="${esc(cur.code||"")}" ${W?"":"disabled"}></div><div><label class="f">Наименование в МПЗ</label><input data-mzn value="${esc(cur.name||"")}" ${W?"":"disabled"}></div></div></div>`}).join("")}</div>
+   <div class="row" style="margin-top:12px">${W?`<label class="btn sm"><input type="checkbox" id="mzrem" checked> запомнить выбор</label><button class="btn p grow" id="mok">💾 Сохранить</button>`:""}<button class="btn" data-close>Закрыть</button></div>`,
+  mb=>{mb.querySelectorAll("[data-mzi]").forEach(c=>{const x=L[+c.dataset.mzi],sel=c.querySelector("[data-mzc]");if(sel)sel.onchange=()=>{const k=x.cands[+sel.value];if(!k)return;c.querySelector("[data-mzk]").value=k.code;c.querySelector("[data-mzn]").value=k.name}});
+    const ok=$("#mok",mb);if(ok)ok.onclick=e=>act(e.target,async()=>{const rem=$("#mzrem",mb).checked;
+      const items=[...mb.querySelectorAll("[data-mzi]")].map(c=>({id:L[+c.dataset.mzi].id,code:c.querySelector("[data-mzk]").value.trim(),name:c.querySelector("[data-mzn]").value.trim(),remember:rem}));
+      const r=await api("POST","/api/vs/mpz/codes",{items});closeModal();toast("Сохранено: "+r.saved+" поз.","ok");if(after)await after()})})}
 </script>
 </body>
 </html>

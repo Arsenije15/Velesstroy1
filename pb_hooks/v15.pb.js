@@ -190,6 +190,7 @@ routerAdd("POST", "/api/vs/request/uchet", (e) => {
         if (!it.getString("issue_doc")) it.set("issue_doc", docNo);
       });
       saveItems();
+      try { require(`${__hooks}/lib1971m.js`).autoFill(tx, r.id); } catch (_) {}   // 1.9.71: ном. № МПЗ — уверенные и запомненные
       r.set("uchet_status", "in_uchet"); r.set("uchet_at", L.fmt(new Date())); if (L.authId(a)) r.set("uchet_by", a.id);
       text = head + "передана в учёт";
     } else if (act === "save" || act === "done") {
