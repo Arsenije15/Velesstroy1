@@ -39,6 +39,8 @@ if command -v apt-get >/dev/null; then
   python3 -c "import openpyxl" 2>/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-openpyxl >/dev/null 2>&1 || true
   # 1.9.19: картинки (логотип) на листе «АКТ» в журнале актов сохраняются только с Pillow
   python3 -c "import PIL" 2>/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-pil >/dev/null 2>&1 || true
+  # 1.9.72: ОМТС — шрифт с кириллицей для записи в PDF
+  [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ] || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends fonts-dejavu-core >/dev/null 2>&1 || true
   python3 -c "import openpyxl" 2>/dev/null && echo "Журнал работ (.xlsx): OK" || echo "Журнал работ (.xlsx): НЕТ openpyxl — пришлите снимок этого экрана"
 fi
 

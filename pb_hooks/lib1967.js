@@ -39,9 +39,16 @@ function findFree(app, item, razdel) {
     "WHERE COALESCE(pid,'') != '' AND TRIM(COALESCE(torg,'')) != '' AND (" + like + ") LIMIT 3000",
     { id: "", pid: "", np: "", n1: "", ns: "", code: "", obj: "", sub: "", unit: "", qty: 0.5, uc: "", qc: 0.5, dlv: 0.5, st: "", sup: "", torg: "", td: "" }, P);
   const rz = cyr(razdel);
+  // 1.9.72: «25-60» — диапазон чисел (винт 3,9 25-60 → все длины от 25 до 60)
+  const RG = []; String(item.name || "").replace(/(?:^|\s)(\d+(?:[.,]\d+)?)-(\d+(?:[.,]\d+)?)(?=\s|$)/g, (m0, a, b) => { const x = parseFloat(a.replace(",", ".")), y = parseFloat(b.replace(",", ".")); if (x < y) RG.push([x, y]); return m0; });
+  const inRg = (t) => RG.every((g) => (String(t).replace(/(\d),(?=\d)/g, "$1.").replace(/\d+(?:\.\d+)?-\d+(?:\.\d+)?/g, " ").match(/\d+(?:\.\d+)?/g) || []).some((n) => { const v = parseFloat(n); return v >= g[0] - 1e-9 && v <= g[1] + 1e-9; }));
+  const NUMS = RG.length ? String(item.name || "").replace(/\d+(?:[.,]\d+)?-\d+(?:[.,]\d+)?/g, " ").split(/\s+/).filter((w) => /^\d+(?:[.,]\d+)?$/.test(w)).map((w) => w.replace(",", ".")) : [];
+  const numIn = (t, n) => { t = String(t).replace(/(\d),(?=\d)/g, "$1."); let i = -1; while ((i = t.indexOf(n, i + 1)) >= 0) { const a = t[i - 1], b = t[i + n.length], c = t[i + n.length + 1]; if ((a === undefined || !/[\d.]/.test(a)) && (b === undefined || !(/\d/.test(b) || (b === "." && c && /\d/.test(c))))) return true; } return false; };
   const G = {};
   R.forEach((r) => {
     if (!statusOk(r.st)) return;
+    if (RG.length && !inRg([r.np, r.n1, r.ns].join(" "))) return;
+    if (RG.length && !NUMS.every((n) => numIn([r.np, r.n1, r.ns].join(" "), n))) return;   // с диапазоном — и остальные числа запроса обязательны («3,9»)
     if (rz && cyr(r.code + " " + r.obj + " " + r.sub).indexOf(rz) < 0) return;
     const name = r.n1 || r.np || r.ns; const sc = X().score(item.name, [r.np, r.n1, r.ns].join(" "));
     if (sc < Math.max(1, Math.ceil(need / 2) - 0.01)) return;   // половина слов запроса — в названии

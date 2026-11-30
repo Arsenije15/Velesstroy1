@@ -27,7 +27,11 @@ const normU = (u) => unitOf(u) || lc(u).replace(/[.\s]/g, "");
 // одна позиция: название и количество(а): «труба 40х40х2-(21 шт) 294 кг» → {name:"труба 40х40х2", q:[{q:21,u:"шт"},{q:294,u:"кг"}]}
 function parseItem(t) {
   t = String(t || "").replace(/\s+/g, " ").trim().replace(/\s+\d{1,2}[:\-]\d{2}(\s+\S{1,3})?\s*$/, "");   // время сообщения «17:59» / «17-59»
-  let cut = -1; const re = /[-–—]\s*\(?\s*\d/g; let m; while ((m = re.exec(t))) cut = m.index;
+  let cut = -1; const re = /[-–—]\s*\(?\s*\d/g; let m;
+  // 1.9.72: «25-60» отдельным словом (и дальше не единица измерения) — это диапазон в названии, а не «название - количество»
+  const isRange = (i) => { const L = t.slice(0, i), R = t.slice(i + 1); const a = L.match(/(?:^|\s)(\d+(?:[.,]\d+)?)$/), b = R.match(/^(\d+(?:[.,]\d+)?)(?=\s|$)(\s+(\S+))?/);
+    if (!a || !b) return false; if (b[3] && unitOf(b[3].replace(/[.,;)]+$/, ""))) return false; return parseFloat(a[1].replace(",", ".")) < parseFloat(b[1].replace(",", ".")); };
+  while ((m = re.exec(t))) if (!isRange(m.index)) cut = m.index;
   let name = t, rest = "";
   if (cut > 0) { name = t.slice(0, cut); rest = t.slice(cut + 1); }
   else {   // без тире: «Мембрана ПВХ 2мм 645 м2» — количество = последнее «число единица»

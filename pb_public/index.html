@@ -1391,10 +1391,15 @@ const lcq=s=>String(s||"").toLowerCase().replace(/ё/g,"е").replace(/["\\]/g,""
 // 1.9.6: поиск по нескольким словам в любом порядке («фланец 159» найдёт «Фланец плоский … 159х4,5»); «57x3» = «57х3» (лат./рус. х)
 const qWords=q=>lcq(q).replace(/[{}'`]/g," ").split(/\s+/).filter(Boolean).slice(0,8);
 const xv=w=>[...new Set([w,w.replace(/x/g,"х"),w.replace(/х/g,"x")])];
-const wfil=(q,fld="search_lc")=>qWords(q).map(w=>"("+xv(w).map(v=>`${fld}~"${v}"`).join("||")+")").join("&&");
+// 1.9.72: «25-60» — диапазон: найдёт все числа от 25 до 60 («винт 3,9 25-60» → 3,9х25, 3,9х32, 3,9х45 … 3,9х60), для любых материалов
+const rngW=w=>{const m=String(w).match(/^(\d+(?:[.,]\d+)?)-(\d+(?:[.,]\d+)?)$/);if(!m)return null;const a=parseFloat(m[1].replace(",",".")),b=parseFloat(m[2].replace(",","."));return a<b?[a,b]:null};
+const rngVals=w=>{const r=rngW(w);if(!r)return null;const dec=r.some(x=>!Number.isInteger(x)),st=dec?0.1:1;if((r[1]-r[0])/st>200)return [];
+  const V=[];for(let i=0;r[0]+i*st<=r[1]+1e-9;i++){const v=Math.round((r[0]+i*st)*10)/10;const t=String(v);V.push(t);if(t.includes("."))V.push(t.replace(".",","))}return V};
+const wfil=(q,fld="search_lc")=>qWords(q).map(w=>{const R=rngVals(w);if(R&&!R.length)return "";return "("+(R||xv(w)).map(v=>`${fld}~"${v}"`).join("||")+")"}).filter(Boolean).join("&&");
 // 1.9.12: число в запросе — только целым числом: «50» находит «5,5х50», «50 мм», но не «150», «5.50», «2050»
 const numW=w=>/^\d+([.,]\d+)?$/.test(w);
-const wHit=(T,w)=>{w=w.replace(/x/g,"х").replace(/(\d),(?=\d)/g,"$1.");if(!numW(w))return T.includes(w);const n=w;let i=-1;
+const wHit=(T,w)=>{const R=rngW(w);if(R){if(T.includes(w.replace(/,/g,".")))return true;return (T.match(/\d+(?:\.\d+)?/g)||[]).some(n=>{const v=parseFloat(n);return v>=R[0]-1e-9&&v<=R[1]+1e-9})}
+  w=w.replace(/x/g,"х").replace(/(\d),(?=\d)/g,"$1.");if(!numW(w))return T.includes(w);const n=w;let i=-1;
   while((i=T.indexOf(n,i+1))>=0){const a=T[i-1],b=T[i+n.length],c=T[i+n.length+1];if((a===undefined||!/[\d.]/.test(a))&&(b===undefined||!(/\d/.test(b)||(b==="."&&c&&/\d/.test(c)))))return true}return false};
 const wmatch=(q,t)=>{const T=lcq(t).replace(/x/g,"х").replace(/(\d),(?=\d)/g,"$1.");return qWords(q).every(w=>wHit(T,w))};
 // поиск по видимым полям строки оперативки / МПЗ (а не по служебным колонкам файла)
@@ -4538,7 +4543,7 @@ const FND={q:"",seq:0,tab:"all",res:null};
 const fndOk=()=>!!S.user&&!can.coord()&&!can.linkOnly();
 // регистр для полей без search_lc («КМУ» / «кму» / «Кму»)
 const casev=w=>[...new Set(xv(w).flatMap(v=>[v,v.toUpperCase(),v.charAt(0).toUpperCase()+v.slice(1)]))];
-const wfilF=(q,flds,cs)=>qWords(q).map(w=>"("+flds.flatMap(f=>(cs?casev(w):xv(w)).map(v=>`${f}~"${v}"`)).join("||")+")").join("&&");
+const wfilF=(q,flds,cs)=>qWords(q).map(w=>{const R=rngVals(w);if(R&&!R.length)return "";return "("+flds.flatMap(f=>(R||(cs?casev(w):xv(w))).map(v=>`${f}~"${v}"`)).join("||")+")"}).filter(Boolean).join("&&");
 function hlq(t,q){t=String(t==null?"":t);const W=qWords(q).filter(w=>w.length>1||/\d/.test(w)).map(w=>xv(w).map(v=>v.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|"));
   if(!W.length)return esc(t);const re=new RegExp("("+W.join("|")+")","gi");return t.split(re).map((x,i)=>i%2?`<mark>${esc(x)}</mark>`:esc(x)).join("")}
 const FSEC=[["req","Заявки"],["ship","Отгрузки"],["upd","УПД / приход"],["skk","Акты СКК"],["jact","Журнал актов"],["rcp","Приёмка"],["oper","Оперативка"],["mpz","Остатки МПЗ"],["lft","Невыданное"],["zreg","Реестр заявок"],["ureg","Сводный отчёт прихода"],["res","Ресурсы"],["mapf","На карте склада"]];
@@ -6179,6 +6184,8 @@ document.addEventListener("keydown",e=>{if(!S.user||!cmdOk())return;const k=(e.k
 const MZZ={res:null};
 const mzzCfg=()=>{try{return JSON.parse(localStorage.getItem("vs_mzzay")||"{}")||{}}catch(_){return {}}};
 const mzzSave=o=>{try{localStorage.setItem("vs_mzzay",JSON.stringify(Object.assign(mzzCfg(),o)))}catch(_){}};
+// 1.9.72: в PDF Монтажа колонки ОМТС (поставщик, № и дата УПД) пустые — их вписывает ОМТС из «барабана»
+const mzzPrint=d=>printRequest(d.r,(d.items||[]).map(it=>Object.assign({},it,{supplier:"",supply_doc:""})));
 async function vMzZay(){if(!can.mz())return;const W=mzW();const cfg=mzzCfg();
   let L=[];try{L=(await api("GET","/api/vs/mz/zay/list")).items}catch(_){}
   if(S.route!=="mzzay")return;
@@ -6190,7 +6197,7 @@ async function vMzZay(){if(!can.mz())return;const W=mzW();const cfg=mzzCfg();
     <div id="mzzs" class="muted" style="margin-top:6px"></div></div>
    <div id="mzzres"></div>
    <h3 style="margin-top:16px">Мои заявки</h3><div id="mzzl">${L.length?L.map(x=>`<div class="card" style="padding:8px 10px;margin-top:6px"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><div class="grow"><b>№ ${esc(x.number)}</b> от ${dmy(x.date)} · ${x.n} поз. · ${st(x)}${x.pct?` · выдано ${x.pct}%`:""}</div><button class="btn sm" data-mzzp="${x.id}">🖨 Форма</button></div></div>`).join(""):'<div class="muted">Пока нет</div>'}</div>`;
-  document.querySelectorAll("[data-mzzp]").forEach(b=>b.onclick=()=>act(b,async()=>{const d=await api("GET","/api/vs/mz/zay/print/"+b.dataset.mzzp);printRequest(d.r,d.items)}));
+  document.querySelectorAll("[data-mzzp]").forEach(b=>b.onclick=()=>act(b,async()=>{const d=await api("GET","/api/vs/mz/zay/print/"+b.dataset.mzzp);mzzPrint(d)}));
   const f=$("#mzzf");if(f)f.onclick=()=>act(f,async()=>{const text=$("#mzzt").value,razdel=$("#mzzr").value.trim();mzzSave({text,razdel});$("#mzzs").textContent="⏳ Ищу в оперативке…";
     MZZ.res=await api("POST","/api/vs/mz/zay/find",{text,razdel});$("#mzzs").innerHTML=`${MZZ.res.ai==="yandex"?"🤖 Текст переписан помощником. ":""}Раздел: <b>${esc(MZZ.res.razdel||"любой")}</b> · строк: ${MZZ.res.lines.length}`;mzzPaint()});
   if(MZZ.res)mzzPaint()}
@@ -6228,7 +6235,7 @@ function mzzPaint(){const box=$("#mzzres");if(!box||!MZZ.res)return;const R=MZZ.
       <div class="row" style="margin-top:12px"><button class="btn p grow" id="zgo">✅ Создать заявку</button><button class="btn" data-close>Назад</button></div>`,
      mb=>{$("#zgo",mb).onclick=e=>act(e.target,async()=>{const j=await api("POST","/api/vs/mz/zay/create",Object.assign({},h,{razdel:R.razdel,items}));
        closeModal();MZZ.res=null;mzzSave({text:"",last_no:j.number||h.number});toast(`Заявка № ${j.number} создана — у склада Велесстрой «на почте». Распечатайте форму и подпишите.`,"ok");
-       const d=await api("GET","/api/vs/mz/zay/print/"+j.request);printRequest(d.r,d.items);vMzZay()})})};
+       const d=await api("GET","/api/vs/mz/zay/print/"+j.request);mzzPrint(d);vMzZay()})})};
   sumUp();
   // 1.9.69: шапка запоминается сразу при вводе (а не только после создания заявки)
   const HF={zob:"object",zfw:"from_wh",zto:"to_org",zmol:"recipient",zcn:"contract_no",zcd:"contract_date",zpn:"poa_no",zpd:"poa_date"};
@@ -6458,7 +6465,7 @@ async function arrShow(q,days){const j=await api("GET",`/api/vs/arrivals?q=${enc
 const OMT={q:""};
 async function vOmts(_i,changed){if(changed&&$("#omtl"))return;
   $("#main").innerHTML=`<h1>✍ ОМТС — согласование заявок</h1><div class="muted">Откройте заявку, проверьте позиции и нажмите «Согласовано ОМТС». Подпись сразу видна складу.</div>
-   <div class="card" style="margin-top:8px"><input id="omtq" placeholder="🔎 номер, объект, заявитель, материал" value="${esc(OMT.q)}" autocomplete="off"></div><div id="omtl"><div class="muted">Загрузка…</div></div>`;
+   <div class="card" style="margin-top:8px"><input id="omtq" placeholder="🔎 номер, объект, заявитель, материал" value="${esc(OMT.q)}" autocomplete="off"></div><div id="omtl"><div class="muted">Загрузка…</div></div>`;$("#omtq").closest(".card").insertAdjacentHTML("beforebegin",`<div id="omtpdf" style="margin:10px 0"></div>`);omtPdf();
   {let t=0;$("#omtq").oninput=()=>{clearTimeout(t);t=setTimeout(()=>{OMT.q=$("#omtq").value.trim();omtLoad()},350)}}
   await omtLoad()}
 async function omtLoad(){const box=$("#omtl");if(!box)return;let j;try{j=await api("GET","/api/vs/omts/list?q="+encodeURIComponent(OMT.q))}catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
@@ -6794,7 +6801,7 @@ const TBL=[["oper","📊","Оперативка","Позиции по PID, по�
  ["zreg","📒","Реестр заявок","Реестр склада — проверка номеров заявок","#/zreg"],["ureg","📗","Сводный отчёт прихода","№ УПД и кто принял материал","#/ureg"],
  ["archive","🗄","Архив заявок","Старые заявки из Excel — поиск по материалу и шифру","#/requests",()=>{RQ.status="archive";RQ.page=1}],["acts","📑","Журнал актов СКК","Акты несоответствия из Excel СКК","#/skk",()=>{SKK.tab="acts"}],
  ["fstock","🧮","Фактический остаток","Остаток на складе по факту (выдачи и приходы)","#/fstock"],["inbox","📥","Папки: заявки и УПД","PDF заявок и УПД — в очередь на чтение","#/inbox"],
- ["leftovers","♻","Невыданное по заявкам","Что осталось при закрытии заявок","#/leftovers"],["uchet","📗","Папка «Учёт»","Заявки пачкой в учёт — реестр PDF и Excel, история","#/uchet"]];
+ ["leftovers","♻","Невыданное по заявкам","Что осталось при закрытии заявок","#/leftovers"],["omts","📥","ОМТС: PDF заявок Монтажа","Барабан: проверка по PID, поставщик и УПД в PDF, подпись","#/omts"],["uchet","📗","Папка «Учёт»","Заявки пачкой в учёт — реестр PDF и Excel, история","#/uchet"]];
 async function vTables(){
   const ok=k=>k==="zreg"?zrOk():k==="ureg"?urOk():k==="inbox"?can.write():k==="fstock"||k==="leftovers"?true:true;
   $("#main").innerHTML=`<h1>📂 Таблицы</h1><div class="muted" style="margin:-6px 0 12px">Все места, куда загружаются таблицы и файлы, — в одном окне.</div>
@@ -7115,6 +7122,33 @@ async function mpzCodes(rid,after){const L=(await api("GET","/api/vs/mpz/codes/"
     const ok=$("#mok",mb);if(ok)ok.onclick=e=>act(e.target,async()=>{const rem=$("#mzrem",mb).checked;
       const items=[...mb.querySelectorAll("[data-mzi]")].map(c=>({id:L[+c.dataset.mzi].id,code:c.querySelector("[data-mzk]").value.trim(),name:c.querySelector("[data-mzn]").value.trim(),remember:rem}));
       const r=await api("POST","/api/vs/mpz/codes",{items});closeModal();toast("Сохранено: "+r.saved+" поз.","ok");if(after)await after()})})}
+
+/* ---------- 1.9.72: 📥 ОМТС — «барабан» PDF заявок Монтажа: проверка по PID, вписать поставщика / УПД / дату, № заявки вверху, подпись ОМТС ---------- */
+const OPS={ok:["✅ можно выдавать","g"],wait:["⏳ УПД ещё нет","y"],no:["⛔ выдавать нельзя","r"],none:["⛔ нет в оперативке","r"]};
+async function omtPdfDl(id,kind,name){const r=await fetch(`/api/vs/omts/pdf/${id}/${kind}`,{headers:{Authorization:S.auth}});if(!r.ok)throw new Error("Файл не скачался");saveBlob(await r.blob(),name)}
+async function omtPdf(){const box=$("#omtpdf");if(!box)return;let L=[];
+  try{L=(await api("GET","/api/vs/omts/pdf")).items||[]}catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
+  box.innerHTML=`<div class="card"><h3 style="margin-top:0">📥 Барабан: PDF заявок Монтажа</h3><div class="muted">Положите сюда PDF заявок, которые прислал Монтаж (можно несколько сразу). Программа найдёт PID, проверит по оперативке — есть ли УПД, поставлено / законтрактовано / отгружено — и впишет в тот же PDF поставщика, № и дату УПД, № заявки вверху и подпись ОМТС.</div>
+    <label class="btn p" style="margin-top:8px">📥 Положить PDF<input type="file" id="omtf" accept="application/pdf,.pdf" multiple hidden></label><span class="muted" id="omtfs" style="margin-left:8px"></span></div>
+   ${L.map(d=>`<div class="card" style="margin-top:8px" data-opd="${d.id}"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><b>📄 ${esc(d.name)}</b>
+      <span class="row" style="gap:6px">${d.status==="error"?`<span class="pill r">не прочитан</span>`:`<span class="pill g">✅ ${d.ok}</span>${d.wait?`<span class="pill y">⏳ ${d.wait}</span>`:""}${d.bad?`<span class="pill r">⛔ ${d.bad}</span>`:""}`}${d.status==="signed"?`<span class="pill b">✍ подписано</span>`:""}</span></div>
+     <div class="muted">${esc(d.by_name)}, ${dt(d.created)}${d.signed_at?` · подписал ${esc(d.signed_by)}, ${dt(d.signed_at)}`:""}</div>
+     ${d.status==="error"?`<div class="banner red" style="margin-top:6px">${esc(d.err)}</div><div class="row" style="margin-top:6px"><button class="btn sm r" data-opx>🗑 Убрать</button></div>`:`
+     <div class="tw" style="margin-top:6px"><table><tr><th>PID</th><th>Наименование</th><th>Поставщик</th><th>№ УПД</th><th>Дата</th><th>Можно выдать?</th></tr>
+      ${d.rows.map(x=>`<tr><td>${esc(x.pid)}</td><td>${esc(x.name)}</td><td>${esc(x.sup)}</td><td>${esc(x.upd)}</td><td>${esc(x.date)}</td><td><span class="pill ${OPS[x.st][1]}" title="${esc(x.t)}">${OPS[x.st][0]}</span><div class="muted" style="font-size:12px">${esc(x.stage||"")}</div></td></tr>`).join("")}</table></div>
+     <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap;align-items:flex-end"><div><label class="f">№ заявки (вверху справа)</label><input data-opn value="${esc(d.number)}" style="width:170px"></div>
+      <button class="btn g" data-opg>✍ Вписать и подписать</button>${d.has_out?`<button class="btn p" data-opo>⬇ PDF с подписью</button>`:""}<button class="btn sm" data-opr title="Если оперативку обновили">🔄 Проверить заново</button>
+      <button class="btn sm" data-opi>Исходный PDF</button><button class="btn sm r" data-opx>🗑</button></div>`}</div>`).join("")}`;
+  $("#omtf").onchange=async()=>{const fs=[...$("#omtf").files];if(!fs.length)return;$("#omtfs").textContent="Проверяю "+fs.length+" PDF…";
+    try{const fd=new FormData();fs.forEach(f=>fd.append("f",f,f.name));const j=await api("POST","/api/vs/omts/pdf/upload",fd,true);
+      const e=j.items.filter(x=>x.status==="error");toast(`Проверено PDF: ${j.items.length}`+(e.length?` · не прочитано: ${e.length}`:""),e.length?"err":"ok")}catch(er){toast(er.message,"err")}await omtPdf()};
+  box.querySelectorAll("[data-opd]").forEach(c=>{const id=c.dataset.opd,d=L.find(x=>x.id===id);const q=s=>c.querySelector(s);
+    if(q("[data-opg]"))q("[data-opg]").onclick=e=>act(e.target,async()=>{const r=await api("POST","/api/vs/omts/pdf/fill",{id,number:q("[data-opn]").value});
+      await omtPdfDl(id,"out",(r.number||d.name.replace(/\.pdf$/i,""))+"_OMTS.pdf");await omtPdf()},"Вписано и подписано — PDF сохранён");
+    if(q("[data-opo]"))q("[data-opo]").onclick=e=>act(e.target,()=>omtPdfDl(id,"out",(d.number||d.name.replace(/\.pdf$/i,""))+"_OMTS.pdf"));
+    if(q("[data-opr]"))q("[data-opr]").onclick=e=>act(e.target,async()=>{await api("POST","/api/vs/omts/pdf/recheck",{id});await omtPdf()},"Проверено по оперативке");
+    if(q("[data-opi]"))q("[data-opi]").onclick=e=>act(e.target,()=>omtPdfDl(id,"file",d.name));
+    if(q("[data-opx]"))q("[data-opx]").onclick=e=>{if(!confirm("Убрать PDF «"+d.name+"» из барабана?"))return;act(e.target,async()=>{await api("POST","/api/vs/omts/pdf/delete",{id});await omtPdf()},"Убрано")}})}
 </script>
 </body>
 </html>
