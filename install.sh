@@ -41,6 +41,11 @@ if command -v apt-get >/dev/null; then
   python3 -c "import PIL" 2>/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-pil >/dev/null 2>&1 || true
   # 1.9.72: ОМТС — шрифт с кириллицей для записи в PDF
   [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ] || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends fonts-dejavu-core >/dev/null 2>&1 || true
+  # 1.9.73: MarkItDown (Microsoft) — документы для помощника: Word/Excel/PDF/PowerPoint → текст. Не получилось — программа работает, только эти файлы не читаются.
+  if ! python3 -c "import markitdown" 2>/dev/null; then
+    command -v pip3 >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-pip >/dev/null 2>&1 || true
+    pip3 install -q --break-system-packages 'markitdown[docx,xlsx,pptx,pdf]' >/dev/null 2>&1 || pip3 install -q 'markitdown[docx,xlsx,pptx,pdf]' >/dev/null 2>&1 || echo "  ! MarkItDown не установился — документы Word/Excel для помощника читаться не будут"
+  fi
   python3 -c "import openpyxl" 2>/dev/null && echo "Журнал работ (.xlsx): OK" || echo "Журнал работ (.xlsx): НЕТ openpyxl — пришлите снимок этого экрана"
 fi
 

@@ -18,7 +18,7 @@ main{max-width:900px;margin:0 auto;padding:14px 12px 60px}
 .st{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;box-shadow:0 4px 14px rgba(15,23,42,.06)}
 .st.ok{border-left:6px solid #22c55e;background:#f7fef9}
 .st .n{color:var(--mut);font-size:14px}.st .w{font-size:21px;font-weight:800;margin:2px 0}.st .ft{font-size:17px}
-.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}.ph img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
+.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}.ph img{width:100%;height:auto;border-radius:12px;display:block}
 .bt{display:block;width:100%;margin-top:12px;min-height:56px;font-size:20px;font-weight:800;border-radius:14px;border:0;cursor:pointer;background:#16a34a;color:#fff}
 .bt.undo{background:#e5e7eb;color:#111827;font-size:16px;min-height:44px}
 .dn{color:var(--g);font-weight:700;margin-top:6px}
@@ -26,7 +26,7 @@ main{max-width:900px;margin:0 auto;padding:14px 12px 60px}
 .foot{color:var(--mut);font-size:13px;text-align:center;margin-top:20px}
 @media print{@page{size:A4;margin:12mm}body{background:#fff;font-size:12pt}main{max-width:none;padding:0}.noprint{display:none!important}
  .hd{background:#fff;color:#000;border:2px solid #000;border-top:6px solid #000}.hd h1{color:#000}.kv .k{color:#444}.pr{display:none}
- .st{box-shadow:none;break-inside:avoid;border:1px solid #000}.ph{grid-template-columns:repeat(4,1fr)}.ph img{aspect-ratio:4/3}.box{display:inline-block;width:16px;height:16px;border:2px solid #000;vertical-align:-2px;margin-right:6px}}
+ .st{box-shadow:none;break-inside:avoid;border:1px solid #000}.ph{grid-template-columns:repeat(3,1fr)}.box{display:inline-block;width:16px;height:16px;border:2px solid #000;vertical-align:-2px;margin-right:6px}}
 .box{display:none}@media print{.box{display:inline-block}}
 </style>
 </head>
@@ -50,7 +50,7 @@ function paint(){const m=document.getElementById("m");const live=T.status!=="can
    ${live&&!PRINT?`<div class="who noprint"><b>Кто отмечает:</b><input id="who" value="${esc(who)}" placeholder="ваша фамилия"></div>`:""}
    ${T.steps.map((s,i)=>`<div class="st ${s.done_at?"ok":""}"><div class="n"><span class="box"></span>Шаг ${i+1} из ${T.n}</div>
      <div class="w">${esc(s.what||"—")}${s.qty?` — ${esc(s.qty)} ${esc(s.unit)}`:""}</div>${s.from||s.to?`<div class="ft">📍 ${esc(s.from||"…")} → ${esc(s.to||"…")}</div>`:""}${s.note?`<div style="color:#5b6472">${esc(s.note)}</div>`:""}
-     ${s.ph.length?`<div class="ph">${s.ph.map((n,j)=>`<a href="${ph(n)}" target="_blank" rel="noopener"><img src="${ph(n)}" alt="Шаг ${i+1}, фото ${j+1}" loading="${PRINT?"eager":"lazy"}"></a>`).join("")}</div>`:""}
+     ${s.ph.length?`<div class="ph">${s.ph.map((n,j)=>`<a href="${ph(n)}?st=1" target="_blank" rel="noopener"><img src="${ph(n)}?st=1" alt="Шаг ${i+1}, фото ${j+1}" loading="${PRINT?"eager":"lazy"}"></a>`).join("")}</div>`:`<div style="color:#92400e;margin-top:6px">📷 фото к этому шагу нет — спросите ответственного</div>`}
      ${s.done_at?`<div class="dn">✔ сделано ${dt(s.done_at)}${s.done_by?" · "+esc(s.done_by):""}</div>`:""}
      ${live&&!PRINT?(s.done_at?`<button class="bt undo noprint" data-u="${i}">↩ Снять отметку</button>`:`<button class="bt noprint" data-d="${i}">✔ СДЕЛАНО</button>`):""}</div>`).join("")}
    <div class="foot">ВЕЛЕССТРОЙ склад · ${PRINT?"напечатано "+new Date().toLocaleString("ru-RU"):"страница обновляется сама"}</div>`;

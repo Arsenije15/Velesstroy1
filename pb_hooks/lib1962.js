@@ -44,8 +44,8 @@ function searchMaterial(app, q) {
   const L = like("search_lc", ws), out = { query: q };
   out.fact_stock = rows(app, "SELECT name, qty, COALESCE(unit,'') AS unit, COALESCE(place,'') AS place FROM fstock WHERE " + L.s + " ORDER BY qty DESC LIMIT 8", { name: "", qty: 0.5, unit: "", place: "" }, L.P);
   out.map_flags = rows(app, "SELECT COALESCE(no,0) AS no, COALESCE(material,'') AS material, COALESCE(qty,'') AS qty, COALESCE(unit,'') AS unit, COALESCE(zone,'') AS zone, COALESCE(upd,'') AS upd FROM smap_flags WHERE " + L.s + " LIMIT 8", { no: 0, material: "", qty: "", unit: "", zone: "", upd: "" }, L.P);
-  out.operativka = rows(app, "SELECT COALESCE(pid,'') AS pid, COALESCE(NULLIF(name_1c,''), NULLIF(name_proj,''), name_supp) AS name, COALESCE(unit,'') AS unit, COALESCE(qty,0) AS qty, COALESCE(qty_delivered,0) AS delivered, COALESCE(supplier,'') AS supplier, COALESCE(upd_keys,'') AS upd, COALESCE(object,'') AS object, COALESCE(stage,'') AS stage FROM oper_rows WHERE " + L.s + " LIMIT 10",
-    { pid: "", name: "", unit: "", qty: 0.5, delivered: 0.5, supplier: "", upd: "", object: "", stage: "" }, L.P);
+  out.operativka = rows(app, "SELECT COALESCE(pid,'') AS pid, COALESCE(NULLIF(name_1c,''), NULLIF(name_proj,''), name_supp) AS name, COALESCE(unit,'') AS unit, COALESCE(qty,0) AS qty, COALESCE(qty_delivered,0) AS delivered, COALESCE(supplier,'') AS supplier, COALESCE(upd_keys,'') AS upd, COALESCE(object,'') AS object, COALESCE(stage,'') AS stage, COALESCE(order_no,'') AS request_no, COALESCE(torg,'') AS torg, COALESCE(NULLIF(spec,''), contract, '') AS spec, COALESCE(sheet,'') AS sheet FROM oper_rows WHERE " + L.s + " LIMIT 10",
+    { pid: "", name: "", unit: "", qty: 0.5, delivered: 0.5, supplier: "", upd: "", object: "", stage: "", request_no: "", torg: "", spec: "", sheet: "" }, L.P);
   out.mpz = rows(app, "SELECT name, COALESCE(unit,'') AS unit, COALESCE(qty_end,0) AS qty, COALESCE(warehouse,'') AS warehouse, COALESCE(period,'') AS period FROM mpz_stock WHERE " + L.s + " ORDER BY qty_end DESC LIMIT 8", { name: "", unit: "", qty: 0.5, warehouse: "", period: "" }, L.P);
   out.open_requests = rows(app, "SELECT q.id AS rid, q.number AS no, q.object AS object, q.recipient AS applicant, i.material AS material, COALESCE(i.unit,'') AS unit, COALESCE(i.qty_ordered,0) AS ordered, COALESCE(i.qty_issued,0) AS issued FROM request_items i JOIN requests q ON q.id = i.request WHERE q.status = 'open' AND " + like("i.search_lc", ws).s + " ORDER BY q.created DESC LIMIT 10",
     { rid: "", no: "", object: "", applicant: "", material: "", unit: "", ordered: 0.5, issued: 0.5 }, like("i.search_lc", ws).P);
@@ -84,7 +84,7 @@ function findUpd(app, no) {
   const X = require(`${__hooks}/lib1960.js`); const j = X.notInSkk(app, no);
   return { results: j.items.slice(0, 8).map((x) => ({ src: x.src === "skk" ? "СКК" : "моя приёмка", number: x.upd_number, supplier: x.supplier, status: x.status, in_skk: x.in_skk, materials: (x.mats || []).slice(0, 25), href: x.src === "skk" ? "#/upd/" + x.id : "#/receipt/" + x.id })) };
 }
-const SCREENS = { home: "#/home", pult: "#/pult", requests: "#/requests", receive: "#/receive", skk: "#/skk", map: "#/map", mpz: "#/mpz", history: "#/history", tools: "#/tools", resources: "#/resources", report: "#/report", topics: "#/topics", inbox: "#/inbox/zay", inbox_upd: "#/inbox/upd" };
+const SCREENS = { home: "#/home", pult: "#/pult", requests: "#/requests", receive: "#/receive", skk: "#/skk", map: "#/map", mpz: "#/mpz", history: "#/history", tools: "#/tools", resources: "#/resources", report: "#/report", topics: "#/topics", inbox: "#/inbox/zay", inbox_upd: "#/inbox/upd", dash: "#/dash", tasks: "#/stask", tables: "#/tables", uchet: "#/uchet", oper: "#/oper", omts: "#/omts" };
 const TOOLS = [
   { name: "material_issues", d: "Выдача материала по заявкам: сколько выдано всего (по единицам), по каким заявкам, кому (заявитель), на какой объект, когда, подписаны ли. Для вопросов «сколько выдано», «по каким заявкам», «кому выдавали», «куда ушло». Учитывает все заявки — открытые и закрытые.", p: { query: ["string", "материал (основа слова: штукатурк основит, арматур 12)"], days: ["integer", "за сколько дней (пусто — за всё время)"] }, req: ["query"] },
   { name: "person_requests", d: "Все заявки одного человека (заявитель / получатель) — открытые, на почте и закрытые — и что он реально получил (только выданное больше 0). Для вопросов «все заявки Константина», «что получил Кравченко», «по каким заявкам брал Иванов». Имя может быть записано по-разному (Константин, Кравченко, Кравченко К.Л.) — передай как сказал пользователь.", p: { name: ["string", "имя и/или фамилия, как написал пользователь"], only_received: ["boolean", "true — вопрос «что получил/взял»: только заявки с выдачей"] }, req: ["name"] },
@@ -97,6 +97,12 @@ const TOOLS = [
   { name: "inbox_queue", d: "Папки «Заявки» (файлы З-7137.pdf) и «Поставки» (УПД, файлы П-83464.pdf): прочитать файлы по номерам и положить в «Ждут подтверждения». Пользователь сам проверит и подтвердит: заявка — «на почту», УПД — в приёмку. Несколько номеров — по очереди. Для «ubaci/внеси/занеси заявку 7137 в почту» и «ubaci UPD 83464 / поставку в приёмку».", p: { kind: ["string", "zay — заявки (в почту) | upd — УПД, поставка (в приёмку)"], numbers: ["array", "номера из имени файла (7137, 83464)"], all: ["boolean", "все новые файлы папки"] }, req: ["kind"] },
   { name: "inbox_list", d: "Что лежит в папке «Заявки» или «Поставки (УПД)»: новые файлы, в очереди, ждут подтверждения, ошибки.", p: { kind: ["string", "zay | upd"] }, req: ["kind"] },
   { name: "issue_from_text", d: "Выдача (списание) по заявкам из текста: «Заявка 7112: Геотекстиль - 1800 м2; Мембрана 2мм - 645 м2; 7156: Пена - 50 шт». Перепиши то, что сказал пользователь, строками «№заявки: материал - количество единица». Программа найдёт позиции и покажет пользователю на проверку — сама ничего не выдаёт.", p: { text: ["string", "строки «№заявки: материал - количество единица», каждая позиция с новой строки"] }, req: ["text"] },
+  { name: "app_help", d: "Справочник программы: как устроено и где что — статусы заявок, учёт и реестр, МПЗ и ном. №, оперативка и PID, Монтаж, ОМТС и барабан PDF, приёмка/УПД, отгрузки, задачи стропальщикам, поиск, дашборд. Для вопросов «как / где / что значит / почему».", p: { topic: ["string", "тема вопроса своими словами"] }, req: ["topic"] },
+  { name: "strop_tasks", d: "Задачи стропальщикам: список (открытые / сделанные / все), поиск по грузу, бригаде, месту, № задачи; сколько шагов сделано.", p: { query: ["string", "что искать, можно пусто"], status: ["string", "open|done|cancelled|all"] }, req: [] },
+  { name: "uchet_regs", d: "Реестры передачи заявок в учёт (папка «Учёт»): номер реестра, дата, кто, какие заявки.", p: { number: ["string", "номер заявки, чтобы найти её реестр; можно пусто"] }, req: [] },
+  { name: "docs_search", d: "Поиск по документам склада, которые загрузили в программу (инструкции, нормативы, приказы, правила, таблицы): находит нужные куски текста. Вопросы «что говорит инструкция / как положено / по правилам / норматив».", p: { query: ["string", "что искать"] }, req: ["query"] },
+  { name: "close_request", d: "Закрыть заявку по шагам: по каждой позиции — проверить количество, фото, отметка «проверено»; потом подписи, фото подписанной заявки, закрытие и печать. Открывает этот мастер.", p: { number: ["string", "номер заявки"] }, req: ["number"] },
+  { name: "print_closed", d: "Подготовить к печати закрытые заявки: форма + страница с фото позиций и подписанной заявки. По номерам или по дню закрытия.", p: { numbers: ["string", "номера через запятую; можно пусто"], day: ["string", "today|yesterday|YYYY-MM-DD; можно пусто"] }, req: [] },
   { name: "open_screen", d: "Открыть экран программы.", p: { screen: ["string", Object.keys(SCREENS).join("|")] }, req: ["screen"] },
 ];
 function toolsSpec() {
@@ -130,6 +136,35 @@ function runTool(app, auth, L, name, a, acts, ev) {
     acts.push({ type: "issue", prop: p, label: "Проверить и выдать", auto: true });
     return { requests: p.groups.map((g) => ({ no: g.no, found: !!g.req, rows: g.rows.map((r) => ({ text: r.text, matched: !!r.item, qty: r.qty, warn: r.warn })) })), note: "Показано пользователю на проверку; выдаст он сам." };
   }
+  if (name === "close_request") {
+    const no = String(a.number || "").trim(); const R = no ? app.findRecordsByFilter("requests", "number = {:n}", "-created", 3, 0, { n: no }) : [];
+    if (!R.length) return { error: "Заявка № " + no + " не найдена" };
+    const r = R[0]; if (r.getString("status") !== "open") return { number: no, status: r.getString("status"), note: "заявка не открыта — закрывать нечего" };
+    const its = app.findRecordsByFilter("request_items", "request = {:r}", "sort", 0, 0, { r: r.id });
+    acts.push({ type: "close_req", id: r.id, label: "✅ Закрыть № " + no + " по шагам" });
+    return { number: no, positions: its.length, not_full: its.filter((i) => i.getFloat("qty_issued") + 1e-9 < i.getFloat("qty_ordered")).length, steps: "по каждой позиции: количество + фото + «проверено»; затем подписи, фото подписанной заявки, закрыть, печать" };
+  }
+  if (name === "print_closed") {
+    const nums = String(a.numbers || "").split(/[\s,;]+/).filter(Boolean); let R = [];
+    if (nums.length) nums.forEach((n) => { R = R.concat(app.findRecordsByFilter("requests", "number = {:n} && status = 'closed'", "-closed_at", 3, 0, { n })); });
+    else {
+      const L = require(`${__hooks}/lib.js`); let d = String(a.day || "today"); const t = L.todayLocal();
+      if (d === "today") d = t; else if (d === "yesterday") { const x = new Date(Date.parse(t + "T00:00:00Z") - 864e5); d = x.toISOString().slice(0, 10); }
+      const tz = parseInt($os.getenv("VS_TZ_OFFSET_MIN") || "180", 10) || 180;
+      const f = new Date(Date.parse(d + "T00:00:00Z") - tz * 60000).toISOString().replace("T", " "), to = new Date(Date.parse(d + "T00:00:00Z") + 864e5 - tz * 60000).toISOString().replace("T", " ");
+      R = app.findRecordsByFilter("requests", "status = 'closed' && closed_at >= {:f} && closed_at < {:t}", "-closed_at", 80, 0, { f, t: to });
+    }
+    if (!R.length) return { count: 0, note: "закрытых заявок не нашёл" };
+    acts.push({ type: "print_closed", ids: R.map((r) => r.id), label: "🖨 Печать: " + R.length + " заявок" });
+    return { count: R.length, numbers: R.map((r) => r.getString("number")) };
+  }
+  if (name === "app_help") return require(`${__hooks}/lib1973.js`).help(app, a.topic || "");
+  if (name === "docs_search") return require(`${__hooks}/lib1973.js`).docsSearch(app, a.query || "");
+  if (name === "strop_tasks") { const R = require(`${__hooks}/lib1971.js`).list(app, { status: a.status || "open", q: a.query || "" }); acts.push({ type: "nav", hash: "#/stask", label: "Открыть задачи" });
+    R.slice(0, 5).forEach((t) => acts.push({ type: "nav", hash: "#/stask/" + t.id, label: "Задача № " + t.no }));
+    return { count: R.length, tasks: R.slice(0, 20).map((t) => ({ no: t.no, title: t.title, crew: t.crew, crane: t.crane, place: t.place, status: { new: "новая", work: "в работе", done: "сделано", cancelled: "отменена" }[t.status], steps_done: t.done + " из " + t.n, photos: t.photos, created: t.created })) }; }
+  if (name === "uchet_regs") { const R = require(`${__hooks}/lib1971u.js`).list(app); const no = String(a.number || "").trim(); acts.push({ type: "nav", hash: "#/uchet", label: "Открыть папку «Учёт»" });
+    const F = no ? R.filter((g) => g.numbers.some((x) => String(x).toLowerCase() === no.toLowerCase())) : R; return { count: F.length, registries: F.slice(0, 15).map((g) => ({ no: g.no, date: g.created, by: g.by_name, requests: g.numbers.length, positions: g.n_items, numbers: g.numbers.slice(0, 30) })) }; }
   if (name === "open_screen") { const h = SCREENS[a.screen] || "#/home"; acts.push({ type: "nav", hash: h, label: "Открыть", auto: true }); return { ok: true, opened: h }; }
   if (name === "make_pass") {
     if (L.WRITE_ROLES.indexOf(auth.getString ? auth.getString("role") : "") < 0 && !L.isSuper(auth)) return { error: "нет прав делать пропуск" };
@@ -152,10 +187,16 @@ const SYS = "Ты — помощник склада ВЕЛЕССТРОЙ (стр
   "Отвечай с доказательствами: номера заявок, даты, кто получил, сколько; программа сама покажет под ответом карточки — заявки с фото (подписанная, погрузка), пропуска, УПД с фото, флажки. Ссылок не пиши. " +
   "Выдача по тексту («skini/выдай/списать по заявке 7112 геотекстиль 1800 м2…») — issue_from_text. Снимок выдачи пользователь прикладывает кнопкой 📎. " +
   "Папки: «ubaci/внеси заявку 7137 (и 7140…) в почту» — inbox_queue kind=zay; «ubaci UPD 83464 / поставку в приёмку» — inbox_queue kind=upd. Сам ничего не создаёшь — файлы идут в «Ждут подтверждения». " +
+  "Вопросы «как / где / что значит / почему / как сделать» о самой программе — сначала app_help (справочник), отвечай по нему, не выдумывай кнопок. " +
+  "Задачи стропальщикам — strop_tasks; реестры в учёт — uchet_regs. " +
+  "ПРИМЕРЫ: «sve zajavke Kostja» → person_requests(name=Костя); «šta je dobio Kravčenko» → person_requests(only_received=true); «koliko je izdato geotekstila u oktobru» → material_issues(query=геотекстиль, days=60); " +
+  "«gde je sedlo 57» / «ima li винт 3,9 25-60» → search_material; «šta je stiglo od kabla ove nedelje» → material_arrivals(days=7); «zajavka 7112» → request_details; «zajavke na pošti» → list_requests(kind=mail); " +
+  "«kako da prebacim u učet» / «šta znači žuti ном. №» → app_help; в ответе о выдаче у каждой заявки пиши «Закрыта: дата» (поле closed), а у материала — «шифр …» (подобъект, если есть); строки оперативки без PID (лист «НЕ ПРОЕКТ», «СИЗ» — отчёт по заявкам на закупку): request_no — № заявки на закупку, torg — № ТН/УПД, supplier — поставщик, spec — спецификация; по ним отвечай «кто поставщик и какой УПД»; «otvoreni zadaci za Bobosha» → strop_tasks(query=Бобош); «u kom reestru je 7015» → uchet_regs(number=7015); «napravi propusk za 7112 prve dve» → make_pass; «šta kaže instrukcija za prijem armature» → docs_search(query=приёмка арматуры) — отвечай по найденному куску и назови документ; «zatvori zajavku 7112» → close_request(number=7112); «odštampaj zatvorene danas» → print_closed(day=today). " +
   "3 месяца = 90 дней, полгода = 180, неделя = 7. Отвечай коротко и по делу, на языке пользователя; числа с единицами; для списков — короткие строки. Если данных нет — так и скажи.";
 function ask(app, auth, L, history, text) {
   const st = status(app);
-  const msgs = [{ role: "system", content: SYS + " Сегодня " + new Date().toISOString().slice(0, 10) + "." }];
+  let les = ""; try { les = require(`${__hooks}/lib1973.js`).lessonsText(app); } catch (_) {}   // 1.9.73: уроки из 👍/👎
+  const msgs = [{ role: "system", content: SYS + les + " Сегодня " + new Date().toISOString().slice(0, 10) + "." }];
   (Array.isArray(history) ? history : []).slice(-6).forEach((m) => { if (m && (m.role === "user" || m.role === "assistant") && m.content) msgs.push({ role: m.role, content: String(m.content).slice(0, 2000) }); });
   // 1.9.64: вопрос о выдаче — подсказка модели (иначе путает с «открытыми заявками»); короткий уточняющий — материал из прошлого вопроса
   let ut = String(text || "").slice(0, 1000);

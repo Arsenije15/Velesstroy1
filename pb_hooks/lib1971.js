@@ -104,4 +104,37 @@ function summary(app) {
   const R = list(app, { status: "open" }).slice(0, 12);
   return { open: R.length, tasks: R.map((t) => ({ id: t.id, no: t.no, title: t.title, crew: t.crew, place: t.place, n: t.n, done: t.done, status: t.status, created: t.created, token: t.token, first: t.first })) };
 }
-module.exports = { auth, list, save, setStep, byToken, view, stepsOf, summary };
+// штамп: готовый файл в кэше (ключ — задача, фото и текст штампа; правка задачи → новый штамп)
+function stampOf(app, r, n) {
+  const st = stepsOf(r); let i = -1, j = -1;
+  st.some((s, k) => { const x = s.ph.indexOf(n); if (x >= 0) { i = k; j = x; return true; } return false; });
+  if (i < 0) return "";
+  const s = st[i]; const L = require(`${__hooks}/lib.js`);
+  const day = String(r.getString("created") || "").slice(0, 10).split("-").reverse().join(".");
+  const spec = { badge: "ШАГ " + (i + 1), sub: "из " + st.length + (s.ph.length > 1 ? " · фото " + (j + 1) + " из " + s.ph.length : ""),
+    lines: [(s.what || "—") + (s.qty ? " — " + s.qty + " " + (s.unit || "") : ""), s.from || s.to ? (s.from || "…") + " → " + (s.to || "…") : "",
+      ["Задача № " + r.getInt("no"), r.getString("place"), r.getString("crane") ? "Кран: " + r.getString("crane") : ""].filter(Boolean).join(" · "),
+      [r.getString("crew") ? "Бригада: " + r.getString("crew") : "", day].filter(Boolean).join(" · ")].filter(Boolean) };
+  const dir = $os.tempDir() + "/vs_stamp"; try { $os.mkdirAll(dir, 0o700); } catch (_) {}
+  const out = dir + "/" + $security.sha256(r.id + "|" + n + "|" + JSON.stringify(spec)) + ".jpg";
+  try { $os.stat(out); return out; } catch (_) {}
+  try { $os.cmd("timeout", "60", "nice", "-n", "10", "python3", `${__hooks}/stamp_photo.py`, app.dataDir() + "/storage/" + r.baseFilesPath() + "/" + n, out, JSON.stringify(spec)).output(); $os.stat(out); return out; }
+  catch (err) { console.log("stamp: " + err); return ""; }
+}
+// добавить фото к шагу (по sid) — из карточки задачи
+function addPhotos(app, e, a) {
+  const L = require(`${__hooks}/lib.js`); const b = e.requestInfo().body || {};
+  let out = null;
+  app.runInTransaction((tx) => {
+    const r = tx.findRecordById("strop_tasks", S(b.id, 40)); if (r.getString("status") === "cancelled") throw new BadRequestError("Задача отменена — сначала верните её.");
+    const st = stepsOf(r); const s = st.find((x) => x.sid === S(b.sid, 20)); if (!s) throw new BadRequestError("Нет такого шага.");
+    let files = []; try { files = e.findUploadedFiles("f") || []; } catch (_) {}
+    if (!files.length) throw new BadRequestError("Выберите фото.");
+    if (s.ph.length + files.length > MAXPH) throw new BadRequestError("В шаге не больше " + MAXPH + " фото (уже " + s.ph.length + ").");
+    files.forEach((f) => s.ph.push(f.name)); r.set("photos+", files); r.set("steps", st); tx.save(r);
+    L.log(tx, a, "stask_edit", "strop_tasks", r.id, "Задача № " + r.getInt("no") + ": к шагу " + (st.indexOf(s) + 1) + " добавлено фото: " + files.length, {});
+    out = view(r, true);
+  });
+  return out;
+}
+module.exports = { auth, list, save, setStep, byToken, view, stepsOf, summary, stampOf, addPhotos };

@@ -16,13 +16,17 @@ routerAdd("POST", "/api/vs/oper/import", (e) => {
     const col = tx.findCollectionByNameOrId("oper_rows");
     const n = (v) => { const q = parseFloat(String(v === undefined || v === null ? "" : v).replace(/\s/g, "").replace(",", ".")); return isNaN(q) ? 0 : Math.round(q * 1000) / 1000; };
     const S = (v, m) => L.str(v).replace(/\s+/g, " ").trim().slice(0, m || 300);
+    // 1.9.73: не длиннее, чем допускает поле (в отчёте по заявкам в «Дата ТН» бывает текст на 300+ знаков)
+    const MX = {}; ["pid", "order_no", "object", "subobject", "svod", "grp", "buyer", "code", "gost", "nom_group", "unit", "unit_c", "plan_mount", "plan_ship", "plan_delivery", "stage", "supplier", "contract", "spec", "torg", "torg_date", "note", "sheet"]
+      .forEach((k) => { try { const f = col.fields.getByName(k); MX[k] = (f && f.max) || 0; } catch (_) { MX[k] = 0; } });
+    const cap = (k, m) => Math.min(m, MX[k] || m);
     rows.forEach((x) => {
       const nm = S(x.name_proj, 1000) || S(x.name_supp, 1000) || S(x.name_1c, 1000);
       if (!nm && !S(x.pid)) return;
       const r = new Record(col);
-      r.set("source", src); r.set("sheet", S(x.sheet, 120)); r.set("line_no", parseInt(x.line_no, 10) || 0); r.set("import_id", imp);
+      r.set("source", src); r.set("sheet", S(x.sheet, cap("sheet", 120))); r.set("line_no", parseInt(x.line_no, 10) || 0); r.set("import_id", imp);
       ["pid", "order_no", "object", "subobject", "svod", "grp", "buyer", "code", "gost", "nom_group", "unit", "unit_c", "plan_mount", "plan_ship", "plan_delivery", "stage", "supplier", "contract", "spec", "torg", "torg_date", "note"]
-        .forEach((k) => r.set(k, S(x[k], k === "torg" ? 500 : k === "note" ? 1000 : 300)));
+        .forEach((k) => r.set(k, S(x[k], cap(k, k === "torg" ? 500 : k === "note" ? 1000 : 300))));
       ["name_proj", "name_supp", "name_1c"].forEach((k) => r.set(k, S(x[k], 1000)));
       ["qty", "qty_c", "qty_shipped", "qty_delivered"].forEach((k) => r.set(k, n(x[k])));
       r.set("supplier_key", X.supplierKey(S(x.supplier)));
@@ -96,6 +100,14 @@ routerAdd("GET", "/api/vs/upd/match/{id}", (e) => {
   let rows = w ? $app.findRecordsByFilter("oper_rows", "supplier_key ~ {:w}", "", 3000, 0, { w: w }).filter((r) => X.supplierMatch(sk, r.getString("supplier_key"))) : [];
   const uk = X.updKeys(u.getString("number"));
   const byUpd = rows.filter((r) => uk.some((k) => r.getString("upd_keys").indexOf("|" + k + "|") >= 0));
+  // 1.9.73: № УПД не прочитан / не найден — ищем по «Спецификация №N от дата» из «Основания передачи» (колонка «Номер договора/спецификации» в оперативке)
+  const SP = require(`${__hooks}/lib1973.js`); const sk0 = SP.specKey(SP.specOfUpd(u), true);
+  let bySpec = [];
+  if (sk0 && !byUpd.length) {
+    bySpec = rows.filter((r) => SP.specHit(sk0, r.getString("contract") + " ; " + r.getString("spec")));
+    if (!bySpec.length) bySpec = $app.findRecordsByFilter("oper_rows", "contract ~ {:d} || spec ~ {:d}", "", 800, 0, { d: sk0.d }).filter((r) => SP.specHit(sk0, r.getString("contract") + " ; " + r.getString("spec")));
+    bySpec.forEach((r) => { if (rows.indexOf(r) < 0 && !rows.some((x) => x.id === r.id)) rows.push(r); });
+  }
   const pick = (r, score, why) => ({ id: r.id, score: Math.round(score * 100), why: why, pid: r.getString("pid"), code: r.getString("code"), object: r.getString("object"), subobject: r.getString("subobject"),
     name: r.getString("name_proj") || r.getString("name_supp") || r.getString("name_1c"), name_supp: r.getString("name_supp"), stage: r.getString("stage"), unit: r.getString("unit_c") || r.getString("unit"),
     qty: r.getFloat("qty_c") || r.getFloat("qty"), torg: r.getString("torg"), source: r.getString("source") });
@@ -107,14 +119,14 @@ routerAdd("GET", "/api/vs/upd/match/{id}", (e) => {
     const A = Q.toks(it.name);
     const c = rows.map((r, ri) => {
       const s = Math.max(Q.simT(A, RT[ri][0]), Q.simT(A, RT[ri][1]), Q.simT(A, RT[ri][2]));
-      const onUpd = byUpd.indexOf(r) >= 0;
-      return { r: r, s: Math.min(1, s * 0.8 + (onUpd ? 0.35 : 0) + (r.getString("unit_c") && it.unit && r.getString("unit_c").toLowerCase().indexOf(String(it.unit).toLowerCase()) === 0 ? 0.05 : 0)), onUpd: onUpd, sim: s };
-    }).filter((x) => x.sim >= 0.25 || (x.onUpd && byUpd.length === 1)).sort((x, y) => y.s - x.s).slice(0, 5);
-    const cand = c.map((x) => pick(x.r, x.s, (x.onUpd ? "УПД в оперативке; " : "") + "название " + Math.round(x.sim * 100) + "%"));
+      const onUpd = byUpd.indexOf(r) >= 0, onSpec = !onUpd && bySpec.some((x) => x.id === r.id);
+      return { r: r, onSpec: onSpec, s: Math.min(1, s * 0.8 + (onUpd ? 0.35 : onSpec ? 0.3 : 0) + (r.getString("unit_c") && it.unit && r.getString("unit_c").toLowerCase().indexOf(String(it.unit).toLowerCase()) === 0 ? 0.05 : 0)), onUpd: onUpd, sim: s };
+    }).filter((x) => x.sim >= 0.25 || (x.onUpd && byUpd.length === 1) || (x.onSpec && bySpec.length === 1)).sort((x, y) => y.s - x.s).slice(0, 5);
+    const cand = c.map((x) => pick(x.r, x.s, (x.onUpd ? "УПД в оперативке; " : x.onSpec ? "спецификация " + SP.specText(sk0) + " в оперативке; " : "") + "название " + Math.round(x.sim * 100) + "%"));
     memo[it.name + "|" + it.unit] = cand;
     return { name: it.name, candidates: cand };
   });
-  return e.json(200, { supplier_rows: rows.length, upd_rows: byUpd.length, items: res });
+  return e.json(200, { supplier_rows: rows.length, upd_rows: byUpd.length, spec: sk0 ? SP.specText(sk0) : "", spec_rows: bySpec.length, items: res });
 }, $apis.requireAuth("users"));
 
 // ---------- Задачи и согласования ----------

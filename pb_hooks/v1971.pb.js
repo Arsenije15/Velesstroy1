@@ -46,6 +46,11 @@ routerAdd("POST", "/api/vs/pub/stask/{token}/step", (e) => {
 routerAdd("GET", "/api/vs/pub/stask/{token}/photo/{name}", (e) => {
   const T = require(`${__hooks}/lib1971.js`); const r = T.byToken($app, e.request.pathValue("token"));
   const n = e.request.pathValue("name"); if ((r.getStringSlice("photos") || []).indexOf(n) < 0) throw new NotFoundError("Фото не найдено.");
+  // 1.9.73: ?st=1 — со штампом «ШАГ 1 · фото 1 из 3» и подписью (оригинал на сервере чистый)
+  if (String((e.requestInfo().query || {}).st || "") === "1") {
+    const st = T.stampOf($app, r, n);
+    if (st) { e.response.header().set("Cache-Control", "private, max-age=600"); return e.blob(200, "image/jpeg", $os.readFile(st)); }
+  }
   const fsys = $app.newFilesystem();
   try {
     e.response.header().set("Cache-Control", "private, max-age=3600");
@@ -81,4 +86,9 @@ routerAdd("GET", "/api/vs/mpz/codes/{request}", (e) => {
 routerAdd("POST", "/api/vs/mpz/codes", (e) => {
   const a = require(`${__hooks}/lib1971.js`).auth(e, true);
   return e.json(200, require(`${__hooks}/lib1971m.js`).setCodes($app, a, e.requestInfo().body || {}));
+}, $apis.requireAuth("users"));
+// 1.9.73: добавить фото к шагу прямо из карточки задачи (без формы правки)
+routerAdd("POST", "/api/vs/stask/photo", (e) => {
+  const T = require(`${__hooks}/lib1971.js`); const a = T.auth(e, true);
+  return e.json(200, T.addPhotos($app, e, a));
 }, $apis.requireAuth("users"));

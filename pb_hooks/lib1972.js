@@ -46,7 +46,7 @@ function analyse(app, scan, fname) {
     return Object.keys(by).some((y) => {
       const L = by[y]; const f = (n) => L.find((w) => w[4] === n); const a = [f("5"), f("6"), f("7"), f("8"), f("9")];
       if (a.some((x) => !x)) return false; const c = a.map((w) => (w[0] + w[2]) / 2); if (!(c[0] < c[1] && c[1] < c[2] && c[2] < c[3] && c[3] < c[4])) return false;
-      geom.cols = { page: pi, y: +y, c6: [(c[0] + c[1]) / 2, (c[1] + c[2]) / 2], c7: [(c[1] + c[2]) / 2, (c[2] + c[3]) / 2], c8: [(c[2] + c[3]) / 2, (c[3] + c[4]) / 2] }; return true;
+      geom.cols = { page: pi, y: +y, c6: [(c[0] + c[1]) / 2, (c[1] + c[2]) / 2], c7: [(c[1] + c[2]) / 2, (c[2] + c[3]) / 2], c8: [(c[2] + c[3]) / 2, Math.min((c[3] + c[4]) / 2, c[3] + (c[3] - c[2]) / 2)] }; return true;   // 1.9.73: колонка 9 широкая — правый край «Даты» симметрично
     });
   });
   if (!geom.cols) P.some((p, pi) => { const k = p.words.find((w) => /^контрагент/i.test(w[4])); if (!k) return false;
@@ -107,41 +107,79 @@ function list(app) { return app.findRecordsByFilter("omts_docs", "id != ''", "-c
 // заново проверить по свежей оперативке (без повторной загрузки)
 function recheck(app, r) {
   const scan = JSON.parse(run([`${__hooks}/omts_pdf.py`, "scan", filePath(app, r, "file")]));
-  const an = analyse(app, scan, r.getString("name")); r.set("rows", an.rows); r.set("geom", an.geom); if (!r.getString("number")) r.set("number", an.number);
+  const an = analyse(app, scan, r.getString("name")); const old = jget(r, "rows", []);
+  an.rows.forEach((x) => { const o = old.find((y) => y.pid === x.pid && Math.abs((y.y || 0) - (x.y || 0)) < 3); if (o && o.edit) x.edit = o.edit; if (o && o.pid_edit) x.pid_edit = o.pid_edit; });
+  r.set("rows", an.rows); r.set("geom", an.geom); if (!r.getString("number")) r.set("number", an.number);
   r.set("status", r.getString("out") ? "signed" : "checked"); r.set("err", ""); app.save(r); return view(r);
 }
-// вписать в PDF: поставщик / № УПД / дата (только пустые клетки), № заявки вверху справа, подпись ОМТС
+// 1.9.73: как на заявке 7119 — «Контрагент» коротко и крупно (без ООО/АО), «№» — только номер УПД, «Дата»; подпись ОМТС — штамп в 4 строки (+ скан подписи)
+const LEGAL = /(^|\s)(ООО|ОАО|ЗАО|ПАО|АО|ИП|НАО|ООО\s+НПП|НПП|ТД)(?=\s|$)/gi;
+function supShort(s) { return String(s || "").split(/[,;]\s*/).map((x) => x.replace(/[«»"“”„']/g, " ").replace(LEGAL, " ").replace(/\s+/g, " ").trim().toUpperCase()).filter(Boolean).filter((x, i, A) => A.indexOf(x) === i).join(", "); }
+function torgParse(t, td) {
+  const out = []; String(t || "").split(/[\n;,]+/).map((x) => x.trim()).filter(Boolean).forEach((x) => {
+    const d = (x.match(/(\d{2}\.\d{2}\.\d{4})/) || [])[1] || "";
+    const no = x.replace(/[№#]/g, " ").replace(/(^|[\s(])(?:упд|торг[\s-]*12|тн|ттн|укд|с\/ф|сф|сч[её]т-?фактура|накладная)(?=[\s:.]|$)/gi, " ").replace(/\s+от\s+.*$/i, "").replace(/\d{2}\.\d{2}\.\d{4}/, "").trim().split(/\s+/)[0] || "";
+    if (no && !out.some((o) => o.no === no)) out.push({ no, d });
+  });
+  return { no: out.map((o) => o.no).join(", "), date: (out.find((o) => o.d) || {}).d || dmy(td) };
+}
 function fill(app, a, r, b) {
   const L = require(`${__hooks}/lib.js`);
   if (r.getString("status") === "error") throw new BadRequestError("Этот PDF не прочитан — загрузите другой.");
   const v = recheck(app, r); const G = jget(r, "geom", {}); const C = G.cols;
   const no = String(b.number == null ? r.getString("number") : b.number).trim().slice(0, 60);
-  const who = String(b.who || L.userName(a) || "ОМТС").trim().slice(0, 120);
-  const today = L.todayLocal().split("-").reverse().join(".");
-  const D = [];
-  v.rows.forEach((x) => {
-    if (x.st !== "ok" && !b.all) return;   // без УПД — не вписываем (по умолчанию)
+  const sg = Object.assign({ pos: "Вед. специалист ОМТС", org: "ООО «Велесстрой»", obj: "Геленджик Марина", fio: L.userName(a) || "" }, b.sign || {});
+  const E = Array.isArray(b.rows) ? b.rows : [];
+  const R = jget(r, "rows", []);
+  const D = []; let wrote = 0;
+  R.forEach((x, i) => {
+    const e = E[i] || {}; if (e.pid && e.pid !== x.pid) x.pid_edit = String(e.pid).slice(0, 60);
+    ["sup", "upd", "date"].forEach((k) => { if (e[k] != null && String(e[k]).trim() !== String(x[k] || "").trim()) { x.edit = x.edit || {}; x.edit[k] = String(e[k]).trim().slice(0, 200); } });
+    const val = (k) => (x.edit && x.edit[k] != null ? x.edit[k] : x[k]);
+    const write = e.write != null ? !!e.write : x.st === "ok";
+    x.written = false; if (!write) return;
+    const tp = torgParse(val("upd"), "");
+    const cells = [[C.c6, supShort(val("sup")), 0], [C.c7, tp.no || val("upd"), 1], [C.c8, val("date") || tp.date, 2]];
     const lines = Math.max(1, Math.min(4, Math.floor(x.h / 8)));
-    [[C.c6, x.sup, 0], [C.c7, x.upd, 1], [C.c8, x.date, 2]].forEach((c) => {
+    cells.forEach((c) => {
       if (!c[1] || String(x.has[c[2]] || "").trim()) return;
-      D.push({ page: x.page, x: (c[0][0] + c[0][1]) / 2, y: x.y + (lines > 1 ? (Math.min(x.h, lines * 8) / 2 - 4) : 0), w: c[0][1] - c[0][0] - 3, text: c[1], size: 6.5, lines, align: "c", vmid: true });
+      D.push({ page: x.page, x: (c[0][0] + c[0][1]) / 2, y: x.y + (lines > 1 ? (Math.min(x.h, lines * 8) / 2 - 4) : 0), w: c[0][1] - c[0][0] - 4, text: c[1], size: c[2] === 0 ? 7 : 6.5, bold: c[2] === 0, lines, align: "c", vmid: true, color: [10, 10, 10] });
+      wrote++;
     });
+    x.written = true;
   });
+  // штамп ОМТС: должность / организация / объект / ФИО — 4 строки, как печать
+  const today = L.todayLocal().split("-").reverse().join(".");
+  const st = [sg.pos, sg.org, sg.obj, sg.fio].map((t) => String(t || "").trim()).filter(Boolean);
   const pg0 = (G.pages || [{ w: 842, h: 595 }])[0];
-  // вверху справа — под строкой «Приложение №1 …», чтобы не наложилось
-  let topY = 12; try { const sc = JSON.parse(run([`${__hooks}/omts_pdf.py`, "scan", filePath(app, r, "file")])); (sc.pages[0].words || []).forEach((w) => { if (w[0] > pg0.w * 0.55 && w[1] < 24 && w[3] + 3 > topY) topY = w[3] + 3; }); } catch (_) {}
-  if (no) D.push({ page: 0, x: pg0.w - 16, y: topY, text: "Заявка № " + no, size: 11, bold: true, align: "r", vmid: false, color: [180, 20, 20] });
-  if (G.sig) D.push({ page: G.sig.page, x: G.sig.x + 175, y: G.sig.y, text: "Согласовано ОМТС: " + who + " · " + today, size: 8.5, bold: true, align: "l", vmid: true, color: [20, 40, 140] });
-  else D.push({ page: 0, x: pg0.w - 16, y: 28, text: "Согласовано ОМТС: " + who + " · " + today, size: 8, bold: true, align: "r", vmid: false, color: [20, 40, 140] });
+  const sx = G.sig ? G.sig.x + 175 : pg0.w * 0.55, sy = G.sig ? G.sig.y : 40, spage = G.sig ? G.sig.page : 0;
+  // компактно, в строке «ОМТС» (между линией строки выше и «ПРИНЯТО В РАБОТУ»): 4 строки по 6 pt
+  const LS = 6.4, cy = sy + 4;
+  st.forEach((t, k) => D.push({ page: spage, x: sx, y: cy - (st.length - 1) * LS / 2 + k * LS, text: t, size: 6.2, bold: true, align: "l", vmid: true, color: [25, 45, 150] }));
+  const hasImg = b.sign_img && /^data:image\/(png|jpe?g);base64,/.test(String(b.sign_img)) && String(b.sign_img).length < 1500000;
+  D.push({ page: spage, x: sx + (hasImg ? 185 : 95), y: cy, text: today, size: 6.5, bold: false, align: "l", vmid: true, color: [25, 45, 150] });
   const tmp = $os.tempDir() + "/omts_" + r.id + "_" + Date.now();
+  // скан подписи (картинка) — правее штампа
+  if (hasImg) {
+    D.push({ page: spage, img_data: String(b.sign_img), x: sx + 95, y: cy, h: 24 });
+  }
+  r.set("rows", R); app.save(r);
   $os.writeFile(tmp + ".json", JSON.stringify({ draws: D }), 0o600);
   try { run([`${__hooks}/omts_pdf.py`, "fill", filePath(app, r, "file"), tmp + ".pdf", tmp + ".json"]); }
   catch (err) { throw new BadRequestError("Не удалось записать PDF: " + String(err && err.message || err).slice(0, 300)); }
-  const f = $filesystem.fileFromPath(tmp + ".pdf"); f.name = String((no || r.getString("name").replace(/\.pdf$/i, "")) + "_OMTS.pdf").replace(/[^\wА-Яа-яЁё.-]+/g, "_");
-  r.set("out", f); r.set("number", no); r.set("status", "signed"); r.set("signed_by", who); r.set("signed_at", L.fmt(new Date()));
+  const f = $filesystem.fileFromPath(tmp + ".pdf");
+  r.set("out", f); r.set("number", no); r.set("status", "signed"); r.set("signed_by", st.join(" · ") || L.userName(a)); r.set("signed_at", L.fmt(new Date()));
   app.save(r);
   try { $os.remove(tmp + ".json"); $os.remove(tmp + ".pdf"); } catch (_) {}
-  L.log(app, a, "omts_pdf_sign", "omts_docs", r.id, "ОМТС: PDF заявки № " + (no || r.getString("name")) + " заполнен и подписан (" + who + "): с УПД " + v.ok + " из " + v.n, {});
-  return Object.assign(view(r), { written: D.length });
+  L.log(app, a, "omts_pdf_sign", "omts_docs", r.id, "ОМТС: PDF заявки № " + (no || r.getString("name")) + " заполнен и подписан (" + (sg.fio || L.userName(a)) + "): вписано строк " + R.filter((x) => x.written).length + " из " + R.length, {});
+  return Object.assign(view(r), { written: wrote });
 }
-module.exports = { auth, save, list, view, recheck, fill, analyse, stateOf };
+// поиск в оперативке для ручной проверки (по PID, названию, поставщику)
+function operFind(app, q) {
+  const W = String(q || "").toLowerCase().replace(/ё/g, "е").split(/\s+/).filter((w) => w.length >= 2).slice(0, 6); if (!W.length) return [];
+  const P = {}; const where = W.map((w, i) => { P["w" + i] = "%" + w + "%"; return "search_lc LIKE {:w" + i + "}"; }).join(" AND ");
+  return rows(app, "SELECT COALESCE(pid,'') AS pid, COALESCE(NULLIF(name_proj,''), name_1c, '') AS name, COALESCE(name_supp,'') AS ns, COALESCE(supplier,'') AS sup, COALESCE(torg,'') AS torg, COALESCE(torg_date,'') AS td, " +
+    "COALESCE(stage,'') AS stage, COALESCE(code,'') AS code, COALESCE(spec,'') AS spec FROM oper_rows WHERE " + where + " ORDER BY (COALESCE(torg,'') = '') LIMIT 40",
+    { pid: "", name: "", ns: "", sup: "", torg: "", td: "", stage: "", code: "", spec: "" }, P).map((x) => { const t = torgParse(x.torg, x.td); return Object.assign(x, { upd: t.no, date: t.date, st: stateOf({ torg: x.torg, stage: x.stage }).st }); });
+}
+module.exports = { auth, save, list, view, recheck, fill, analyse, stateOf, operFind, supShort, torgParse };

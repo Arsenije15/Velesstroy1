@@ -149,6 +149,6 @@ function conflictCheck(app, resource, s, e, excludeId) {
 }
 
 module.exports = {
-  WRITE_ROLES, ROLE_RU, todayLocal, fmt, parse, str, normUpd, normOrg, role, isSuper, userName,
+  WRITE_ROLES, ROLE_RU, todayLocal, tzOffsetMin, fmt, parse, str, normUpd, normOrg, role, isSuper, userName,
   requireRole, authId, log, evaluate, createChecklist, conflictCheck, activeReservations, effEnd,
 };

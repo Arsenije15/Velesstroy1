@@ -280,6 +280,11 @@ def header_fields(t):
             mo = month_of(m.group(2)); d = int(m.group(1)); y = int(m.group(3))
             if mo and 1 <= d <= 31 and 2015 <= y <= 2040: k = "%04d-%02d-%02d" % (y, mo, d); dv[k] = dv.get(k, 0) + 1
         if dv: h["date"] = max(dv.items(), key=lambda kv: kv[1])[0]; h["date_unsure"] = True
+    # 1.9.73: «Основание передачи: … Спецификация №3 от 04.05.2026» — по ней ищем в оперативке, если № УПД не прочитан
+    m = re.search(r"Спец(?:ификаци[яи]|\.)?\s*№\s*([\w\-/]{1,20})\s*о[тг]\s*(\d{1,2})[./](\d{1,2})[./](\d{2,4})", t, re.I)
+    if m:
+        y = m.group(4); y = ("20" + y) if len(y) == 2 else y
+        h["spec"] = "№%s от %02d.%02d.%s" % (m.group(1), int(m.group(2)), int(m.group(3)), y)
     m = re.search(r"(?:Пр|Р)?[оo]?дав?[еeао]ц:?\s*(.{3,160}?)\s*(?:\(2\)|\[2\]|0?2\}|Адрес|Покупател)", t, re.I)
     if m: h["seller"] = clean_org(m.group(1))
     h["buyer_ok"] = bool(re.search(r"велесстр", lc(t)))
@@ -513,7 +518,7 @@ def table_rows(g, tb, tpl):
         unit = UM.get(unit, unit)
         ok = re.sub(r"\D", "", T.get("okei", ""))
         if ok in OKEI and (not unit or unit not in OKEI.values()): unit = OKEI[ok]
-        it = {"no": int(no) if no and len(no) <= 4 else None, "name": name, "unit": unit, "qty": q, "qty_raw": qraw, "_sum": ssum}
+        it = {"no": int(no) if no and len(no) <= 4 else None, "name": name, "unit": unit, "qty": q, "qty_raw": qraw, "_sum": ssum, "price": price}
         warn = []
         if q is None: warn.append("qty")
         elif price and ssum:

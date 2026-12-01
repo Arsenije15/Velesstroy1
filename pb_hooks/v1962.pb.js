@@ -106,3 +106,38 @@ routerUse((e) => {
   }
   return e.next();
 });
+// 1.9.73: 👍/👎 по ответу помощника — урок; список уроков (администратор)
+routerAdd("POST", "/api/vs/ai/feedback", (e) => {
+  const L = require(`${__hooks}/lib.js`); const a = L.requireRole(e, ["admin", "manager", "storekeeper", "viewer"]);
+  if (a.getString && a.getString("scope")) throw new ForbiddenError("Помощник — только в основной программе.");
+  return e.json(200, require(`${__hooks}/lib1973.js`).feedback($app, a, e.requestInfo().body || {}));
+}, $apis.requireAuth("users"));
+routerAdd("GET", "/api/vs/ai/lessons", (e) => {
+  const L = require(`${__hooks}/lib.js`); L.requireRole(e, ["admin", "manager"]);
+  return e.json(200, { items: require(`${__hooks}/lib1973.js`).list($app) });
+}, $apis.requireAuth("users"));
+routerAdd("POST", "/api/vs/ai/lessons/set", (e) => {
+  const L = require(`${__hooks}/lib.js`); const a = L.requireRole(e, ["admin", "manager"]); const b = e.requestInfo().body || {};
+  const r = $app.findRecordById("ai_lessons", String(b.id || ""));
+  if (b.del) { $app.delete(r); L.log($app, a, "ai_lesson_del", "ai_lessons", "", "Урок помощника удалён: «" + r.getString("q").slice(0, 120) + "»", {}); return e.json(200, { ok: true }); }
+  if (b.active != null) r.set("active", !!b.active); if (b.fix != null) r.set("fix", String(b.fix).slice(0, 1000)); $app.save(r);
+  return e.json(200, { ok: true });
+}, $apis.requireAuth("users"));
+// 1.9.73: документы для помощника (справочник правится в программе; Word/Excel/PDF/PowerPoint → текст через MarkItDown)
+// документы помощника: admin, manager, storekeeper (константы верхнего уровня в обработчиках не видны — роли прямо в маршрутах)
+routerAdd("GET", "/api/vs/ai/docs", (e) => {
+  const L = require(`${__hooks}/lib.js`); const a = L.requireRole(e, ["admin", "manager", "storekeeper"]);
+  return e.json(200, { items: require(`${__hooks}/lib1973.js`).docsList($app, a) });
+}, $apis.requireAuth("users"));
+routerAdd("GET", "/api/vs/ai/docs/{id}", (e) => {
+  const L = require(`${__hooks}/lib.js`); const a = L.requireRole(e, ["admin", "manager", "storekeeper"]); const D = require(`${__hooks}/lib1973.js`); const id = e.request.pathValue("id");
+  return e.json(200, D.docView(id === "guide" ? D.guideRec($app, a) : $app.findRecordById("ai_docs", id), true));
+}, $apis.requireAuth("users"));
+routerAdd("POST", "/api/vs/ai/docs/upload", (e) => {
+  const L = require(`${__hooks}/lib.js`); const a = L.requireRole(e, ["admin", "manager", "storekeeper"]);
+  return e.json(200, { items: require(`${__hooks}/lib1973.js`).docUpload($app, e, a) });
+}, $apis.requireAuth("users"));
+routerAdd("POST", "/api/vs/ai/docs/set", (e) => {
+  const L = require(`${__hooks}/lib.js`); const a = L.requireRole(e, ["admin", "manager", "storekeeper"]);
+  return e.json(200, require(`${__hooks}/lib1973.js`).docSet($app, a, e.requestInfo().body || {}));
+}, $apis.requireAuth("users"));

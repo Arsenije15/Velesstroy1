@@ -13,7 +13,7 @@ routerAdd("POST", "/api/vs/mz/zay/find", (e) => {
         { role: "user", content: text }] });
         const t = String((((j.choices || [])[0] || {}).message || {}).content || "").trim(); if (t) { text = t; ai = "yandex"; } } } catch (err) { ai = "ошибка: " + String(err).slice(0, 120); }
   }
-  const r = Z.find($app, text, b.razdel); r.ai = ai; r.text = text; r.ms = Date.now() - t0;
+  const r = Z.findBoth($app, String(b.text || "").slice(0, 4000), text, b.razdel); r.ai = ai; r.text = text; r.ms = Date.now() - t0;
   return e.json(200, r);
 }, $apis.requireAuth("users"));
 routerAdd("POST", "/api/vs/mz/zay/create", (e) => {

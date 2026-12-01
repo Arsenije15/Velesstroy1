@@ -46,16 +46,34 @@ def fill(pdf, outp, drawsp):
         for i, fp in enumerate(files):
             im = Image.open(fp).convert("RGB"); dr = ImageDraw.Draw(im)
             for x in [x for x in D.get("draws", []) if x.get("page", 0) == i]:
+                if x.get("img_data"):   # скан подписи: по высоте h (pt), левый край x, по центру y
+                    try:
+                        import base64, io
+                        sig = Image.open(io.BytesIO(base64.b64decode(x["img_data"].split(",", 1)[1]))).convert("RGBA")
+                        px_ = sig.load()   # белый фон скана — прозрачный (линии бланка не закрываем)
+                        for yy in range(sig.height):
+                            for xx in range(sig.width):
+                                r_, g_, b_, a_ = px_[xx, yy]
+                                if a_ and r_ > 200 and g_ > 200 and b_ > 200: px_[xx, yy] = (r_, g_, b_, 0)
+                        hh = max(8, int(float(x.get("h", 30)) * k)); ww = max(8, int(sig.width * hh / max(1, sig.height)))
+                        sig = sig.resize((ww, hh)); im.paste(sig, (int(float(x["x"]) * k), int(float(x["y"]) * k - hh / 2)), sig)
+                    except Exception: pass
+                    continue
                 size = float(x.get("size", 7)); bold = bool(x.get("bold")); col = tuple(x.get("color", [20, 40, 140]))
                 maxw = float(x.get("w", 0)) * k; lines = [str(x.get("text", ""))]
                 while True:
                     f = font(bold, max(6, int(size * k)))
                     lines = wrap(dr, x.get("text", ""), f, maxw) if maxw else [str(x.get("text", ""))]
-                    if not maxw or (len(lines) <= int(x.get("lines", 3)) and all(dr.textlength(l, font=f) <= maxw + 1 for l in lines)) or size <= 4.5: break
+                    if not maxw or (len(lines) <= int(x.get("lines", 3)) and all(dr.textlength(l, font=f) <= maxw + 1 for l in lines)) or size <= 5: break
                     size -= 0.5
+                lines = lines[: int(x.get("lines", 3)) if maxw else 1]
                 lh = f.size * 1.15; y = float(x["y"]) * k - lh * len(lines) / 2 if x.get("vmid", True) else float(x["y"]) * k
-                for l in lines[: int(x.get("lines", 3)) if maxw else 1]:
+                for l in lines:
                     tw = dr.textlength(l, font=f); al = x.get("align", "c"); X = float(x["x"]) * k
+                    if maxw and tw > maxw + 1:   # 1.9.73: узкая клетка — сжимаем строку по ширине (высота букв та же), чтобы не залезать на соседние
+                        bb = Image.new("RGBA", (int(tw) + 4, int(lh) + 4), (255, 255, 255, 0)); ImageDraw.Draw(bb).text((2, 1), l, font=f, fill=col + (255,))
+                        bb = bb.resize((max(4, int(maxw)), bb.height), Image.LANCZOS); px = X - maxw / 2 if al == "c" else (X - maxw if al == "r" else X)
+                        im.paste(bb, (int(px), int(y) - 1), bb); y += lh; continue
                     px = X - tw / 2 if al == "c" else (X - tw if al == "r" else X)
                     dr.text((px, y), l, font=f, fill=col); y += lh
             imgs.append(im)

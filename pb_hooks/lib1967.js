@@ -36,7 +36,7 @@ function findFree(app, item, razdel) {
   const P = {}; const like = (vars.length ? vars : words.slice(0, 2)).map((w, i) => { P["w" + i] = "%" + w + "%"; return "search_lc LIKE {:w" + i + "}"; }).join(" OR ");
   const R = rows(app, "SELECT id, COALESCE(pid,'') AS pid, COALESCE(name_proj,'') AS np, COALESCE(name_1c,'') AS n1, COALESCE(name_supp,'') AS ns, COALESCE(code,'') AS code, COALESCE(object,'') AS obj, COALESCE(subobject,'') AS sub, " +
     "COALESCE(unit,'') AS unit, COALESCE(qty,0) AS qty, COALESCE(unit_c,'') AS uc, COALESCE(qty_c,0) AS qc, COALESCE(qty_delivered,0) AS dlv, COALESCE(stage,'') AS st, COALESCE(supplier,'') AS sup, COALESCE(torg,'') AS torg, COALESCE(torg_date,'') AS td FROM oper_rows " +
-    "WHERE COALESCE(pid,'') != '' AND TRIM(COALESCE(torg,'')) != '' AND (" + like + ") LIMIT 3000",
+    "WHERE COALESCE(pid,'') != '' AND (" + like + ") LIMIT 3000",   // 1.9.73: и без УПД — покажем «нет УПД», но выбрать нельзя
     { id: "", pid: "", np: "", n1: "", ns: "", code: "", obj: "", sub: "", unit: "", qty: 0.5, uc: "", qc: 0.5, dlv: 0.5, st: "", sup: "", torg: "", td: "" }, P);
   const rz = cyr(razdel);
   // 1.9.72: «25-60» — диапазон чисел (винт 3,9 25-60 → все длины от 25 до 60)
@@ -50,12 +50,16 @@ function findFree(app, item, razdel) {
     if (RG.length && !inRg([r.np, r.n1, r.ns].join(" "))) return;
     if (RG.length && !NUMS.every((n) => numIn([r.np, r.n1, r.ns].join(" "), n))) return;   // с диапазоном — и остальные числа запроса обязательны («3,9»)
     if (rz && cyr(r.code + " " + r.obj + " " + r.sub).indexOf(rz) < 0) return;
-    const name = r.n1 || r.np || r.ns; const sc = X().score(item.name, [r.np, r.n1, r.ns].join(" "));
-    if (sc < Math.max(1, Math.ceil(need / 2) - 0.01)) return;   // половина слов запроса — в названии
-    const k = nk(r.pid); const g = G[k] || (G[k] = { pid: r.pid, name, name_proj: r.np, name_1c: r.n1, code: r.code, unit: r.unit, max: 0, unit_rd: r.unit, max_rd: 0, unit_c: r.uc, max_c: 0, stage: r.st, sups: [], docs: [], score: sc, td: r.td });
+    // 1.9.73: главное — проектное наименование (как в оперативке), под ним — наименование поставщика; 1С — мелко
+    const name = r.np || r.ns || r.n1; const sc0 = X().score(item.name, [r.np, r.n1, r.ns].join(" "));
+    if (sc0 < Math.max(1, Math.ceil(need / 2) - 0.01)) return;   // половина слов запроса — в названии
+    const scp = r.np ? X().score(item.name, r.np) : 0; const sc = sc0 + (scp >= sc0 - 1e-9 ? 0.5 : 0) + (cyr(r.np).indexOf(cyr(item.name).trim()) >= 0 ? 1 : 0);
+    const noUpd = !String(r.torg || "").trim();
+    const k = nk(r.pid); const g = G[k] || (G[k] = { pid: r.pid, name, name_proj: r.np, name_1c: r.n1, name_supp: r.ns, code: r.code, unit: r.unit, max: 0, unit_rd: r.unit, max_rd: 0, unit_c: r.uc, max_c: 0, stage: r.st, sups: [], docs: [], score: sc, td: r.td, no_upd: true });
+    if (!noUpd) g.no_upd = false;
     g.max_rd = n3(g.max_rd + r.qty); g.max_c = n3(g.max_c + r.qc); if (!g.unit_c && r.uc) g.unit_c = r.uc;
     if (r.sup && g.sups.indexOf(r.sup) < 0) g.sups.push(r.sup);
-    require(`${__hooks}/lib1963.js`).docs(r.torg, dmy(r.td)).forEach((d) => { if (g.docs.indexOf(d) < 0) g.docs.push(d); });
+    if (!noUpd) require(`${__hooks}/lib1963.js`).docs(r.torg, dmy(r.td)).forEach((d) => { if (g.docs.indexOf(d) < 0) g.docs.push(d); });
     if (sc > g.score) g.score = sc; if (r.td && (!g.td || r.td < g.td)) g.td = r.td;
   });
   const keys = Object.keys(G); if (!keys.length) return { cands: [], words };
@@ -65,7 +69,7 @@ function findFree(app, item, razdel) {
     { k: "", u: "", q: 0.5 }, PP).forEach((x) => { (usedRows[x.k] = usedRows[x.k] || []).push(x); });
   const U = X().normU(item.unit || "");
   const cands = keys.map((k) => { const g = G[k]; pickUnit(g, U); g.used = usedIn(usedRows[k] || [], g); g.free = n3(g.max - g.used); g.unit_ok = !U || !g.unit || X().normU(g.unit) === U; return g; })
-    .filter((g) => g.free > 0).sort((a, b) => b.score - a.score || (a.td || "9").localeCompare(b.td || "9") || b.free - a.free).slice(0, 40);
+    .map((g) => { g.no_qty = !(g.max > 0); return g; }).filter((g) => g.free > 0 || g.no_qty).sort((a, b) => ((a.no_upd || a.no_qty) - (b.no_upd || b.no_qty)) || b.score - a.score || (a.td || "9").localeCompare(b.td || "9") || b.free - a.free).slice(0, 40);
   return { cands, words };
 }
 // 1.9.69: в оперативке два количества — по РД (часто в тн) и по контрактации (часто в шт). Берём то, в чём просят;
@@ -90,10 +94,26 @@ function usedIn(list, g) {
   });
   return n3(s);
 }
+// 1.9.73: сначала ищем по словам человека («акустикгипс» = «АкустикГипс» в оперативке), потом — по тексту помощника; позиции объединяем
+function findBoth(app, orig, text, razdel) {
+  const r = find(app, text, razdel); if (!orig || String(orig).trim() === String(text).trim()) return r;
+  const r0 = find(app, orig, razdel || r.razdel); const same = r0.lines.length === r.lines.length;
+  r.lines.forEach((ln, i) => {
+    let best = same ? r0.lines[i] : null;
+    if (!best) { let bs = 0; r0.lines.forEach((o) => { const sc = X().score(o.text, ln.text) + X().score(ln.name, o.text); if (sc > bs) { bs = sc; best = o; } }); if (!best && r0.lines.length === 1) best = r0.lines[0]; }
+    if (!best || !best.cands.length) return;
+    const seen = {}; ln.cands = best.cands.concat(ln.cands).filter((c) => { const k = nk(c.pid); if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 40);
+    ln.orig = best.name; if (ln.qty == null && best.qty != null) { ln.qty = best.qty; ln.unit = best.unit; }
+    const ok = ln.cands.filter((c) => c.unit_ok && !c.no_upd && !c.no_qty); ln.free_total = n3(ok.reduce((s, c) => s + c.free, 0)); ln.enough = ln.qty != null ? ln.free_total >= ln.qty : null;
+  });
+  // строки человека, которые помощник потерял, — тоже показываем
+  if (!same) r0.lines.forEach((o) => { if (o.cands.length && !r.lines.some((ln) => ln.orig === o.name)) r.lines.push(Object.assign(o, { orig: o.name })); });
+  return r;
+}
 function find(app, text, razdel) {
   const p = parseRequest(text, razdel);
   return { razdel: p.razdel, lines: p.items.map((it) => { const f = findFree(app, it, p.razdel); const tot = n3(f.cands.filter((c) => c.unit_ok).reduce((s, c) => s + c.free, 0));
-    return Object.assign(it, { cands: f.cands, free_total: tot, enough: it.qty != null ? tot >= it.qty : null }); }) };
+    return Object.assign(it, { cands: f.cands, free_total: n3(f.cands.filter((c) => c.unit_ok && !c.no_upd && !c.no_qty).reduce((s, c) => s + c.free, 0)), enough: it.qty != null ? f.cands.filter((c) => c.unit_ok && !c.no_upd && !c.no_qty).reduce((s, c) => s + c.free, 0) >= it.qty : null }); }) };
 }
 // создать обычную заявку из выбранных позиций (сервер ещё раз проверяет свободное количество)
 function create(app, a, L, b) {
@@ -121,7 +141,7 @@ function create(app, a, L, b) {
       if (sum[k] > free + 1e-9) throw new BadRequestError("PID " + ok[0].pid + ": свободно " + free + " " + g.unit + ", а выбрано " + sum[k] + " — кто-то уже заявил. Обновите поиск.");
       const r0 = ok[0]; const D = require(`${__hooks}/lib1963.js`).docs(r0.torg, dmy(r0.td));
       const doc = L.str(want.doc) && D.indexOf(L.str(want.doc)) >= 0 ? L.str(want.doc) : D[0] || "";
-      items.push({ material: r0.n1 || r0.np || r0.ns, project_name: r0.np, name1c: r0.n1, objcode: r0.code, unit: g.unit, qty: sum[k], rd: r0.pid, supplier: r0.sup, supply_doc: doc, line: L.str(want.line).slice(0, 300) });
+      items.push({ material: r0.np || r0.ns || r0.n1, project_name: r0.np, name1c: r0.n1, objcode: r0.code, unit: g.unit, qty: sum[k], rd: r0.pid, supplier: r0.sup, supply_doc: doc, line: L.str(want.line).slice(0, 300) });
     });
     const r = new Record(tx.findCollectionByNameOrId("requests"));
     r.set("number", number); r.set("number_norm", norm);
@@ -163,4 +183,4 @@ function vmAuth(e) {   // Монтаж (ссылка, работа) или ск�
   if (a && a.getString("scope") === "mz") return require(`${__hooks}/lib1932.js`).mzWriter(e);
   return L.requireRole(e, L.WRITE_ROLES);
 }
-module.exports = { parseRequest, find, create, mine, printData, cyr, vmAuth };
+module.exports = { findBoth, parseRequest, find, create, mine, printData, cyr, vmAuth };
