@@ -92,41 +92,13 @@ routerAdd("POST", "/api/vs/suppliers/save", (e) => {
 
 // ---------- Приход: сопоставить позиции УПД с оперативкой ----------
 routerAdd("GET", "/api/vs/upd/match/{id}", (e) => {
-  const L = require(`${__hooks}/lib.js`), X = require(`${__hooks}/lib_ext.js`), Q = require(`${__hooks}/lib19.js`);
+  // 1.9.75: сверка — в lib1975 (общая с папкой «Поставки»): № УПД → спецификация («Основание передачи») → название
+  const L = require(`${__hooks}/lib.js`);
   L.requireRole(e, ["admin", "manager", "storekeeper", "viewer", "skk", "skk_view"]);
   const u = $app.findRecordById("upd_docs", e.request.pathValue("id"));
   let items = []; try { items = JSON.parse(u.getString("items") || "[]") || []; } catch (_) {}
-  const sk = u.getString("supplier_key"), w = sk.slice(0, 6);   // ключ без пробелов: «металлинвестнижнийтагил»
-  let rows = w ? $app.findRecordsByFilter("oper_rows", "supplier_key ~ {:w}", "", 3000, 0, { w: w }).filter((r) => X.supplierMatch(sk, r.getString("supplier_key"))) : [];
-  const uk = X.updKeys(u.getString("number"));
-  const byUpd = rows.filter((r) => uk.some((k) => r.getString("upd_keys").indexOf("|" + k + "|") >= 0));
-  // 1.9.73: № УПД не прочитан / не найден — ищем по «Спецификация №N от дата» из «Основания передачи» (колонка «Номер договора/спецификации» в оперативке)
-  const SP = require(`${__hooks}/lib1973.js`); const sk0 = SP.specKey(SP.specOfUpd(u), true);
-  let bySpec = [];
-  if (sk0 && !byUpd.length) {
-    bySpec = rows.filter((r) => SP.specHit(sk0, r.getString("contract") + " ; " + r.getString("spec")));
-    if (!bySpec.length) bySpec = $app.findRecordsByFilter("oper_rows", "contract ~ {:d} || spec ~ {:d}", "", 800, 0, { d: sk0.d }).filter((r) => SP.specHit(sk0, r.getString("contract") + " ; " + r.getString("spec")));
-    bySpec.forEach((r) => { if (rows.indexOf(r) < 0 && !rows.some((x) => x.id === r.id)) rows.push(r); });
-  }
-  const pick = (r, score, why) => ({ id: r.id, score: Math.round(score * 100), why: why, pid: r.getString("pid"), code: r.getString("code"), object: r.getString("object"), subobject: r.getString("subobject"),
-    name: r.getString("name_proj") || r.getString("name_supp") || r.getString("name_1c"), name_supp: r.getString("name_supp"), stage: r.getString("stage"), unit: r.getString("unit_c") || r.getString("unit"),
-    qty: r.getFloat("qty_c") || r.getFloat("qty"), torg: r.getString("torg"), source: r.getString("source") });
-  // 1.9.4: слова строк оперативки разбираем один раз (УПД на 300 позиций × 3000 строк)
-  const RT = rows.map((r) => [Q.tokset(r.getString("name_supp")), Q.tokset(r.getString("name_proj")), Q.tokset(r.getString("name_1c"))]);
-  const memo = {};
-  const res = items.map((it) => {
-    if (memo[it.name + "|" + it.unit]) return { name: it.name, candidates: memo[it.name + "|" + it.unit] };
-    const A = Q.toks(it.name);
-    const c = rows.map((r, ri) => {
-      const s = Math.max(Q.simT(A, RT[ri][0]), Q.simT(A, RT[ri][1]), Q.simT(A, RT[ri][2]));
-      const onUpd = byUpd.indexOf(r) >= 0, onSpec = !onUpd && bySpec.some((x) => x.id === r.id);
-      return { r: r, onSpec: onSpec, s: Math.min(1, s * 0.8 + (onUpd ? 0.35 : onSpec ? 0.3 : 0) + (r.getString("unit_c") && it.unit && r.getString("unit_c").toLowerCase().indexOf(String(it.unit).toLowerCase()) === 0 ? 0.05 : 0)), onUpd: onUpd, sim: s };
-    }).filter((x) => x.sim >= 0.25 || (x.onUpd && byUpd.length === 1) || (x.onSpec && bySpec.length === 1)).sort((x, y) => y.s - x.s).slice(0, 5);
-    const cand = c.map((x) => pick(x.r, x.s, (x.onUpd ? "УПД в оперативке; " : x.onSpec ? "спецификация " + SP.specText(sk0) + " в оперативке; " : "") + "название " + Math.round(x.sim * 100) + "%"));
-    memo[it.name + "|" + it.unit] = cand;
-    return { name: it.name, candidates: cand };
-  });
-  return e.json(200, { supplier_rows: rows.length, upd_rows: byUpd.length, spec: sk0 ? SP.specText(sk0) : "", spec_rows: bySpec.length, items: res });
+  const SP = require(`${__hooks}/lib1973.js`);
+  return e.json(200, require(`${__hooks}/lib1975.js`).updMatch($app, { number: u.getString("number"), supplier_key: u.getString("supplier_key"), spec: SP.specOfUpd(u), items }));
 }, $apis.requireAuth("users"));
 
 // ---------- Задачи и согласования ----------

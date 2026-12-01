@@ -57,6 +57,7 @@ routerAdd("POST", "/api/vs/inbox/delete", (e) => {
 // раз в минуту: если страница папки закрыта — очередь всё равно идёт
 cronAdd("vs_inbox", "* * * * *", () => {
   try {
+    try { require(`${__hooks}/lib1975.js`).autoQueue($app); } catch (err) { console.log("inbox auto: " + err); }   // 1.9.75: новые УПД из папки — сами в очередь
     const R = arrayOf(new DynamicModel({ n: 0 })); $app.db().newQuery("SELECT COUNT(*) AS n FROM inbox_files WHERE status IN ('queued','reading')").all(R);
     if (R.length && R[0].n > 0) require(`${__hooks}/lib1965.js`).processNext($app, require(`${__hooks}/lib.js`));
   } catch (err) { console.log("inbox cron: " + err); }

@@ -2,15 +2,22 @@
 // VELESSTROY 1.9.73 — помощник учится: справочник программы (app_help), примеры, уроки из 👍/👎 (исправления склада идут в подсказку модели)
 const nk = (s) => String(s || "").toLowerCase().replace(/ё/g, "е");
 // справочник: из базы (меняется в программе); первый раз — из ai_guide.md
+// 1.9.75: справочник в базе, который никто не правил, — обновляется сам с новой версией программы (правленый — нет)
+function guideFile() { try { return toString($os.readFile(`${__hooks}/ai_guide.md`)); } catch (_) { return ""; } }
+function guideSync(app, r) {
+  try { const auto = r.getString("note") === "auto" || r.getString("created") === r.getString("updated"); const f = guideFile();
+    if (auto && f && f !== r.getString("text")) { r.set("text", f); r.set("note", "auto"); app.save(r); } } catch (_) {}
+  return r;
+}
 function guideText(app) {
-  try { const r = app.findFirstRecordByFilter("ai_docs", "kind = 'guide'"); if (r.getString("text").trim()) return r.getString("text"); } catch (_) {}
-  try { return toString($os.readFile(`${__hooks}/ai_guide.md`)); } catch (_) { return ""; }
+  try { const r = guideSync(app, app.findFirstRecordByFilter("ai_docs", "kind = 'guide'")); if (r.getString("text").trim()) return r.getString("text"); } catch (_) {}
+  return guideFile();
 }
 function guideRec(app, a) {
-  try { return app.findFirstRecordByFilter("ai_docs", "kind = 'guide'"); } catch (_) {}
+  try { return guideSync(app, app.findFirstRecordByFilter("ai_docs", "kind = 'guide'")); } catch (_) {}
   const r = new Record(app.findCollectionByNameOrId("ai_docs"));
   r.set("title", "Справочник программы (основа — от разработчика, можно править)"); r.set("kind", "guide"); r.set("active", true);
-  r.set("text", (() => { try { return toString($os.readFile(`${__hooks}/ai_guide.md`)); } catch (_) { return ""; } })()); r.set("by_name", a ? require(`${__hooks}/lib.js`).userName(a) : "");
+  r.set("text", guideFile()); r.set("note", "auto"); r.set("by_name", a ? require(`${__hooks}/lib.js`).userName(a) : "");
   app.save(r); return r;
 }
 function sections(app) {
@@ -99,9 +106,9 @@ function docSet(app, a, b) {
   const r = b.id === "guide" ? guideRec(app, a) : app.findRecordById("ai_docs", String(b.id || ""));
   if (b.del) { if (r.getString("kind") === "guide") throw new BadRequestError("Справочник не удаляется — его можно править или вернуть исходный."); const t = r.getString("title"); app.delete(r);
     L.log(app, a, "ai_doc", "ai_docs", "", "Документ для помощника удалён: «" + t + "»", {}); return { ok: true }; }
-  if (b.reset && r.getString("kind") === "guide") { try { r.set("text", toString($os.readFile(`${__hooks}/ai_guide.md`))); } catch (_) {} }
+  if (b.reset && r.getString("kind") === "guide") { r.set("text", guideFile()); r.set("note", "auto"); }
   if (b.title != null) r.set("title", String(b.title).slice(0, 300));
-  if (b.text != null) r.set("text", String(b.text).slice(0, 2900000));
+  if (b.text != null) { r.set("text", String(b.text).slice(0, 2900000)); if (r.getString("kind") === "guide") r.set("note", "правлен в программе"); }
   if (b.active != null) r.set("active", !!b.active);
   r.set("by_name", L.userName(a)); app.save(r);
   L.log(app, a, "ai_doc", "ai_docs", r.id, (r.getString("kind") === "guide" ? "Справочник помощника изменён" : "Документ для помощника изменён: «" + r.getString("title") + "»") + (b.reset ? " (возвращён исходный)" : ""), {});

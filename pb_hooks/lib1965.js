@@ -59,6 +59,8 @@ function processNext(app, L) {
       const u = app.findRecordById("upd_docs", uid); const res = K.ocrFinish(L, u, txt); const h = res.header || {};
       const r = { upd_doc: uid, number: h.number || "", date: h.date || "", seller: h.seller || "", n: (res.items || []).length, check: res.check || {} };
       r.name_no = it.getString("number"); r.dup = dupUpd(app, h.number || it.getString("number"));
+      // 1.9.75: сразу сверка с оперативкой (№ УПД → спецификация → названия)
+      try { const A = require(`${__hooks}/lib1975.js`); r.oper = A.matchBrief(A.updMatch(app, { number: h.number || "", supplier_key: require(`${__hooks}/lib_ext.js`).supplierKey(h.seller || ""), spec: h.spec || "", items: res.items || [] })); } catch (err) { r.oper = { err: String(err).slice(0, 200) }; }
       setSt(app, it.id, "ready", { result: r, error: "", ms: Math.round(Date.now() - new Date(String(it.getString("read_at")).replace(" ", "T")).getTime()) });
       out.did = out.did || { id: it.id, kind: "upd", number: it.getString("number"), status: "ready" };
     } catch (err) { setSt(app, it.id, "error", { error: String((err && err.message) || err).replace(/^.*?Error: /, "").slice(0, 500) }); }
@@ -136,7 +138,7 @@ function brief(r) {
   if (o.kind === "zay" && x.header) { const h = x.header; o.sum = { number: h.number || "", date: h.date || "", object: h.object || "", recipient: h.recipient || "", n: (x.items || []).length, pages: x.pages || 1,
       text: (x.items || []).some((i) => i.src === "text"), pid: x.pid_hits || 0, over: (x.items || []).filter((i) => (i.warn || []).indexOf("pid_limit") >= 0).length,
       doubt: (x.items || []).filter((i) => (i.warn || []).some((w) => w !== "pid_limit")).length, dup: x.dup || null, name_no: x.name_no || "" }; }
-  if (o.kind === "upd" && x.upd_doc) o.sum = { number: x.number, date: x.date, seller: x.seller, n: x.n, sum_ok: !!(x.check && x.check.sum_ok), dup: x.dup || null, upd_doc: x.upd_doc, name_no: x.name_no || "" };
+  if (o.kind === "upd" && x.upd_doc) o.sum = { number: x.number, date: x.date, seller: x.seller, n: x.n, sum_ok: !!(x.check && x.check.sum_ok), dup: x.dup || null, upd_doc: x.upd_doc, name_no: x.name_no || "", oper: x.oper || null };
   return o;
 }
 function list(app, kind) {

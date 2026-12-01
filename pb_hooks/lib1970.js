@@ -77,7 +77,8 @@ function kpi(app, p) {
   const people = rows(app, "SELECT COALESCE(NULLIF(TRIM(recipient),''),'(не указан)') AS o, COUNT(*) AS n FROM requests WHERE created >= {:f} AND created < {:t} GROUP BY o ORDER BY n DESC LIMIT 10",
     { o: "", n: 0 }, { f: P.f, t: P.t });
   const tc = toClose(app);
-  return { p: P.p, days: P.days, series, sum, prev, now, gauge: { n: G.n || 0, ok: G.ok || 0, avg: Math.round((G.avg || 0) * 10) / 10 }, objects, people, close: tc };
+  let rem = null; try { rem = require(`${__hooks}/lib1975.js`).remSummary(app); } catch (_) {}   // 1.9.75: напоминания на сегодня
+  return { p: P.p, days: P.days, series, sum, prev, now, gauge: { n: G.n || 0, ok: G.ok || 0, avg: Math.round((G.avg || 0) * 10) / 10 }, objects, people, close: tc, rem };
 }
 
 // фото отгрузки: копия в каждую заявку сборной машины (у каждой — в «фото груза»), без повторов

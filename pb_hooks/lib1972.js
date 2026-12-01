@@ -99,13 +99,14 @@ function save(app, a, e) {
 }
 function view(r) {
   const R = jget(r, "rows", []);
-  return { id: r.id, name: r.getString("name"), number: r.getString("number"), status: r.getString("status"), err: r.getString("err"), rows: R, by_name: r.getString("by_name"),
+  return { id: r.id, kind: r.getString("kind") || "pdf", request: r.getString("request"), name: r.getString("name"), number: r.getString("number"), status: r.getString("status"), err: r.getString("err"), rows: R, by_name: r.getString("by_name"),
     signed_by: r.getString("signed_by"), signed_at: r.getString("signed_at"), created: r.getString("created"), has_out: !!r.getString("out"),
     n: R.length, ok: R.filter((x) => x.st === "ok").length, wait: R.filter((x) => x.st === "wait").length, bad: R.filter((x) => x.st === "no" || x.st === "none").length };
 }
 function list(app) { return app.findRecordsByFilter("omts_docs", "id != ''", "-created", 200, 0).map(view); }
 // заново проверить по свежей оперативке (без повторной загрузки)
 function recheck(app, r) {
+  if (r.getString("kind") === "app") return require(`${__hooks}/lib1975.js`).recheckApp(app, r);   // 1.9.75: заявка из программы
   const scan = JSON.parse(run([`${__hooks}/omts_pdf.py`, "scan", filePath(app, r, "file")]));
   const an = analyse(app, scan, r.getString("name")); const old = jget(r, "rows", []);
   an.rows.forEach((x) => { const o = old.find((y) => y.pid === x.pid && Math.abs((y.y || 0) - (x.y || 0)) < 3); if (o && o.edit) x.edit = o.edit; if (o && o.pid_edit) x.pid_edit = o.pid_edit; });
@@ -126,6 +127,7 @@ function torgParse(t, td) {
 function fill(app, a, r, b) {
   const L = require(`${__hooks}/lib.js`);
   if (r.getString("status") === "error") throw new BadRequestError("Этот PDF не прочитан — загрузите другой.");
+  if (r.getString("kind") === "app") return require(`${__hooks}/lib1975.js`).fillApp(app, a, r, b);   // 1.9.75: без PDF — в позиции и подпись на заявке
   const v = recheck(app, r); const G = jget(r, "geom", {}); const C = G.cols;
   const no = String(b.number == null ? r.getString("number") : b.number).trim().slice(0, 60);
   const sg = Object.assign({ pos: "Вед. специалист ОМТС", org: "ООО «Велесстрой»", obj: "Геленджик Марина", fio: L.userName(a) || "" }, b.sign || {});

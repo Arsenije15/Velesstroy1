@@ -19,7 +19,7 @@ function view(r, full) {
   const o = { id: r.id, no: r.getInt("no"), title: r.getString("title"), crew: r.getString("crew"), crane: r.getString("crane"), place: r.getString("place"), resp: r.getString("resp"),
     when: r.getString("when"), note: r.getString("note"), geo: r.getString("geo"), status: r.getString("status"), token: r.getString("token"), shipment: r.getString("shipment"),
     requests: r.getString("requests"), by_name: r.getString("by_name"), created: r.getString("created"), updated: r.getString("updated"), done_at: r.getString("done_at"),
-    n: st.length, done, photos: st.reduce((a, s) => a + s.ph.length, 0) };
+    n: st.length, done, photos: st.reduce((a, s) => a + s.ph.length, 0), nophoto: st.map((s, i) => (s.ph.length ? 0 : i + 1)).filter(Boolean) };   // 1.9.74: шаги без фото — «нужно сделать»
   if (full) o.steps = st;
   else o.first = st.length ? (st[0].ph[0] || "") : "";
   return o;

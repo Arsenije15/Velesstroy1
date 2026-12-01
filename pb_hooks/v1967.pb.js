@@ -18,7 +18,9 @@ routerAdd("POST", "/api/vs/mz/zay/find", (e) => {
 }, $apis.requireAuth("users"));
 routerAdd("POST", "/api/vs/mz/zay/create", (e) => {
   const L = require(`${__hooks}/lib.js`); const a = require(`${__hooks}/lib1967.js`).vmAuth(e);
-  return e.json(200, require(`${__hooks}/lib1967.js`).create($app, a, L, e.requestInfo().body || {}));
+  const out = require(`${__hooks}/lib1967.js`).create($app, a, L, e.requestInfo().body || {});
+  try { const d = require(`${__hooks}/lib1975.js`).mzToOmts($app, a, out.request); if (d) out.omts = d; } catch (err) { console.log("mz→omts: " + err); }   // 1.9.75: сразу в барабан ОМТС
+  return e.json(200, out);
 }, $apis.requireAuth("users"));
 routerAdd("GET", "/api/vs/mz/zay/list", (e) => {
   const a = require(`${__hooks}/lib1967.js`).vmAuth(e); return e.json(200, { items: require(`${__hooks}/lib1967.js`).mine($app, a) });
