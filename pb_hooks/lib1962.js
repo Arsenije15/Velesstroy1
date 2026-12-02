@@ -196,7 +196,7 @@ const SYS = "Ты — помощник склада ВЕЛЕССТРОЙ (стр
 function ask(app, auth, L, history, text) {
   const st = status(app);
   let les = ""; try { les = require(`${__hooks}/lib1973.js`).lessonsText(app); } catch (_) {}   // 1.9.73: уроки из 👍/👎
-  const msgs = [{ role: "system", content: SYS + les + " Сегодня " + new Date().toISOString().slice(0, 10) + "." }];
+  const msgs = [{ role: "system", content: SYS + les + " Сегодня " + require(`${__hooks}/lib.js`).todayLocal() + "." }];
   (Array.isArray(history) ? history : []).slice(-6).forEach((m) => { if (m && (m.role === "user" || m.role === "assistant") && m.content) msgs.push({ role: m.role, content: String(m.content).slice(0, 2000) }); });
   // 1.9.64: вопрос о выдаче — подсказка модели (иначе путает с «открытыми заявками»); короткий уточняющий — материал из прошлого вопроса
   let ut = String(text || "").slice(0, 1000);

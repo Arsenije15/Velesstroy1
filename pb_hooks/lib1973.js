@@ -54,11 +54,15 @@ function help(app, topic) {
   return sc.length ? { sections: sc.map((x) => x.s.text) } : { topics: S.map((s) => s.head), note: "Уточните тему — вот разделы справочника." };
 }
 // уроки: исправления (👎 + как надо) и удачные ответы (👍) — в подсказку модели
+// 1.9.76: «📏» — правило, записанное вручную («＋ Записать правило»): идут первыми, длиннее (до 700 знаков)
+const isRule = (r) => r.getString("q").indexOf("📏") === 0;
 function lessonsText(app) {
-  let R = []; try { R = app.findRecordsByFilter("ai_lessons", "active = true", "-created", 60, 0); } catch (_) { return ""; }
-  const fix = R.filter((r) => !r.getBool("good") && r.getString("fix")).slice(0, 30), good = R.filter((r) => r.getBool("good") && r.getString("tools")).slice(0, 8);
-  if (!fix.length && !good.length) return "";
+  let R = []; try { R = app.findRecordsByFilter("ai_lessons", "active = true", "-created", 200, 0); } catch (_) { return ""; }
+  const rules = R.filter((r) => isRule(r) && r.getString("fix")).slice(0, 30);
+  const fix = R.filter((r) => !isRule(r) && !r.getBool("good") && r.getString("fix")).slice(0, 30), good = R.filter((r) => r.getBool("good") && r.getString("tools")).slice(0, 8);
+  if (!rules.length && !fix.length && !good.length) return "";
   let t = "";
+  if (rules.length) t += " ПРАВИЛА СКЛАДА — соблюдай всегда: " + rules.map((r) => { const q = r.getString("q").replace(/^📏\s*/, "").trim(); return (q && q !== "общее правило" ? "(пример вопроса: «" + q.slice(0, 120) + "») " : "") + r.getString("fix").slice(0, 700); }).join(" | ");
   if (fix.length) t += " УРОКИ ОТ СКЛАДА — так отвечать правильно (исправления прошлых ответов, соблюдай их): " + fix.map((r) => "«" + r.getString("q").slice(0, 160) + "» → " + r.getString("fix").slice(0, 300)).join(" | ");
   if (good.length) t += " УДАЧНЫЕ ПРИМЕРЫ: " + good.map((r) => "«" + r.getString("q").slice(0, 120) + "» → " + r.getString("tools").slice(0, 80)).join(" | ");
   return t.slice(0, 7000);
@@ -68,9 +72,11 @@ function feedback(app, a, b) {
   const r = new Record(app.findCollectionByNameOrId("ai_lessons"));
   const good = !!b.good, fix = String(b.fix || "").trim().slice(0, 1000);
   if (!good && !fix) throw new BadRequestError("Напишите, как надо было ответить — по этому помощник научится.");
+  if (b.rule) b.q = "📏 " + (String(b.q || "").trim() || "общее правило");
   r.set("q", String(b.q || "").slice(0, 1000)); r.set("a", String(b.a || "").slice(0, 3000)); r.set("good", good); r.set("fix", fix);
   r.set("tools", (Array.isArray(b.tools) ? b.tools : []).map(String).join(", ").slice(0, 300)); r.set("active", true);
   r.set("user", a.id); r.set("by_name", L.userName(a)); app.save(r);
+  if (b.rule) { L.log(app, a, "ai_feedback", "ai_lessons", r.id, "📏 правило помощнику: " + fix.slice(0, 200), {}); return { ok: true, id: r.id }; }
   L.log(app, a, "ai_feedback", "ai_lessons", r.id, (good ? "👍 " : "👎 ") + "помощник: «" + String(b.q || "").slice(0, 120) + "»" + (fix ? " → " + fix.slice(0, 160) : ""), {});
   return { ok: true, id: r.id };
 }

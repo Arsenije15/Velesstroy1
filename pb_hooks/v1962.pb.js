@@ -110,7 +110,9 @@ routerUse((e) => {
 routerAdd("POST", "/api/vs/ai/feedback", (e) => {
   const L = require(`${__hooks}/lib.js`); const a = L.requireRole(e, ["admin", "manager", "storekeeper", "viewer"]);
   if (a.getString && a.getString("scope")) throw new ForbiddenError("Помощник — только в основной программе.");
-  return e.json(200, require(`${__hooks}/lib1973.js`).feedback($app, a, e.requestInfo().body || {}));
+  const b = e.requestInfo().body || {};
+  if (b.rule && ["admin", "manager", "storekeeper"].indexOf(a.getString("role")) < 0) throw new ForbiddenError("Правила помощнику пишут администратор, руководитель или кладовщик.");   // 1.9.76
+  return e.json(200, require(`${__hooks}/lib1973.js`).feedback($app, a, b));
 }, $apis.requireAuth("users"));
 routerAdd("GET", "/api/vs/ai/lessons", (e) => {
   const L = require(`${__hooks}/lib.js`); L.requireRole(e, ["admin", "manager"]);

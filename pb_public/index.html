@@ -130,6 +130,9 @@ td.r{text-align:right;font-variant-numeric:tabular-nums}
   #toast{bottom:24px}
 }
 .modal .box.wide{max-width:900px}
+.mx{position:sticky;top:-8px;float:right;z-index:6;width:36px;height:36px;margin:-8px -8px 4px 10px;border:0;border-radius:50%;background:rgba(100,116,139,.16);color:inherit;font-size:18px;line-height:36px;padding:0;cursor:pointer;flex:none}
+.mx:hover{background:rgba(239,68,68,.18);color:#b91c1c}
+.cmdk .box{position:relative}.cmdk .mx{position:absolute;top:-14px;right:-8px;margin:0;float:none;background:#1e293b;color:#e2e8f0;border:1px solid rgba(255,255,255,.28);box-shadow:0 4px 12px rgba(0,0,0,.35)}
 .mzr{display:grid;gap:6px;align-items:center;margin-bottom:6px;padding:6px;background:#f6f7f9;border-radius:8px}.mzr input{min-width:0;width:100%}.mzr .u{white-space:nowrap}
 .mzr.i{grid-template-columns:22px minmax(0,1fr) 92px 34px minmax(0,.7fr) 36px}.mzr.p{grid-template-columns:22px minmax(0,1.6fr) minmax(0,.7fr) 60px 84px minmax(0,.8fr) 36px}.mzr .w{grid-column:1/-1}
 @media(max-width:700px){.mzr .nn{display:none}.mzr.i{grid-template-columns:minmax(0,1fr) 84px 30px 36px}.mzr.i .it{grid-column:1/-1;grid-row:1}.mzr.i .q{grid-column:2;grid-row:2}.mzr.i .u{grid-column:3;grid-row:2}.mzr.i .n{grid-column:1;grid-row:2}.mzr.i .x{grid-column:4;grid-row:2}
@@ -461,14 +464,14 @@ async function api(method,path,body,isForm,opt){
 }
 function askOverride(msg){return new Promise(res=>{
   const o=document.createElement("div");o.className="modal";o.style.zIndex=70;o.id="ovrm";
-  o.innerHTML=`<div class="box"><h3 style="color:var(--o)">⚠ Действие запрещено</h3>
+  o.innerHTML=`<div class="box"><button type="button" class="mx" id="ovr_x" aria-label="Закрыть" title="Закрыть">✕</button><h3 style="color:var(--o)">⚠ Действие запрещено</h3>
    <div class="banner orange" style="font-size:15px">${msg.replace(/^⛔ /,"").split("\n⛔ ").map(esc).join("<br>")}</div>
    <div class="muted">Вы можете обойти запрет как ${role()==="admin"?"администратор":"руководитель"}. Объяснение, ваше имя и время запишутся в журнал — начальник увидит это оранжевым.</div>
    <label class="f">Объяснение (обязательно) *</label><input id="ovr_r" data-sug="reason" data-chips autocomplete="off" placeholder="почему можно">
    <div class="row" style="margin-top:14px"><button class="btn o grow" id="ovr_ok">⚠ ОБОЙТИ ЗАПРЕТ</button><button class="btn" id="ovr_no">Отмена</button></div></div>`;
   document.body.appendChild(o);sugAttach(o);
   const done=v=>{o.remove();res(v)};
-  o.querySelector("#ovr_no").onclick=()=>done(null);
+  o.querySelector("#ovr_no").onclick=()=>done(null);o.querySelector("#ovr_x").onclick=()=>done(null);
   o.querySelector("#ovr_ok").onclick=()=>{const v=o.querySelector("#ovr_r").value.trim();if(v.length<4){toast("Напишите объяснение — почему можно","err");return}done(v)};
   setTimeout(()=>{const i=o.querySelector("#ovr_r");if(i)i.focus()},50)})}
 /* ---------- Память ручного ввода: подсказки (общие для всех) ---------- */
@@ -1372,7 +1375,7 @@ async function fstPending(){let L=[];try{L=(await api("GET","/api/collections/fs
 async function fstExcel(){const L=await all("fstock",fstFilter(),"name");const R=L.filter(x=>!FST.q||wmatch(FST.q,x.search_lc));if(!R.length)throw new Error("Нечего выгружать.");const T=XS.txt;
   const r=[[{v:"ФАКТИЧЕСКИЙ ОСТАТОК СКЛАДА",s:XS.title}],[{v:"Выгружено "+dt(new Date().toISOString())+(FST.q?" · поиск: "+FST.q:"")+(FST.neg?" · только 0 и меньше":""),s:T}],[],["Наименование","Код","Ед.","Остаток","Место","Примечание","Другие названия (заявки / УПД)","Изменено"].map(v=>({v,s:XS.head}))];
   R.forEach(x=>r.push([{v:x.name,s:T},{v:x.code||"",s:T},{v:x.unit||"",s:T},{v:num(x.qty),s:num(x.qty)>0?XS.sG:XS.sR},{v:x.place||"",s:T},{v:x.note||"",s:T},{v:String(x.alias_lc||"").split("|").filter(Boolean).join("; "),s:T},{v:dt(x.updated),s:T}]));
-  saveBlob(xlsxBlob([{name:"Факт. остаток",cols:[60,14,8,12,22,30,50,17],rows:r,merges:["A1:H1","A2:H2"],freeze:4,filter:"A4:H"+(4+R.length)}]),"Fakticheskiy_ostatok_"+new Date().toISOString().slice(0,10)+".xlsx")}
+  saveBlob(xlsxBlob([{name:"Факт. остаток",cols:[60,14,8,12,22,30,50,17],rows:r,merges:["A1:H1","A2:H2"],freeze:4,filter:"A4:H"+(4+R.length)}]),"Fakticheskiy_ostatok_"+tday()+".xlsx")}
 async function vRequests(_id,changed){
   // 1.9.57: чужие изменения в других разделах (акты, темы, УПД…) больше не перезапускают поиск заявок; пока вводите поиск — не мешаем
   if(changed&&(!changed.some(c=>["requests","request_items","request_shipments","shipments","leftovers","debt"].includes(c))||(document.activeElement&&["rqq","rqm","rqf","rqt"].includes(document.activeElement.id))))return;
@@ -1523,7 +1526,7 @@ async function requestForm(ed,pre){await sugFresh(["object","recipient","materia
      <label class="btn grow">📄 PDF / из галереи<input type="file" id="ocrf" accept="application/pdf,image/*" hidden></label></div>
     <div id="ocrs" style="margin-top:6px"></div></div>`}
    <label class="f">№ заявки *</label><input id="rn" inputmode="text" value="${hv("number")}">
-   <div class="row"><div class="grow"><label class="f">Дата заявки</label><input id="rd" type="date" value="${E?(R.req_date||"").slice(0,10):new Date().toISOString().slice(0,10)}"></div></div>
+   <div class="row"><div class="grow"><label class="f">Дата заявки</label><input id="rd" type="date" value="${E?(R.req_date||"").slice(0,10):tday()}"></div></div>
    <label class="f">Объект / подразделение</label><input id="ro" placeholder="например: ОП «Геленджик Марина»" data-sug="object" data-chips value="${hv("object")}">
    <label class="f">Получатель / МОЛ (должность, ФИО)</label><input id="rr" data-sug="recipient" data-chips value="${hv("recipient")}">
    <label class="f">Примечание</label><input id="rm" value="${hv("note")}">
@@ -1671,7 +1674,7 @@ async function vRequest(id,changedCols){
   ${isDebt(r)?`<div class="banner violet">ДОЛГ: ЗАЯВКА ЗАКРЫТА, НО НЕ ВСЕ ПОДПИСИ<small>Не хватает: ${missing.map(x=>esc(x[1])).join(", ")}</small></div>`:""}
   <div class="card"><div class="kv">
    <b>Дата заявки</b><span>${r.req_date?dt(r.req_date).slice(0,10):"—"}</span><b>Объект</b><span>${esc(r.object||"—")}</span>
-   <b>Получатель</b><span>${esc(r.recipient||"—")}${r.phone?` · <a href="tel:${esc(r.phone.replace(/[^\d+]/g,""))}">📞 ${esc(r.phone)}</a>`:""}${r.pickup_until?` · <b style="color:${r.pickup_until<new Date().toISOString().slice(0,10)?"var(--r)":"inherit"}">забрать до ${dmy(r.pickup_until)}</b>`:""}</span><b>Создал</b><span>${esc(uname(r.created_by))}, ${dt(r.created)}</span>
+   <b>Получатель</b><span>${esc(r.recipient||"—")}${r.phone?` · <a href="tel:${esc(r.phone.replace(/[^\d+]/g,""))}">📞 ${esc(r.phone)}</a>`:""}${r.pickup_until?` · <b style="color:${r.pickup_until<tday()?"var(--r)":"inherit"}">забрать до ${dmy(r.pickup_until)}</b>`:""}</span><b>Создал</b><span>${esc(uname(r.created_by))}, ${dt(r.created)}</span>
    ${r.note?`<b>Примечание</b><span>${esc(r.note)}</span>`:""}
    ${HEADF.filter(f=>r[f[0]]).map(f=>`<b>${esc(f[1])}</b><span>${esc(r[f[0]])}</span>`).join("")}${r.tmc_kind?`<b>Вид ТМЦ</b><span>${esc(r.tmc_kind)}</span>`:""}${xfKV("request",r.extra)}
    ${r.status!=="open"?`<b>${r.status==="closed"?"Закрыл":"Аннулировал"}</b><span>${esc(uname(r.closed_by))}, ${dt(r.closed_at)}${r.close_comment?" — «"+esc(r.close_comment)+"»":""}</span>`:""}
@@ -2847,7 +2850,7 @@ async function tunMapHints(names){let F=MAPS.flags&&MAPS.flags.length&&S.mapLoad
 
 /* ----- 1) Новая заявка: скан → шапка → позиции → где лежит → чем грузить → проверка ----- */
 async function tunReq(){await sugFresh(["object","recipient","material","unit","supplier","rd","pick_place","pick_tool","ship_place","ship_load"]);
-  const c={files:[],items:[],date:new Date().toISOString().slice(0,10),handed:false};
+  const c={files:[],items:[],date:tday(),handed:false};
   const rowsHtml=()=>(c.items.length?c.items:[{}]).map((it,k)=>`<div class="card" data-tr style="padding:10px;margin-top:8px"><div class="row"><b class="grow">Позиция ${k+1}</b><button type="button" class="btn sm" data-trx="${k}" aria-label="Удалить позицию">✕</button></div>
     <input data-k="material" data-sug="material" placeholder="Материал *" value="${esc(it.material||"")}">
     <div class="row" style="gap:6px;margin-top:6px"><input data-k="qty_ordered" inputmode="decimal" placeholder="Кол-во *" value="${esc(it.qty_ordered||"")}" style="flex:1"><input data-k="unit" data-sug="unit" placeholder="Ед." value="${esc(it.unit||"")}" style="width:90px"><input data-k="supplier" data-sug="supplier" placeholder="Поставщик" value="${esc(it.supplier||"")}" style="flex:2"></div>
@@ -3460,7 +3463,7 @@ function passForm(sh){
   const rowH=(r,i)=>`<tr data-pr="${i}"><td><input data-k="n" value="${esc(r.n)}" placeholder="Наименование — начните писать (подсказки из МПЗ)" list="pdl" autocomplete="off"></td><td><input data-k="q" value="${esc(r.q)}" style="width:80px"></td><td><input data-k="t" value="${esc(r.t)}" style="width:62px" placeholder="чч:мм"></td>
     <td><input data-k="w" value="${esc(r.w)}" data-sug="pass_resp"></td><td><input data-k="d" value="${esc(r.d)}" data-sug="pass_dest"></td><td><button class="btn sm" data-prx="${i}" aria-label="Удалить строку">✕</button></td></tr>`;
   modal(`<h3>🛡 Материальный пропуск для охраны</h3><div class="muted">Всё можно исправить. Пустые строки печатаются пустыми (до 20). Наименование — вручную или из МПЗ (подсказки при наборе).</div><datalist id="pdl"></datalist>
-   <div class="g2x" style="margin-top:8px"><div><label class="f">№ пропуска</label><input id="pn" value="${esc(o.nums.join(", "))}"></div><div><label class="f">Дата</label><input id="pd" type="date" value="${d.toISOString().slice(0,10)}"></div></div>
+   <div class="g2x" style="margin-top:8px"><div><label class="f">№ пропуска</label><input id="pn" value="${esc(o.nums.join(", "))}"></div><div><label class="f">Дата</label><input id="pd" type="date" value="${dkey(d)}"></div></div>
    <label class="f">Машина</label><input id="pv" value="${esc(sh.vehicle||"")}" data-sug="vehicle">
    <div class="tw" style="margin-top:8px"><table class="pr"><tr><th>Наименование имущества</th><th>Кол-во</th><th>Время</th><th>Ответственный</th><th>Куда</th><th></th></tr><tbody id="prb">${rows.map(rowH).join("")}</tbody></table></div>
    <button class="btn sm" id="pra" style="margin-top:6px">＋ Строка</button>
@@ -3796,7 +3799,7 @@ function spExcel(R){
     rows.push([{v:SP.names[p],s:P[p]},{v:i+1,s:XS.num},{v:f.name,s:t?XS.tO:XS.txt},{v:t?"ТОП "+rank.get(f):"",s:t?XS.sO:XS.txt},{v:f.files,s:XS.num},{v:f.pdf,s:XS.num},{v:Math.round(f.pdf_bytes/10485.76)/100,s:XS.num},{v:Math.round(f.bytes/10485.76)/100,s:XS.num}])})}
   const r2=[[{v:"ИТОГ ПО УЧЁТЧИЦАМ",s:XS.title}],[],["Учётчица","Поставщиков","Из топ","Файлов","PDF","PDF, МБ"].map(v=>({v,s:XS.head}))];
   for(let p=0;p<5;p++){const l=L.filter(f=>asg.get(f)===p);r2.push([{v:SP.names[p],s:P[p]},{v:l.length,s:XS.num},{v:l.filter(f=>rank.get(f)<=topN).length,s:XS.num},{v:l.reduce((s,f)=>s+f.files,0),s:XS.num},{v:l.reduce((s,f)=>s+f.pdf,0),s:XS.num},{v:Math.round(l.reduce((s,f)=>s+f.pdf_bytes,0)/10485.76)/100,s:XS.num}])}
-  saveBlob(xlsxBlob([{name:"Распределение",cols:[22,6,44,10,10,10,11,11],rows,freeze:4,merges:["A1:H1","A2:H2"],filter:"A4:H"+rows.length},{name:"Итог",cols:[22,14,10,10,10,11],rows:r2,merges:["A1:F1"]}]),"Raspredelenie_postavshchikov_"+new Date().toISOString().slice(0,10)+".xlsx");
+  saveBlob(xlsxBlob([{name:"Распределение",cols:[22,6,44,10,10,10,11,11],rows,freeze:4,merges:["A1:H1","A2:H2"],filter:"A4:H"+rows.length},{name:"Итог",cols:[22,14,10,10,10,11],rows:r2,merges:["A1:F1"]}]),"Raspredelenie_postavshchikov_"+tday()+".xlsx");
 }
 
 /* ---------- 1.7: ОТЧЁТ ЗА ДЕНЬ (сделано + пропуски) ---------- */
@@ -3909,7 +3912,7 @@ async function mpzExcel(){
     ["Номенклатура","Код","Склад","Счёт","Качество","Ед.","Нач. остаток","Приход","Расход","Кон. остаток","Стоимость, ₽"].map(v=>({v,s:XS.head}))];
   items.forEach(x=>rows.push([{v:x.name,s:XS.txt},{v:x.code,s:XS.txt},{v:whShort(x.warehouse),s:XS.txt},{v:x.account,s:XS.txt},{v:x.quality,s:QS[QCL(x.quality)]},{v:x.unit,s:XS.txt},
     {v:x.qty_start,s:XS.num},{v:x.qty_in||"",s:XS.num},{v:x.qty_out||"",s:XS.num},{v:x.qty_end,s:XS.full},{v:Math.round(x.sum_end*100)/100,s:XS.num}]));
-  saveBlob(xlsxBlob([{name:"Остатки МПЗ",cols:[60,14,24,7,14,7,12,10,10,12,14],rows,freeze:4,merges:["A1:K1","A2:K2"],filter:"A4:K"+rows.length}]),"Ostatki_MPZ_"+new Date().toISOString().slice(0,10)+".xlsx");
+  saveBlob(xlsxBlob([{name:"Остатки МПЗ",cols:[60,14,24,7,14,7,12,10,10,12,14],rows,freeze:4,merges:["A1:K1","A2:K2"],filter:"A4:K"+rows.length}]),"Ostatki_MPZ_"+tday()+".xlsx");
 }
 
 /* ---------- 1.7: удалить фото / файл из заявки ---------- */
@@ -4041,7 +4044,7 @@ async function operExcel(){
     ["PID","Объект","Подобъект","Шифр","Наименование (проект)","Наименование поставщика","Ед.","Кол-во","Поставлено","Поставщик","Стадия поставки","ТОРГ / УПД","Договор / спецификация"].map(v=>({v,s:XS.head}))];
   const SC={g:XS.sG,y:XS.sY,r:XS.sR,b:XS.sB,gr:XS.sGr};
   items.forEach(x=>rows.push([x.pid,x.object,x.subobject,x.code,x.name_proj||x.name_1c,x.name_supp].map(v=>({v,s:XS.txt})).concat([{v:x.unit_c||x.unit,s:XS.txt},{v:x.qty_c||x.qty,s:XS.num},{v:x.qty_delivered,s:XS.num},{v:x.supplier,s:XS.txt},{v:x.stage,s:SC[STG(x.stage)]},{v:x.torg,s:XS.txt},{v:[x.contract,x.spec].filter(Boolean).join(" · "),s:XS.txt}])));
-  saveBlob(xlsxBlob([{name:"Оперативка",cols:[11,26,22,22,40,34,7,10,10,26,20,18,30],rows,freeze:4,merges:["A1:M1","A2:M2"],filter:"A4:M"+rows.length}]),"Operativka_"+new Date().toISOString().slice(0,10)+".xlsx");
+  saveBlob(xlsxBlob([{name:"Оперативка",cols:[11,26,22,22,40,34,7,10,10,26,20,18,30],rows,freeze:4,merges:["A1:M1","A2:M2"],filter:"A4:M"+rows.length}]),"Operativka_"+tday()+".xlsx");
 }
 
 /* ----- Справочник поставщиков ----- */
@@ -4249,7 +4252,7 @@ function certEdit(c,done){modal(`<h3>Документ о качестве</h3>
 /* ----- 1.9.24: претензия поставщику из акта СКК — на бланке компании, PDF (с фото) или Word ----- */
 async function orgGet(){try{const l=await all("org_settings",`key="org"`,"");return (l[0]&&l[0].data)||{}}catch(_){return {}}}
 async function claimOpen(a,photos){const org=await orgGet();let inn="";try{const u=(a.upds||[])[0]?await api("GET","/api/collections/upd_docs/records/"+a.upds[0]):null;inn=u&&u.inn||""}catch(_){}
-  const days=+org.days||10;const dl=new Date(Date.now()+days*864e5).toISOString().slice(0,10);
+  const days=+org.days||10;const dl=dkey(new Date(Date.now()+days*864e5));
   const docs=String(a.number||"").trim().charAt(0).toUpperCase()==="П";
   const F=[["name","Компания (как на бланке)"],["inn","ИНН"],["kpp","КПП"],["ogrn","ОГРН"],["address","Адрес"],["phone","Телефон"],["email","E-mail"],["signer_post","Должность подписанта"],["signer_name","Ф.И.О. подписанта"]];
   modal(`<h3>✉ Претензия поставщику — акт № ${esc(a.number)}</h3><div class="muted">Реквизиты компании запоминаются для следующих претензий. Текст письма можно поправить прямо на листе перед печатью.</div>
@@ -4390,7 +4393,7 @@ async function vZreg(){if(!zrOk())return vHome();
   const zx=$("#zrx");if(zx)zx.onclick=()=>{const T=XS.cC,r=[["Искали","Ответ","№ заявки","Объект","Описание","Кол-во строк","Подразделение","Заявитель","Передана на склад","Кладовщик","Выдано","Получатель","№ 1С","Учётчик","Статус","Комментарий","Строка реестра"].map(v=>({v,s:XS.head}))];
     ZR.res.forEach(x=>{const L=x.found.length?x.found:x.similar;const st=x.found.length?["ЕСТЬ",XS.cG]:x.similar.length?["ПОХОЖИЕ",XS.sY]:["НЕТ",XS.cR];
       (L.length?L:[{}]).forEach(z=>r.push([{v:x.q,s:T},{v:st[0],s:st[1]}].concat(["number","object","descr","lines","dept","applicant","date_in","keeper","date_out","receiver","doc1c","accountant","status","comment","row_no"].map(k=>({v:z[k]==null?"":z[k],s:T})))))});
-    saveBlob(xlsxBlob([{name:"Проверка",cols:[12,12,12,22,30,8,22,18,13,16,13,18,12,16,14,40,9],rows:r,freeze:1}]),"Reestr_proverka_"+new Date().toISOString().slice(0,10)+".xlsx")};
+    saveBlob(xlsxBlob([{name:"Проверка",cols:[12,12,12,22,30,8,22,18,13,16,13,18,12,16,14,40,9],rows:r,freeze:1}]),"Reestr_proverka_"+tday()+".xlsx")};
   const ff=$("#zrf");if(ff)ff.onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const p=$("#zrp");act(null,async()=>{try{const n=await zrImport(f,t=>{if(p)p.textContent=t});ZR.res=null;await vZreg();toast("Реестр загружен: "+n+" строк","ok")}catch(e){const q=$("#zrp");if(q)q.textContent="Реестр не загружен: "+e.message+" Загрузите файл ещё раз.";throw e}})};
   let t=0;const sr=async()=>{const q=$("#zrq").value.trim();ZR.q=q;const l=$("#zrl");if(!l)return;if(!q){l.innerHTML="";return}
     const L=await all("zreg",wfil(q),"row_no").catch(()=>[]);const R=L.filter(r=>wmatch(q,r.search_lc)).slice(0,100);if(!$("#zrl"))return;
@@ -4643,7 +4646,7 @@ function aosExcel(A){A=A.slice().sort((x,y)=>String(x.date).localeCompare(String
   const r3=[[{v:"РАЗДЕЛ 3 — Сведения о выполнении работ",s:XS.title}],[],["№№ п/п","Дата выполнения работ","Наименование работ","Должность, фамилия, инициалы представителя лица, осуществляющего строительство"].map(v=>({v,s:XS.head}))];
   const R3=[];A.forEach(a=>{const x=aosR3(a);aosDays(a).forEach(d=>R3.push([d,x[0],x[1]]))});R3.sort((p,q)=>p[0].localeCompare(q[0]));
   R3.forEach((x,i)=>r3.push([{v:i+1,s:XS.num},{v:dmy(x[0]),s:T},{v:x[1],s:T},{v:x[2],s:T}]));
-  saveBlob(xlsxBlob([{name:"Раздел 3",cols:[7,13,80,34],rows:r3,merges:["A1:D1"],freeze:3},{name:"Раздел 6",cols:[7,70,60],rows:r6,merges:["A1:C1"],freeze:3}]),"Zhurnal_rabot_AOSR_"+new Date().toISOString().slice(0,10)+".xlsx")}
+  saveBlob(xlsxBlob([{name:"Раздел 3",cols:[7,13,80,34],rows:r3,merges:["A1:D1"],freeze:3},{name:"Раздел 6",cols:[7,70,60],rows:r6,merges:["A1:C1"],freeze:3}]),"Zhurnal_rabot_AOSR_"+tday()+".xlsx")}
 /* ----- 1.9.17: общий поиск 🔎 по всему (заявки, отгрузки, УПД, акты, приёмка, оперативка, МПЗ, невыданное, ресурсы) ----- */
 const FND={q:"",seq:0,tab:"all",res:null};
 const fndOk=()=>!!S.user&&!can.coord()&&!can.linkOnly();
@@ -5373,7 +5376,7 @@ function actsJournalExcel(list,fname){list=list.slice().sort((x,y)=>String(x.num
     R.forEach(v=>r.push(v.map((x,c)=>{if(c===1||c===14)return x?{v:xlSerial(x),s:XS.cD}:{v:"",s:XS.cC};
       if(c===9)return {v:x,s:XS.cR};if(c===11)return {v:x,s:x==="Устранено"?XS.cG:XS.cR};return {v:x,s:typeof x==="number"?XS.cN:XS.cC}})));
     if(R.length>1)[0,1,2,3,9,10].forEach(c=>M.push("ABCDEFGHIJK"[c]+top+":"+"ABCDEFGHIJK"[c]+(top+R.length-1)))});
-  saveBlob(xlsxBlob([{name:"Журнал актов",cols:[9,12,20,24,30,30,8,10,32,7,16,15,12,15,12,24,10,13,13],rows:r,merges:M,freeze:1}]),fname||("Zhurnal_aktov_"+new Date().toISOString().slice(0,10)+".xlsx"))}
+  saveBlob(xlsxBlob([{name:"Журнал актов",cols:[9,12,20,24,30,30,8,10,32,7,16,15,12,15,12,24,10,13,13],rows:r,merges:M,freeze:1}]),fname||("Zhurnal_aktov_"+tday()+".xlsx"))}
 function actJournalExcel(a){actsJournalExcel([a],"Zhurnal_akt_"+String(a.number).replace(/[^\wА-Яа-я-]/g,"_")+".xlsx")}
 function actExcel(a){
   const rows=actRows(a);const T=XS.txt,B={...{}};
@@ -5424,7 +5427,7 @@ async function whinExcel(){const j=WH.last;if(!j||!j.items.length)throw new Erro
   const r=[[{v:"ПРИХОД СКЛАДА — СВЕРКА С СКК",s:XS.title}],[{v:`Выгружено ${dt(new Date().toISOString())} · всего ${j.total}, нет у СКК: ${j.miss}`+(WH.q?" · поиск: "+WH.q:"")+(WH.mode==="miss"?" · только «нет у СКК»":WH.mode==="ok"?" · только «есть у СКК»":""),s:T}],[],
     ["Дата","№ УПД","Поставщик","Откуда","У СКК","№ у СКК","Статус у СКК","Примечание","Вписал"].map(v=>({v,s:XS.head}))];
   j.items.forEach(o=>r.push([{v:o.date?dmy(o.date):"",s:T},{v:o.number,s:T},{v:o.supplier||"",s:T},{v:o.src.map(x=>x==="склад"?"Склад":"Приёмка").join(" + "),s:T},{v:o.skk?"есть":"НЕТ",s:o.skk?XS.sG:XS.sR},{v:o.skk?o.skk.number:"",s:T},{v:o.skk?(UST[o.skk.status]||[o.skk.status])[0]:"",s:T},{v:o.note||"",s:T},{v:o.by||"",s:T}]));
-  saveBlob(xlsxBlob([{name:"Приход склада",cols:[11,18,40,16,10,18,14,36,22],rows:r,merges:["A1:I1","A2:I2"],freeze:4,filter:"A4:I"+(4+j.items.length)}]),"Prihod_sklada_"+new Date().toISOString().slice(0,10)+".xlsx")}
+  saveBlob(xlsxBlob([{name:"Приход склада",cols:[11,18,40,16,10,18,14,36,22],rows:r,merges:["A1:I1","A2:I2"],freeze:4,filter:"A4:I"+(4+j.items.length)}]),"Prihod_sklada_"+tday()+".xlsx")}
 async function skkReport(){
   const t=new Date(Date.now()+180*60000).toISOString().slice(0,10);SKK.from=SKK.from||t.slice(0,8)+"01";SKK.to=SKK.to||t;
   const j=await api("GET","/api/vs/skk/report?"+new URLSearchParams({from:SKK.from,to:SKK.to}));if(S.route!=="skk"||!$("#skkb"))return;const c=j.counts;
@@ -5611,7 +5614,7 @@ async function exportArchive(){
   const r1=[[{v:"АРХИВ ЗАЯВОК НА ВЫДАЧУ ТМЦ"+(AR.q?" — поиск: «"+AR.q+"»":""),s:XS.title}],[{v:"Выгружено "+new Date().toLocaleString("ru-RU")+" · строк: "+rows.length,s:XS.sub}],[],{h:30,c:H.map(h=>({v:h,s:XS.head}))}];
   rows.forEach(a=>r1.push([{v:a.omts_no,s:XS.txt},{v:a.opp_no,s:XS.txt},{v:a.req_date?a.req_date.split("-").reverse().join("."):"",s:XS.txt},{v:a.applicant,s:XS.txt},{v:a.recipient,s:XS.txt},{v:a.project_code,s:XS.txt},
     {v:a.material,s:XS.txt},{v:a.proj_flag,s:XS.txt},{v:a.unit,s:XS.txt},{v:a.qty?num(a.qty):"",s:XS.num},{v:a.qty_issued?num(a.qty_issued):"",s:XS.num},{v:a.section,s:XS.txt},{v:a.status,s:XS.txt},{v:a.transfer,s:XS.txt},{v:a.note,s:XS.txt},{v:a.sheet,s:XS.txt}]));
-  saveBlob(xlsxBlob([{name:"Архив заявок",cols:[14,14,11,22,18,24,48,10,8,11,11,10,18,26,26,18],rows:r1,freeze:4,merges:["A1:P1"],filter:"A4:P"+r1.length}]),"Arhiv_zayavok_"+new Date().toISOString().slice(0,10)+".xlsx");
+  saveBlob(xlsxBlob([{name:"Архив заявок",cols:[14,14,11,22,18,24,48,10,8,11,11,10,18,26,26,18],rows:r1,freeze:4,merges:["A1:P1"],filter:"A4:P"+r1.length}]),"Arhiv_zayavok_"+tday()+".xlsx");
 }
 
 /* ---------- Excel (.xlsx) без внешних библиотек ---------- */
@@ -5728,7 +5731,7 @@ function exportRequest(r,items,ships){
       {v:jarr(sh.resource_ids).map(resName).join(", "),s:XS.txt},{v:uname(sh.created_by)+", "+dt(sh.created),s:XS.txt},{v:sh.sent_at?uname(sh.sent_by)+", "+dt(sh.sent_at):"",s:XS.txt},
       {v:sh.delivered_at?uname(sh.delivered_by)+", "+dt(sh.delivered_at):"",s:XS.txt},{v:sh.note,s:XS.txt}]));
     sheets.push({name:"Отгрузки",cols:[22,18,13,16,40,36,30,26,26,26,24],rows:r2,freeze:1})}
-  saveBlob(xlsxBlob(sheets),"Zayavka_"+fname(r.number)+"_"+new Date().toISOString().slice(0,10)+".xlsx");
+  saveBlob(xlsxBlob(sheets),"Zayavka_"+fname(r.number)+"_"+tday()+".xlsx");
 }
 async function exportRequestList(){
   const f=await rqFilter();if(f===null)throw new Error("Нет заявок для выгрузки по выбранному фильтру.");
@@ -5750,7 +5753,7 @@ async function exportRequestList(){
       {v:num(it.qty_ordered),s:XS.lock},{v:num(it.qty_issued),s:overQ(it)>0?XS.over:qStyle[st]},{v:overQ(it)>0?-overQ(it):Math.max(0,Math.round((num(it.qty_ordered)-num(it.qty_issued))*1000)/1000),s:overQ(it)>0?XS.over:XS.num},{v:istOf(it)[0],s:overQ(it)>0?XS.sO:stStyle[st]},clo?{v:xDate(r.closed_at),s:XS.dt}:{v:"",s:XS.txt},{v:clo?uname(r.closed_by):"",s:XS.txt},{v:it.mpz_code||"",s:XS.txt},{v:it.mpz_name||"",s:XS.txt}].concat(XI.map(d=>({v:xfCell(d,it.extra),s:d.type==="number"?XS.num:XS.txt}))))}));
   const cl=n=>{let x="";n++;while(n>0){const m=(n-1)%26;x=String.fromCharCode(65+m)+x;n=Math.floor((n-1)/26)}return x};
   saveBlob(xlsxBlob([{name:"Заявки",cols:[14,12,28,24,10,16,22,12,30,30].concat(XH.map(()=>18)),rows:r1,freeze:4,merges:["A1:J1"],filter:"A4:"+cl(H1.length-1)+(r1.length)},
-    {name:"Позиции",cols:[14,22,24,24,12,36,24,8,11,11,11,14,17,20,14,36].concat(XI.map(()=>18)),rows:r2,freeze:1,filter:"A1:"+cl(H2.length-1)+r2.length}]),"Zayavki_"+new Date().toISOString().slice(0,10)+".xlsx");
+    {name:"Позиции",cols:[14,22,24,24,12,36,24,8,11,11,11,14,17,20,14,36].concat(XI.map(()=>18)),rows:r2,freeze:1,filter:"A1:"+cl(H2.length-1)+r2.length}]),"Zayavki_"+tday()+".xlsx");
 }
 
 /* ---------- АКТЫ НЕСООТВЕТСТВИЯ ---------- */
@@ -5898,7 +5901,7 @@ let RF={q:"",show:"active"};
 function vRules(sub){
   const tabs=`<div class="tabs"><a class="tab ${sub==="acts"?"":"on"}" href="#/rules">Правила по УПД</a><a class="tab ${sub==="acts"?"on":""}" href="#/rules/acts">Акты несоответствия</a></div>`;
   if(sub==="acts"){if(!$("#actsbox")){$("#main").innerHTML=`<h1>База ограничений и инструкций</h1>${tabs}<div id="actsbox"></div>`;vActs($("#actsbox"))}return}
-  const today=new Date().toISOString().slice(0,10);
+  const today=tday();
   let L=(S.data.rules||[]);
   if(RF.show==="active")L=L.filter(r=>r.active);
   if(RF.q){L=L.filter(r=>wmatch(RF.q,[r.upd_number,r.supplier,r.sender,r.description,r.reason].join(" ")))}
@@ -6284,7 +6287,7 @@ function cmdVoice(inp,upd,btn){try{const r=new SR();r.lang="ru-RU";r.interimResu
   r.onend=()=>{btn.textContent="🎤"};r.onerror=()=>{btn.textContent="🎤";toast("Голос не распознан — напишите или нажмите микрофон на клавиатуре","err")};btn.textContent="⏺";r.start()}
   catch(_){toast("Голосовой ввод здесь недоступен — используйте микрофон на клавиатуре","err")}}
 function cmdOpen(pre,auto){if(!cmdOk())return;let o=$("#cmdk");if(o)o.remove();o=document.createElement("div");o.id="cmdk";o.className="cmdk";
-  o.innerHTML=`<div class="box" role="dialog" aria-label="Команда"><div class="in"><span style="font-size:22px">⚡</span><input id="cmdki" autocomplete="off" placeholder="Например: пропуск 7015 первые две" value="${esc(pre||"")}">${SR?'<button class="btn sm" id="cmdkmic" type="button" aria-label="Сказать голосом">🎤</button>':""}${can.write()?'<label class="btn sm" id="cmdkph" title="Снимок выдачи: «Заявка 7112: … - 1800 м2» — спишу количества (вы проверите)" aria-label="Снимок выдачи">📎<input type="file" id="cmdkf" accept="image/*,application/pdf" hidden></label>':""}<button class="btn sm" id="cmdkgo" type="button" aria-label="Выполнить">↵</button></div>
+  o.innerHTML=`<div class="box" role="dialog" aria-label="Команда"><button type="button" class="mx" id="cmdkx" aria-label="Закрыть" title="Закрыть">✕</button><div class="in"><span style="font-size:22px">⚡</span><input id="cmdki" autocomplete="off" placeholder="Например: пропуск 7015 первые две" value="${esc(pre||"")}">${SR?'<button class="btn sm" id="cmdkmic" type="button" aria-label="Сказать голосом">🎤</button>':""}${can.write()?'<label class="btn sm" id="cmdkph" title="Снимок выдачи: «Заявка 7112: … - 1800 м2» — спишу количества (вы проверите)" aria-label="Снимок выдачи">📎<input type="file" id="cmdkf" accept="image/*,application/pdf" hidden></label>':""}<button class="btn sm" id="cmdkgo" type="button" aria-label="Выполнить">↵</button></div>
    <div class="hint" id="cmdkh"></div><div id="cmdkc" class="aichat"></div><div class="ex">${CMD_EX.map(x=>`<button type="button" data-cx="${esc(x)}">${esc(x)}</button>`).join("")}</div>
    <div style="margin-top:10px;font-size:12px;color:#64748b">Enter — выполнить · Esc — закрыть · Ctrl+K — с любой страницы. Пропуск сохраняется черновиком, пока вы его не подтвердите.</div></div>`;
   document.body.appendChild(o);const inp=$("#cmdki",o);const upd=()=>{const c=cmdParse(inp.value);$("#cmdkh",o).textContent=c?((c.kind==="find"||c.loose)&&S.ai&&S.ai.on?"🤖 Спрошу помощника — Enter":"Понял: "+c.label):(S.ai&&S.ai.on?"🤖 Пишите свободными словами — помощник поймёт":"Напишите или скажите, что сделать")};inp.oninput=upd;upd();
@@ -6292,7 +6295,7 @@ function cmdOpen(pre,auto){if(!cmdOk())return;let o=$("#cmdk");if(o)o.remove();o
     if((c.kind==="find"||c.loose)&&await aiOn())return aiAsk(o,inp.value);   // 1.9.62: свободные слова — помощнику
     o.remove();try{await cmdRun(c)}catch(e){toast(e.message,"err")}};
   inp.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}else if(e.key==="Escape")o.remove()};$("#cmdkgo",o).onclick=go;
-  o.addEventListener("click",e=>{if(e.target===o)o.remove()});o.querySelectorAll("[data-cx]").forEach(b=>b.onclick=()=>{inp.value=b.dataset.cx;upd();inp.focus()});
+  $("#cmdkx",o).onclick=()=>o.remove();o.querySelectorAll("[data-cx]").forEach(b=>b.onclick=()=>{inp.value=b.dataset.cx;upd();inp.focus()});
   const mic=$("#cmdkmic",o);if(mic)mic.onclick=()=>cmdVoice(inp,upd,mic);setTimeout(()=>inp.focus(),30);
   const kf=$("#cmdkf",o);if(kf)kf.onchange=()=>{const f=kf.files[0];kf.value="";if(!f)return;const h=$("#cmdkh",o);issueFromFile(f,t=>{if(h)h.textContent=t}).catch(er=>{if(h)h.textContent="";toast(er.message,"err")})};   // 1.9.66
   aiPaint(o);aiOn().then(on=>{if(on&&$("#cmdki",o)){inp.placeholder="Пишите свободно: «сделай пропуск по 7114 и 7115», «сколько арматуры 12 пришло за 3 месяца»…";upd()}});
@@ -6325,7 +6328,7 @@ async function vMzZay(){if(!can.mz())return;const W=mzW();const cfg=mzzCfg();
     MZZ.res=await api("POST","/api/vs/mz/zay/find",{text,razdel});$("#mzzs").innerHTML=`${MZZ.res.ai==="yandex"?"🤖 Текст переписан помощником. ":""}Раздел: <b>${esc(MZZ.res.razdel||"любой")}</b> · строк: ${MZZ.res.lines.length}`;mzzPaint()});
   if(MZZ.res)mzzPaint()}
 function mzzPaint(){const box=$("#mzzres");if(!box||!MZZ.res)return;const R=MZZ.res,cfg=mzzCfg();
-  const plus7=()=>{const d=new Date(Date.now()+7*864e5);return dmy(d.toISOString().slice(0,10))};
+  const plus7=()=>{const d=new Date(Date.now()+7*864e5);return dmy(dkey(d))};
   box.innerHTML=R.lines.map((ln,li)=>`<div class="card" data-zl="${li}" style="margin-top:10px"><div><b>${esc(ln.name)}</b>${ln.orig&&ln.orig!==ln.name?` <span class="muted" style="font-size:12px">(искал и по вашим словам: «${esc(ln.orig)}»)</span>`:""}${ln.qty!=null?` — нужно <b>${fmtQ(ln.qty)} ${esc(ln.unit||"")}</b>`:' <span style="color:#b45309">— количество не понял, впишите у позиций</span>'}</div>
     <div class="muted" style="font-size:13px">${ln.cands.length?`свободных позиций: ${ln.cands.length}${ln.qty!=null?` · свободно всего ${fmtQ(ln.free_total)} ${esc(ln.unit||"")}${ln.enough?" ✓":' — <span style="color:#dc2626">не хватает</span>'}`:""}`:'<span style="color:#dc2626">свободных позиций нет (нет PID / № УПД, другой статус или раздел, или всё уже заявлено)</span>'}</div>
     ${ln.cands.map(c=>`<div class="row" style="gap:8px;align-items:center;border-top:1px solid #e2e8f0;margin-top:6px;padding-top:6px;flex-wrap:wrap">
@@ -6336,7 +6339,7 @@ function mzzPaint(){const box=$("#mzzres");if(!box||!MZZ.res)return;const R=MZZ.
       ${c.no_upd||c.no_qty?`<span class="muted" style="font-size:12px">${c.no_upd?"выбрать можно, когда будет УПД":"сначала впишите количество в оперативку"}</span></div>`:`<input data-zq="${li}:${esc(c.pid)}" data-free="${c.free}" inputmode="decimal" placeholder="0" style="width:90px" aria-label="Сколько взять"><span class="muted">${esc(c.unit)}</span><button class="btn sm" type="button" data-zall="${li}:${esc(c.pid)}">все</button></div>`}`).join("")}
     <div data-zsum="${li}" style="margin-top:6px;font-weight:600"></div></div>`).join("")+
    (R.lines.some(l=>l.cands.length)?`<div class="card" style="margin-top:12px"><b>Шапка заявки</b> <span class="muted">— запоминается на этом телефоне</span>
-    <div class="row" style="gap:8px;flex-wrap:wrap"><div class="grow" style="min-width:130px"><label class="f" for="zno">№ заявки</label><input id="zno" value="${esc(mzzNext(cfg.last_no))}" placeholder="например 456-АР"></div><div class="grow" style="min-width:130px"><label class="f" for="zdt">Дата</label><input id="zdt" type="date" value="${new Date().toISOString().slice(0,10)}"></div><div class="grow" style="min-width:130px"><label class="f" for="zpl">Планируемая дата получения</label><input id="zpl" value="${esc(cfg.planned&&cfg.planned_on===new Date().toISOString().slice(0,10)?cfg.planned:plus7())}"></div></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><div class="grow" style="min-width:130px"><label class="f" for="zno">№ заявки</label><input id="zno" value="${esc(mzzNext(cfg.last_no))}" placeholder="например 456-АР"></div><div class="grow" style="min-width:130px"><label class="f" for="zdt">Дата</label><input id="zdt" type="date" value="${tday()}"></div><div class="grow" style="min-width:130px"><label class="f" for="zpl">Планируемая дата получения</label><input id="zpl" value="${esc(cfg.planned&&cfg.planned_on===tday()?cfg.planned:plus7())}"></div></div>
     <label class="f" for="zob">Обособленное подразделение, проект</label><input id="zob" value="${esc(cfg.object||'ОП "Геленджик Марина"')}">
     <div class="row" style="gap:8px;flex-wrap:wrap"><div class="grow" style="min-width:130px"><label class="f" for="zfw">Со склада</label><input id="zfw" value="${esc(cfg.from_wh||'Основной склад ООО "Велесстрой"')}"></div><div class="grow" style="min-width:130px"><label class="f" for="zto">для (организация)</label><input id="zto" value="${esc(cfg.to_org||'ООО "ВелесстройМонтаж"')}"></div></div>
     <label class="f" for="zmol">МОЛ — должность, ФИО получателя</label><input id="zmol" value="${esc(cfg.recipient||S.user.name||"")}">
@@ -6364,7 +6367,7 @@ function mzzPaint(){const box=$("#mzzres");if(!box||!MZZ.res)return;const R=MZZ.
   // 1.9.69: шапка запоминается сразу при вводе (а не только после создания заявки)
   const HF={zob:"object",zfw:"from_wh",zto:"to_org",zmol:"recipient",zcn:"contract_no",zcd:"contract_date",zpn:"poa_no",zpd:"poa_date"};
   Object.keys(HF).forEach(id=>{const el=$("#"+id);if(el)el.addEventListener("input",()=>mzzSave({[HF[id]]:el.value.trim()}))});
-  {const pl=$("#zpl");if(pl)pl.addEventListener("input",()=>mzzSave({planned:pl.value.trim(),planned_on:new Date().toISOString().slice(0,10)}))}}
+  {const pl=$("#zpl");if(pl)pl.addEventListener("input",()=>mzzSave({planned:pl.value.trim(),planned_on:tday()}))}}
 // следующий номер заявки: «455-АР» → «456-АР», «7015» → «7016»
 function mzzNext(n){n=String(n||"").trim();if(!n)return "";const m=n.match(/^(\D*)(\d+)(.*)$/);if(!m)return "";const v=String(+m[2]+1);return m[1]+(v.length<m[2].length?"0".repeat(m[2].length-v.length)+v:v)+m[3]}
 /* ===================== 1.9.66: 📋 СКК — УВЕДОМЛЕНИЕ НА ВХОДНОЙ КОНТРОЛЬ (УПД + спецификация → Excel по образцу) ===================== */
@@ -6373,7 +6376,7 @@ function skkObj(code){const o=[];String(code||"").split(/[,;\n]+/).forEach(c=>{c
 function skkNoticeRows(U,times){const R=[];U.forEach(u=>{updItems(u).forEach(it=>{const nm=it.spec_name||it.name;if(!nm)return;const code=String(it.objcode||"").trim();
     R.push({obj:skkObj(code)||String(it.stage||it.object||"").trim(),code,name:nm,vol:(it.qty==null||it.qty===""?"":fmtQ(it.qty))+(it.spec_unit||it.unit?" "+(it.spec_unit||it.unit):""),time:times[u.id]||"",upd:u.number})})});return R}
 async function skkNotice(){
-  const since=new Date(Date.now()-21*864e5).toISOString().slice(0,10);
+  const since=dkey(new Date(Date.now()-21*864e5));
   const U=(await all("upd_docs",`status!="draft"&&(date>="${since}"||created>="${since}")`,"-date,-created")).slice(0,150);
   let cfg={};try{cfg=JSON.parse(localStorage.getItem("vs_skk_notice")||"{}")||{}}catch(_){}
   const today=dkey(new Date());const T0=["10:00","10:30","11:00","11:30","12:00","13:00","13:30","14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30"];
@@ -6595,7 +6598,7 @@ async function arrShow(q,days){const j=await api("GET",`/api/vs/arrivals?q=${enc
    $("#arrx",box).onclick=e=>act(e.target,()=>{const T=XS.txt;const r=[[{v:"ПРИХОД МАТЕРИАЛА: «"+j.query+"» за "+j.days+" дн.",s:XS.title}],[{v:"Итого: "+j.totals.map(t=>fmtQ(t.qty)+" "+t.unit).join("; ")+" · строк "+j.count+" · выгружено "+dt(new Date().toISOString()),s:T}],[],
      ["Дата","Откуда","№ УПД","Поставщик","Материал","Кол-во","Ед."].map(v=>({v,s:XS.head}))];
      j.lines.forEach(x=>r.push([{v:dmy(x.date),s:T},{v:x.src,s:x.src==="СКК"?XS.sB||T:XS.sG},{v:x.upd,s:T},{v:x.supplier,s:T},{v:x.name,s:T},{v:x.qty,s:T},{v:x.unit,s:T}]));
-     saveBlob(xlsxBlob([{name:"Приход",cols:[11,10,16,34,50,10,7],rows:r,merges:["A1:G1","A2:G2"],freeze:4,filter:"A4:G"+(4+j.lines.length)}]),"Prihod_"+new Date().toISOString().slice(0,10)+".xlsx")})})}
+     saveBlob(xlsxBlob([{name:"Приход",cols:[11,10,16,34,50,10,7],rows:r,merges:["A1:G1","A2:G2"],freeze:4,filter:"A4:G"+(4+j.lines.length)}]),"Prihod_"+tday()+".xlsx")})})}
 // ---------- ОМТС по ссылке: заявки и подпись «Согласовано ОМТС» ----------
 const OMT={q:""};
 async function vOmts(_i,changed){if(changed&&$("#omtl"))return;
@@ -6713,8 +6716,11 @@ function pultList(){const box=$("#pultl");if(!box||!PLT.d)return;const x=PLT.d[P
     popMenu(b,[["open","📄 Открыть"],rq&&PLT.tile!=="mail"&&can.write()?["close","✅ Закрыть по шагам"]:null,rq?["print","🖨 Печать формы"]:null].filter(Boolean),k=>{
       if(k==="open"){if(a.dataset.pass)a.click();else location.hash=h}else if(k==="close")rqDo("close",rq);else if(k==="print")act(null,async()=>{const r=await api("GET","/api/collections/requests/records/"+rq);printRequest(r,await all("request_items",`request="${rq}"`,"sort"))})})});
   box.querySelectorAll("[data-pass]").forEach(a=>a.onclick=async e=>{e.preventDefault();try{passEdit(await api("GET","/api/collections/passes/records/"+a.dataset.pass))}catch(er){toast(er.message,"err")}})}
+// 1.9.76: окно не закрывается кликом мимо; ✕ всегда вверху справа (и после перерисовки окна), «Отмена» остаётся
+function mxAdd(b){if(b&&!b.querySelector(":scope>.mx")){const x=document.createElement("button");x.type="button";x.className="mx";x.setAttribute("data-mx","");x.setAttribute("aria-label","Закрыть");x.title="Закрыть";x.textContent="✕";b.prepend(x)}}
 function modal(html,bind){closeModal();const m=document.createElement("div");m.className="modal";m.id="modal";m.innerHTML=`<div class="box">${html}</div>`;
-  m.addEventListener("click",e=>{if(e.target===m||e.target.hasAttribute("data-close"))closeModal()});document.body.appendChild(m);
+  {const b=m.querySelector(".box");mxAdd(b);new MutationObserver(()=>mxAdd(b)).observe(b,{childList:true})}
+  m.addEventListener("click",e=>{if(e.target.closest("[data-mx]")||e.target.hasAttribute("data-close"))closeModal()});document.body.appendChild(m);
   bind&&bind(m);const f=m.querySelector("input:not([type=checkbox]),textarea,select");if(f&&innerWidth>860)f.focus()}
 function closeModal(){const m=$("#modal");if(m)m.remove()}
 
@@ -6742,6 +6748,7 @@ const DPAR={request:"requests",receipt:"receive",upd:"skk",updedit:"skk",skkact:
 function dtOk(k){if(!DTILE[k])return false;if(["users","fields","bc","backup"].includes(k))return can.admin();if(k==="pult"||k==="ai")return cmdOk();if(role()==="viewer")return !["inbox","walk","bc"].includes(k);return true}
 const p2=n=>(n<10?"0":"")+n;
 const dkey=d=>d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+const tday=()=>dkey(new Date());   // 1.9.76: сегодня по часам телефона/компьютера (не UTC — в 00–03 МСК было «вчера»)
 const DWD=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"],DMN=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
 const DHOL={"01-01":1,"01-02":1,"01-03":1,"01-04":1,"01-05":1,"01-06":1,"01-07":1,"01-08":1,"02-23":1,"03-08":1,"05-01":1,"05-09":1,"06-12":1,"11-04":1};
 const DEVC={res:"#38bdf8",worker:"#a78bfa",req:"#fbbf24",rnote:"#f472b6",note:"#34d399",ship:"#60a5fa",sum:"#94a3b8",hol:"#fb7185"};
@@ -7053,7 +7060,7 @@ async function dkExcel(){if(!DK.d)await dkLoad(true);const d=DK.d;if(!d)throw ne
   saveBlob(xlsxBlob([{name:"Показатели",cols:[38,14,26,14],rows:s1,merges:["A1:D1","A2:D2"],freeze:4},
     {name:"По дням",cols:[12,16,16,16,16,18,16],rows:s2,merges:["A1:G1"],freeze:3,filter:"A3:G"+(3+d.days.length)},
     {name:"Пора закрыть",cols:[12,30,24,9,50,10,7,17,22],rows:s3,merges:["A1:I1","A2:I2"],freeze:4,filter:"A4:I"+(4+cl.all.length+cl.one.length)},
-    {name:"Объекты",cols:[44,16,16],rows:s4,merges:["A1:C1"],freeze:3}]),"Pokazateli_sklada_"+(DK.p==="year"?"god":DK.p+"dn")+"_"+new Date().toISOString().slice(0,10)+".xlsx")}
+    {name:"Объекты",cols:[44,16,16],rows:s4,merges:["A1:C1"],freeze:3}]),"Pokazateli_sklada_"+(DK.p==="year"?"god":DK.p+"dn")+"_"+tday()+".xlsx")}
 
 /* ---------- 1.9.71: 📋 задачи стропальщикам по шагам — на сервере, фото со штампом, MAX, печать A4, ссылка для бригады ---------- */
 const STK={status:"open",q:"",pre:null,draft:null,cur:null};
@@ -7381,9 +7388,9 @@ function aiFb(o,i,good,fix){const m=AIH[i],q=(AIH[i-1]||{}).content||"";
   return api("POST","/api/vs/ai/feedback",{q,a:m.content,good,fix:fix||"",tools:m.used||[]}).then(()=>{m.fb=good?"g":"b";aiPaint(o);toast(good?"👍 Запомнил как удачный пример":"👎 Урок записан — помощник учтёт в следующих ответах","ok")})}
 async function aiLessons(){const L=(await api("GET","/api/vs/ai/lessons")).items||[];
   modal(`<h3>🧠 Уроки помощника</h3><div class="muted">👎 с подсказкой «как надо» — помощник соблюдает это в следующих ответах; 👍 — удачные примеры. Выключите или удалите, если урок неверный.</div>
-   <div style="max-height:60vh;overflow:auto;margin-top:8px">${L.length?L.map(x=>`<div class="card" style="margin-top:6px;padding:10px" data-ail="${x.id}"><div class="row" style="justify-content:space-between;gap:6px"><b>${x.good?"👍":"👎"} «${esc(x.q)}»</b>
+   <div style="max-height:60vh;overflow:auto;margin-top:8px">${L.length?L.map(x=>`<div class="card" style="margin-top:6px;padding:10px" data-ail="${x.id}"><div class="row" style="justify-content:space-between;gap:6px"><b>${/^📏/.test(x.q)?"📏 Правило"+(x.q.replace(/^📏\s*/,"")&&x.q.replace(/^📏\s*/,"")!=="общее правило"?" · «"+esc(x.q.replace(/^📏\s*/,""))+"»":""):(x.good?"👍":"👎")+" «"+esc(x.q)+"»"}</b>
      <span class="row" style="gap:4px"><label class="btn sm"><input type="checkbox" data-ila ${x.active?"checked":""}> учитывать</label><button class="btn sm r" data-ild>🗑</button></span></div>
-     ${x.fix?`<div>✅ Как надо: ${esc(x.fix)}</div>`:""}<div class="muted" style="font-size:13px">${x.tools?"инструменты: "+esc(x.tools)+" · ":""}${esc(x.by_name)}, ${dt(x.created)}</div></div>`).join(""):`<div class="muted">Уроков пока нет. Под ответом помощника нажмите 👍 или 👎.</div>`}</div>
+     ${x.fix?`<div>${/^📏/.test(x.q)?"":"✅ Как надо: "}${esc(x.fix)}</div>`:""}<div class="muted" style="font-size:13px">${x.tools?"инструменты: "+esc(x.tools)+" · ":""}${esc(x.by_name)}, ${dt(x.created)}</div></div>`).join(""):`<div class="muted">Уроков пока нет. Под ответом помощника нажмите 👍 или 👎.</div>`}</div>
    <div class="row" style="margin-top:12px"><button class="btn grow" data-close>Закрыть</button></div>`,
   mb=>mb.querySelectorAll("[data-ail]").forEach(c=>{const id=c.dataset.ail;
     c.querySelector("[data-ila]").onchange=e=>act(null,()=>api("POST","/api/vs/ai/lessons/set",{id,active:e.target.checked}),e.target.checked?"Урок учитывается":"Урок выключен");
@@ -7408,7 +7415,7 @@ async function printClosed(ids){ids=[...new Set(ids||[])];if(!ids.length)throw n
   toast(ids.length>1?`Готово к печати: ${ids.length} заявок — «🖨 Печать / сохранить в PDF»`:"Готово к печати","ok")}
 async function packPrint(){const f=await rqFilter();
   const L=f===null?[]:((await api("GET",`/api/collections/requests/records?perPage=80&sort=-closed_at&filter=${encodeURIComponent("(status='closed') && "+(f||"id!=''"))}`)).items||[]);
-  const today=new Date().toISOString().slice(0,10);
+  const today=tday();
   modal(`<h3>🖨 Пакет на печать — закрытые заявки</h3><div class="muted">Каждая заявка: форма и страница с фото позиций и подписанной заявки. По фильтру списка, до 80 заявок.</div>
    ${L.length?`<label class="btn sm" style="margin-top:8px"><input type="checkbox" id="pkall"> Все (${L.length})</label><div style="max-height:55vh;overflow:auto;margin-top:6px">${L.map(r=>`<label class="row" style="gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-pk="${r.id}" ${String(r.closed_at||"").slice(0,10)===today?"checked":""}>
      <span class="grow"><b>№ ${esc(r.number)}</b> · ${esc(r.object||"")} · ${esc(r.recipient||"")}<br><span class="muted">закрыта ${dt(r.closed_at)}</span></span></label>`).join("")}</div>`:`<div class="muted" style="margin-top:8px">Закрытых заявок по этому фильтру нет.</div>`}
@@ -7419,12 +7426,41 @@ async function packPrint(){const f=await rqFilter();
 /* ---------- 1.9.73: 📚 документы для помощника — справочник правится здесь, инструкции/нормативы (Word/Excel/PDF/PowerPoint) → текст ---------- */
 async function vAiDocs(){if(!can.write()){location.hash="#/home";return}
   $("#main").innerHTML=`<h1>📚 Документы для помощника</h1><div class="muted" style="margin:-6px 0 10px">Помощник отвечает по этим текстам. Добавили инструкцию — он её знает сразу, без обновления программы. Word, Excel, PDF и PowerPoint превращаются в текст (MarkItDown); текст можно поправить.</div>
+   ${AD_HOW()}
    <div class="card"><label class="btn p">📄 Добавить документы<input type="file" id="adf" multiple accept=".docx,.xlsx,.xls,.pdf,.pptx,.txt,.md,.csv" hidden></label><span class="muted" id="adfs" style="margin-left:8px"></span></div>
    <div id="adl" style="margin-top:10px"><div class="muted">Загрузка…</div></div>`;
+  $("#adrule").onclick=()=>aiRule();$("#adhow").ontoggle=e=>{AD_OPEN=e.target.open};{const l=$("#adles");if(l)l.onclick=e=>act(e.target,()=>aiLessons())}
   $("#adf").onchange=async()=>{const fs=[...$("#adf").files];if(!fs.length)return;$("#adfs").textContent="Читаю "+fs.length+"…";
     try{const fd=new FormData();fs.forEach(f=>fd.append("f",f,f.name));const j=await api("POST","/api/vs/ai/docs/upload",fd,true);const bad=j.items.filter(x=>x.note);
       toast(`Добавлено: ${j.items.length}`+(bad.length?` · с ошибкой: ${bad.length}`:""),bad.length?"err":"ok")}catch(e){toast(e.message,"err")}await adList()};
   await adList()}
+// 1.9.76: ❓ как писать правила помощнику — куда что писать, как писать, примеры; «＋ Записать правило» без неудачного ответа
+const AD_HOW_PRE=s=>`<pre style="white-space:pre-wrap;background:rgba(100,116,139,.1);border-radius:8px;padding:8px 10px;margin:4px 0 8px;font-size:12.5px">${esc(s)}</pre>`;
+let AD_OPEN=false;   // раскрыта ли карточка — помнится, пока открыта программа (страница перерисовывается)
+const AD_HOW=()=>`<details class="card" id="adhow" style="margin-bottom:10px"${AD_OPEN?" open":""}><summary style="cursor:pointer;font-weight:700;font-size:16px">❓ Как писать правила для помощника</summary>
+ <div style="margin-top:8px"><b>1. Куда писать — по тому, что нужно</b>
+ <div class="tw"><table><tr><th>Что нужно</th><th>Куда</th><th>Как</th></tr>
+  <tr><td>«Всегда делай так», «это слово значит …»</td><td><b>📏 Правило</b></td><td>«＋ Записать правило» ниже — или 👎 под неудачным ответом и «как надо». Помощник видит правила в <b>каждом</b> ответе.</td></tr>
+  <tr><td>Как устроена программа: где кнопка, что значит статус</td><td><b>📘 Справочник</b></td><td>«✏ Править справочник» → добавить раздел в конец (образец ниже).</td></tr>
+  <tr><td>Регламенты, нормы, приказы, большие инструкции</td><td><b>📄 Документ</b></td><td>«📄 Добавить документы» — Word, Excel, PDF. Помощник ищет в нём по словам вопроса.</td></tr></table></div>
+ <b>2. Как написать правило, чтобы помощник понял</b>
+ <ul style="margin:4px 0 8px;padding-left:20px"><li>Одно правило — одна мысль. Начните с «Когда …» / «Если …», дальше — «делай …».</li>
+  <li>Пишите слова так, как их пишут люди, все варианты — и латиницей: «f18, ф18, Ø18, d18, д18».</li>
+  <li>Скажите, какой нужен результат: что показать и в каком виде (таблица: заявка, позиция, кол-во, ед.).</li>
+  <li>Названия кнопок и числа — точно как в программе.</li>
+  <li>Правило устарело — выключите его в «🧠 Уроки помощника», а не пишите рядом противоположное.</li>
+  <li>Не пишите пароли, ключи и личные данные.</li></ul>
+ <b>3. Пример правила</b>${AD_HOW_PRE("Когда спрашивают арматуру «f18 / ф18 / Ø18 / d18 / д18 / 18 мм» — это диаметр 18 мм, не 180 и не 1800. Ищи по всем заявкам и покажи таблицей: заявка, дата, позиция, кол-во, ед., выдано.")}
+ <b>4. Пример раздела справочника</b> <span class="muted">— первая строка «## Название», вторая «ключи: …» (слова, по которым помощник найдёт раздел, по-русски и латиницей), дальше пункты «- …»</span>${AD_HOW_PRE("## Отгрузка по сообщению\nключи: отгрузка отгрузи машина сообщение скрин otgruzka\n- Сообщение «7177 — пена 10 шт, 7179 — уголок 2 т» — это отгрузка по заявкам 7177 и 7179.\n- Позиции и количества берутся из сообщения; «Доставлено» выдаёт по заявкам и кладёт фото груза в заявки.")}
+ <b>5. Проверка</b><div>Спросите помощника так, как спросит кладовщик. Ответ не тот — 👎 и напишите, как надо.</div>
+ <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap"><button class="btn p" id="adrule" type="button">＋ Записать правило</button>${can.manage()?`<button class="btn" id="adles" type="button">🧠 Уроки и правила помощника</button>`:""}</div></div></details>`;
+function aiRule(){modal(`<h3>📏 Правило для помощника</h3><div class="muted">Помощник соблюдает правила в каждом ответе. Коротко: когда — что делать (до 700 знаков). Выключить или удалить — «🧠 Уроки помощника».</div>
+   <label class="f" for="arq">Пример вопроса <span class="muted">— необязательно</span></label><input id="arq" maxlength="200" placeholder="например: сколько ф18 по заявкам" autocomplete="off">
+   <label class="f" for="arf">Правило *</label><textarea id="arf" rows="6" maxlength="700" placeholder="Когда … — делай …"></textarea><div class="muted" id="arn" style="text-align:right;font-size:12px">0 / 700</div>
+   <div class="row" style="margin-top:12px"><button class="btn p grow" id="mok">💾 Записать правило</button><button class="btn" data-close>Отмена</button></div>`,
+  mb=>{const f=$("#arf",mb);f.oninput=()=>{$("#arn",mb).textContent=f.value.length+" / 700"};
+    $("#mok",mb).onclick=e=>act(e.target,async()=>{const t=f.value.trim();if(t.length<10)throw new Error("Напишите правило — когда и что делать (хотя бы 10 знаков).");
+      await api("POST","/api/vs/ai/feedback",{rule:true,q:$("#arq",mb).value.trim(),a:"",good:false,fix:t});closeModal()},"📏 Правило записано — помощник учитывает его с этого ответа")})}
 async function adList(){const box=$("#adl");if(!box)return;let L=[];try{L=(await api("GET","/api/vs/ai/docs")).items||[]}catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
   box.innerHTML=L.map(d=>`<div class="card" style="margin-top:8px" data-ad="${d.id}"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap">
      <b>${d.kind==="guide"?"📘":"📄"} ${esc(d.title||d.fname)}</b><span class="row" style="gap:6px;flex-wrap:wrap">
