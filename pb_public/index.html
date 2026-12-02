@@ -1461,10 +1461,17 @@ const xv=w=>[...new Set([w,w.replace(/x/g,"х"),w.replace(/х/g,"x")])];
 const rngW=w=>{const m=String(w).match(/^(\d+(?:[.,]\d+)?)-(\d+(?:[.,]\d+)?)$/);if(!m)return null;const a=parseFloat(m[1].replace(",",".")),b=parseFloat(m[2].replace(",","."));return a<b?[a,b]:null};
 const rngVals=w=>{const r=rngW(w);if(!r)return null;const dec=r.some(x=>!Number.isInteger(x)),st=dec?0.1:1;if((r[1]-r[0])/st>200)return [];
   const V=[];for(let i=0;r[0]+i*st<=r[1]+1e-9;i++){const v=Math.round((r[0]+i*st)*10)/10;const t=String(v);V.push(t);if(t.includes("."))V.push(t.replace(".",","))}return V};
-const wfil=(q,fld="search_lc")=>qWords(q).map(w=>{const R=rngVals(w);if(R&&!R.length)return "";return "("+(R||xv(w)).map(v=>`${fld}~"${v}"`).join("||")+")"}).filter(Boolean).join("&&");
+// 1.9.77: диаметр — «ф18» = f18 = Ø18 = d18 = д18 = 18мм = 18-А500С = А500С 18 = «арматура 18»; 180 и 1800 — не 18 (так же, как у помощника на сервере)
+const diaW=w=>{const m=String(w).toLowerCase().replace(/[⌀∅]/g,"ø").match(/^(?:фи|ф|fi|f|ø|d|д)=?(\d{1,3}(?:[.,]\d+)?)$|^(\d{1,3}(?:[.,]\d+)?)мм$/);return m?String(parseFloat((m[1]||m[2]).replace(",","."))):null};
+const DIA_RE=(()=>{const N="(\\d{1,3}(?:\\.\\d+)?)",E="(?!\\d|\\.\\d)",EL="(?!\\d|\\.\\d|\\s*[хx×*]|\\s*[мm](?![a-zа-я]))",P="(?:диаметр[а-я]*|диам\\.?|фи|ф|fi|f|ø|dn|ду|d|д)";
+  return ["(?:^|[^a-zа-я])"+P+"\\s*[=:]?\\s*"+N+E,"(?:^|[^\\d.х×*/=])"+N+"\\s*мм(?![a-zа-я])","(?:^|[^\\d.])"+N+"\\s*-?\\s*[аa]\\s*-?\\s*(?:500|400|240|300|600|iii|ii)(?!\\d)",
+    "[аa]\\s*-?\\s*(?:500|400|240|300|600|iii|ii)\\s*[сc]?\\s*[-–]?\\s*(?:ф|f|ø|d|д)?\\s*=?\\s*"+N+EL,"(?:арматур[а-я]*|armatur[a-z]*)\\s+(?:класса\\s+)?"+N+EL].map(x=>new RegExp(x,"g"))})();
+const diasT=t=>{t=String(t||"").toLowerCase().replace(/ё/g,"е").replace(/[⌀∅]/g,"ø").replace(/(\d),(?=\d)/g,"$1.");const D=[];DIA_RE.forEach(re=>{re.lastIndex=0;let m;while((m=re.exec(t))){const v=String(parseFloat(m[1]));if(!D.includes(v))D.push(v);if(!m[0].length)re.lastIndex++}});return D};
+const diaVars=n=>{const a=[n].concat(n.includes(".")?[n.replace(".",",")]:[]);return a.flatMap(x=>["ф"+x,"f"+x,"ø"+x,"d"+x,"д"+x,"ф "+x,"ø "+x,"d "+x,"д "+x,"d="+x,"фи"+x,x+"мм",x+" мм",x+"-а",x+" а5",x+"а5",x+" а-",x+" a5","а500с "+x,"а500с-"+x,"а500с ф"+x,"арматура "+x,"диаметр "+x,"диаметром "+x])};
+const wfil=(q,fld="search_lc")=>qWords(q).map(w=>{const d=diaW(w);if(d)return "("+diaVars(d).map(v=>`${fld}~"${v}"`).join("||")+")";const R=rngVals(w);if(R&&!R.length)return "";return "("+(R||xv(w)).map(v=>`${fld}~"${v}"`).join("||")+")"}).filter(Boolean).join("&&");
 // 1.9.12: число в запросе — только целым числом: «50» находит «5,5х50», «50 мм», но не «150», «5.50», «2050»
 const numW=w=>/^\d+([.,]\d+)?$/.test(w);
-const wHit=(T,w)=>{const R=rngW(w);if(R){if(T.includes(w.replace(/,/g,".")))return true;return (T.match(/\d+(?:\.\d+)?/g)||[]).some(n=>{const v=parseFloat(n);return v>=R[0]-1e-9&&v<=R[1]+1e-9})}
+const wHit=(T,w)=>{const d=diaW(w);if(d)return diasT(T).includes(d);const R=rngW(w);if(R){if(T.includes(w.replace(/,/g,".")))return true;return (T.match(/\d+(?:\.\d+)?/g)||[]).some(n=>{const v=parseFloat(n);return v>=R[0]-1e-9&&v<=R[1]+1e-9})}
   w=w.replace(/x/g,"х").replace(/(\d),(?=\d)/g,"$1.");if(!numW(w))return T.includes(w);const n=w;let i=-1;
   while((i=T.indexOf(n,i+1))>=0){const a=T[i-1],b=T[i+n.length],c=T[i+n.length+1];if((a===undefined||!/[\d.]/.test(a))&&(b===undefined||!(/\d/.test(b)||(b==="."&&c&&/\d/.test(c)))))return true}return false};
 const wmatch=(q,t)=>{const T=lcq(t).replace(/x/g,"х").replace(/(\d),(?=\d)/g,"$1.");return qWords(q).every(w=>wHit(T,w))};
@@ -1478,7 +1485,7 @@ async function rqFilter(){const f=[];const qq=s=>s.replace(/["\\]/g,"");
   const df=rqDateF();   // 1.9.69: «Закрытые» — по дате закрытия, «В учёте» — по дате передачи в учёт
   if(RQ.from)f.push(`${df}>="${new Date(RQ.from+"T00:00").toISOString().replace("T"," ")}"`);
   if(RQ.to)f.push(`${df}<"${new Date(new Date(RQ.to+"T00:00").getTime()+86400000).toISOString().replace("T"," ")}"`);
-  if(RQ.mat){const its=await all("request_items",wfil(RQ.mat),"-created");const ids=[...new Set(its.map(i=>i.request))].slice(0,150);
+  if(RQ.mat){const its=(await all("request_items",wfil(RQ.mat),"-created")).filter(i=>wmatch(RQ.mat,i.search_lc||i.material));const ids=[...new Set(its.map(i=>i.request))].slice(0,150);   // 1.9.77: точно (ф18 ≠ ф180)
     if(!ids.length)return null;f.push("("+ids.map(i=>`id="${i}"`).join("||")+")")}
   return f.join("&&")}
 // Поставщик со скана: опечатки распознавания → известное написание
@@ -6380,7 +6387,7 @@ async function skkNotice(){
   const U=(await all("upd_docs",`status!="draft"&&(date>="${since}"||created>="${since}")`,"-date,-created")).slice(0,150);
   let cfg={};try{cfg=JSON.parse(localStorage.getItem("vs_skk_notice")||"{}")||{}}catch(_){}
   const today=dkey(new Date());const T0=["10:00","10:30","11:00","11:30","12:00","13:00","13:30","14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30"];
-  const sel={};U.forEach(u=>{if((u.date||"").slice(0,10)===today||(u.created||"").slice(0,10)===today)sel[u.id]=1});
+  const sel={};U.forEach(u=>{if((u.date||"").slice(0,10)===today||(u.created&&pd(u.created)&&dkey(pd(u.created))===today))sel[u.id]=1});
   modal(`<h3>📋 Уведомление на входной контроль</h3><div class="muted">«Информация о необходимости осуществления входного контроля ТМЦ» — Excel по образцу СКК. Строки — позиции отмеченных УПД; объект и шифр РД — из спецификации (если применена) или оперативки.</div>
    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><div class="grow"><label class="f" for="ntd">На дату</label><input id="ntd" type="date" value="${today}"></div><div class="grow"><label class="f" for="ntt0">Время первого УПД</label><select id="ntt0">${T0.map(t=>`<option>${t}</option>`).join("")}</select></div></div>
    <label class="f" for="ntti">Объект строительства (шапка)</label><input id="ntti" value="${esc(cfg.title||'"Многофункциональный рекреационный комплекс "Геленджик. Марина"')}">
@@ -6545,9 +6552,10 @@ function aiEv(L){if(!L||!L.length)return "";const ft=S.fileToken||"";
     ${(c.ph||[]).length?`<div class="aievp">${c.ph.map(p=>{const u="/api/files/"+p.c+"/"+p.id+"/"+encodeURIComponent(p.f);return /\.pdf$/i.test(p.f)?`<a href="${u}?token=${ft}" target="_blank" rel="noopener" class="aipdf" title="${esc(p.k)}">📄<small>${esc(p.k)}</small></a>`:`<a href="${u}?token=${ft}" target="_blank" rel="noopener" title="${esc(p.k)}"><img src="${u}?thumb=${AI_TH[p.c]||"200x200"}&token=${ft}" alt="${esc(p.k)}" loading="lazy"><small>${esc(p.k)}</small></a>`}).join("")}</div>`:""}
     ${(c.ps||[]).length?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${c.ps.map(p=>`<button class="btn sm" type="button" data-aip="${esc(p.id)}">${esc(p.t)}</button>`).join("")}</div>`:""}${c.none?`<div class="muted" style="font-size:12px">${esc(c.none)}</div>`:""}</div>`).join("")}</div>`}
 function aiPaint(o){const box=$("#cmdkc",o);if(!box)return;
-  box.innerHTML=AIH.length?AIH.map((m,i)=>m.role==="user"?`<div class="aim u">${esc(m.content)}</div>`:`<div class="aim a">🤖 ${aiMd(m.content)}${aiEv(m.ev)}${(m.acts||[]).map((a,k)=>`<br><button class="btn sm" data-aia="${i}:${k}">${esc(a.label||"Открыть")}</button>`).join("")}
+  box.innerHTML=AIH.length?AIH.map((m,i)=>m.role==="user"?`<div class="aim u">${esc(m.content)}</div>`:`<div class="aim a">🤖 ${aiMd(m.content)}${aiEv(m.ev)}${(m.acts||[]).map((a,k)=>`<br><button class="btn sm" data-aia="${i}:${k}">${esc(a.label||"Открыть")}</button>`).join("")}${(m.tables||[]).map((t,k)=>`<br><button class="btn sm" data-aix="${i}:${k}" title="Полная таблица — все найденные строки, с цветом">📊 Excel: ${esc(t.title)} · ${t.count} стр.</button>`).join("")}
      ${String(m.content||"").startsWith("⚠")?"":m.fb?`<div class="muted" style="font-size:12px;margin-top:4px">${m.fb==="g"?"👍 отмечено как удачный ответ":"👎 урок записан"}</div>`:`<div class="aifb"><button type="button" class="btn sm" data-aig="${i}" title="Ответ правильный — запомнить как пример">👍</button><button type="button" class="btn sm" data-aib="${i}" title="Ответ неправильный — научить">👎</button></div>`}</div>`).join("")+`<div style="text-align:right"><button class="btn sm" id="aiclr" type="button">🧹 Новый разговор</button></div>`:"";
   box.querySelectorAll("[data-aia]").forEach(b=>b.onclick=()=>{const [i,k]=b.dataset.aia.split(":").map(Number);aiAct(AIH[i].acts[k],o)});
+  box.querySelectorAll("[data-aix]").forEach(b=>b.onclick=()=>{const [i,k]=b.dataset.aix.split(":").map(Number);try{aiXlsx(AIH[i].tables[k])}catch(e){toast(e.message,"err")}});
   box.querySelectorAll("[data-aig]").forEach(b=>b.onclick=()=>act(b,()=>aiFb(o,+b.dataset.aig,true)));
   box.querySelectorAll("[data-aib]").forEach(b=>b.onclick=()=>{const i=+b.dataset.aib,w=b.parentNode;w.innerHTML=`<div class="muted" style="font-size:13px">Как надо было ответить или что сделать? (помощник запомнит)</div><textarea rows="2" data-aif placeholder="например: «sve zajavke» — это и закрытые тоже; бери person_requests"></textarea><div class="row" style="gap:6px;margin-top:4px"><button type="button" class="btn sm p" data-aifs>Научить</button><button type="button" class="btn sm" data-aifc>Отмена</button></div>`;
     w.querySelector("[data-aif]").focus();w.querySelector("[data-aifc]").onclick=()=>aiPaint(o);w.querySelector("[data-aifs]").onclick=e=>{const t=w.querySelector("[data-aif]").value.trim();if(!t){toast("Напишите, как надо","err");return}act(e.target,()=>aiFb(o,i,false,t))}});
@@ -6555,6 +6563,31 @@ function aiPaint(o){const box=$("#cmdkc",o);if(!box)return;
   box.querySelectorAll("[data-aip]").forEach(b=>b.onclick=()=>aiAct({type:"pass",id:b.dataset.aip},o));
   const c=$("#aiclr",o);if(c)c.onclick=()=>{AIH.length=0;aiPaint(o)};
   const la=[...box.querySelectorAll(".aim.a")].pop();box.scrollTop=la&&la.offsetHeight>box.clientHeight*0.7?la.getBoundingClientRect().top-box.getBoundingClientRect().top+box.scrollTop-40:box.scrollHeight}   // длинный ответ с карточками — с начала ответа
+// 1.9.77: «📊 Excel» из ответа помощника — полная таблица (все строки, не только показанные), цветом: статус заявки, выдано / не выдано
+function aiXlsx(t){if(!t||!(t.rows||[]).length)throw new Error("Нет строк для таблицы.");
+  const T=XS.txt,N=XS.num,v=(x,s)=>({v:x==null?"":x,s:s||T}),nn=x=>x===""||x==null?"":num(x);
+  const head=(H,extra)=>[[{v:t.title,s:XS.title}],[{v:"Выгружено "+new Date().toLocaleString("ru-RU")+" · строк: "+t.rows.length+(extra?" · "+extra:""),s:XS.sub}],t.note?[{v:t.note,s:XS.sub}]:[],{h:30,c:H.map(h=>({v:h,s:XS.head}))}];
+  const stS=st=>/без подпис/.test(st)?XS.sY:/закрыта/.test(st)?XS.sG:/почт/.test(st)?XS.sO:/откр/.test(st)?XS.sB:XS.sGr;
+  const totals=(r,lbl)=>{if(!(t.totals||[]).length)return;r.push([]);r.push([{v:lbl,s:XS.lbl}]);t.totals.forEach(x=>r.push([v(x.unit||""),v(x.ordered!=null?nn(x.ordered):"",N),v(x.issued!=null?(typeof x.issued==="number"?nn(x.issued):x.issued):x.qty!=null?nn(x.qty):"",XS.full)]))};
+  let sh,fn;
+  if(t.kind==="issues"||t.kind==="person"){
+    const H=["№ заявки","Дата заявки","Статус","Закрыта","Объект","Заявитель","Материал","Шифр РД","Ед.","Заказано","Выдано","Не выдано","Дата выдачи","Где лежало"];
+    const nz=new Set(t.rows.map(x=>x.no)).size,r=head(H,"заявок: "+nz);
+    t.rows.forEach(x=>{const o=+x.ordered||0,is=+x.issued||0,rest=Math.max(0,Math.round((o-is)*1000)/1000),st=x.status+(x.signed===false&&x.status==="закрыта"?", без подписей":"");
+      r.push([v(x.no),v(x.date),v(st,stS(st)),v(x.closed),v(x.object),v(x.applicant),v(x.material),v(x.code||""),v(x.unit),v(nn(x.ordered),N),v(nn(x.issued),is<=0?XS.none:is+1e-9>=o?XS.full:XS.part),v(rest?nn(rest):"",rest?XS.over:N),v(x.issued_at||""),v(x.place||"")])});
+    totals(r,"Итого по единицам (ед. · заказано · выдано):");
+    sh={name:t.kind==="person"?"Заявки человека":"Выдача по заявкам",cols:[11,11,20,11,24,22,46,24,7,11,11,11,12,18],rows:r,freeze:r.findIndex(x=>x&&x.h)+1,merges:["A1:N1","A2:N2"].concat(t.note?["A3:N3"]:[]),filter:"A"+(r.findIndex(x=>x&&x.h)+1)+":N"+(r.findIndex(x=>x&&x.h)+1+t.rows.length)};fn="Vydacha_";
+  }else if(t.kind==="arrivals"){
+    const H=["Дата","Откуда","УПД","Поставщик","Материал","Кол-во","Ед."],r=head(H);
+    t.rows.forEach(x=>r.push([v(x.date),v(x.src,x.src==="СКК"?XS.sB:XS.sG),v(x.upd),v(x.supplier),v(x.material),v(nn(x.qty),N),v(x.unit)]));
+    totals(r,"Итого по единицам:");
+    const hi=r.findIndex(x=>x&&x.h)+1;sh={name:"Приход",cols:[11,12,16,30,50,11,7],rows:r,freeze:hi,merges:["A1:G1","A2:G2"].concat(t.note?["A3:G3"]:[]),filter:"A"+hi+":G"+(hi+t.rows.length)};fn="Prihod_";
+  }else{
+    const H=["Где","Материал","Кол-во","Ед.","Подробно"],r=head(H);
+    t.rows.forEach(x=>r.push([v(x.where,/Факт|Флаж/.test(x.where)?XS.sG:/МПЗ/.test(x.where)?XS.sB:/акт/i.test(x.where)?XS.sR:/Оперативка/.test(x.where)?XS.sGr:XS.sY),v(x.material),v(nn(x.qty),N),v(x.unit),v(x.info)]));
+    const hi=r.findIndex(x=>x&&x.h)+1;sh={name:"Где есть",cols:[30,50,11,7,50],rows:r,freeze:hi,merges:["A1:E1","A2:E2"].concat(t.note?["A3:E3"]:[]),filter:"A"+hi+":E"+(hi+t.rows.length)};fn="Poisk_";
+  }
+  saveBlob(xlsxBlob([sh]),fn+String(t.title).replace(/^[^«]*«|»$/g,"").replace(/[^\wА-Яа-яЁё.-]+/g,"_").slice(0,40)+"_"+tday()+".xlsx");toast("📊 Excel: "+t.rows.length+" строк","ok")}
 async function aiAct(a,o){if(!a)return;
   if(a.type==="nav"){if(o)o.remove();if(location.hash===a.hash){S.route=a.hash.slice(2);render(null,true)}else location.hash=a.hash;return}
   if(a.type==="pass"){if(o)o.remove();try{passEdit(await api("GET","/api/collections/passes/records/"+a.id))}catch(e){toast(e.message,"err")}return}
@@ -6566,7 +6599,7 @@ async function aiAsk(o,text){const inp=$("#cmdki",o),h=$("#cmdkh",o);if(!text.tr
   AIH.push({role:"user",content:text});inp.value="";aiPaint(o);h.textContent="🤖 Думаю…";inp.disabled=true;
   try{const j=await api("POST","/api/vs/ai/ask",{text,history:AIH.slice(0,-1).map(m=>({role:m.role,content:m.content}))});
     if((j.ev||[]).some(c=>(c.ph||[]).length))try{await fileToken()}catch(_){}
-    AIH.push({role:"assistant",content:j.answer||"",acts:j.actions||[],ev:j.ev||[],used:j.used||[]});h.textContent=j.used&&j.used.length?"🤖 Смотрел: "+j.used.join(", ")+" · "+Math.round((j.ms||0)/100)/10+" с":"";
+    AIH.push({role:"assistant",content:j.answer||"",acts:j.actions||[],ev:j.ev||[],used:j.used||[],tables:j.tables||[]});h.textContent=j.used&&j.used.length?"🤖 Смотрел: "+j.used.join(", ")+" · "+Math.round((j.ms||0)/100)/10+" с":"";
     const auto=(j.actions||[]).find(a=>a.auto);if(auto){if(j.answer)toast(String(j.answer).slice(0,300),"ok");aiAct(auto,o);return}
     const ps=(j.actions||[]).find(a=>a.type==="pass");if(ps&&(j.actions||[]).length===1){aiPaint(o);setTimeout(()=>aiAct(ps,o),600);return}}
   catch(e){AIH.push({role:"assistant",content:"⚠ "+e.message,acts:[]});h.textContent=""}
@@ -7417,7 +7450,7 @@ async function packPrint(){const f=await rqFilter();
   const L=f===null?[]:((await api("GET",`/api/collections/requests/records?perPage=80&sort=-closed_at&filter=${encodeURIComponent("(status='closed') && "+(f||"id!=''"))}`)).items||[]);
   const today=tday();
   modal(`<h3>🖨 Пакет на печать — закрытые заявки</h3><div class="muted">Каждая заявка: форма и страница с фото позиций и подписанной заявки. По фильтру списка, до 80 заявок.</div>
-   ${L.length?`<label class="btn sm" style="margin-top:8px"><input type="checkbox" id="pkall"> Все (${L.length})</label><div style="max-height:55vh;overflow:auto;margin-top:6px">${L.map(r=>`<label class="row" style="gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-pk="${r.id}" ${String(r.closed_at||"").slice(0,10)===today?"checked":""}>
+   ${L.length?`<label class="btn sm" style="margin-top:8px"><input type="checkbox" id="pkall"> Все (${L.length})</label><div style="max-height:55vh;overflow:auto;margin-top:6px">${L.map(r=>`<label class="row" style="gap:8px;padding:6px 0;border-bottom:1px solid var(--line)"><input type="checkbox" data-pk="${r.id}" ${r.closed_at&&pd(r.closed_at)&&dkey(pd(r.closed_at))===today?"checked":""}>
      <span class="grow"><b>№ ${esc(r.number)}</b> · ${esc(r.object||"")} · ${esc(r.recipient||"")}<br><span class="muted">закрыта ${dt(r.closed_at)}</span></span></label>`).join("")}</div>`:`<div class="muted" style="margin-top:8px">Закрытых заявок по этому фильтру нет.</div>`}
    <div class="row" style="margin-top:12px"><button class="btn p grow" id="mok">🖨 Подготовить к печати</button><button class="btn" data-close>Отмена</button></div>`,
   mb=>{const a=$("#pkall",mb);if(a)a.onchange=()=>mb.querySelectorAll("[data-pk]").forEach(c=>c.checked=a.checked);

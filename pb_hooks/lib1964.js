@@ -22,7 +22,9 @@ const files = (v) => { const s = String(v || ""); if (!s) return []; if (s[0] ==
 
 // ---------- выдача материала по заявкам ----------
 function issues(app, q, days) {
-  let ws = W(q); if (!ws.length) return { error: "пустой запрос" };
+  // 1.9.77: диаметр — f18 = ф18 = Ø18 = d18 = д18 = 18 мм (180 и 1800 — нет): ищем «18», потом точная проверка по названию
+  const X = require(`${__hooks}/lib1977.js`); const WQ = X.words(W, q); let ws = WQ.ws; const D = WQ.D;
+  if (!ws.length && !D.length) return { error: "пустой запрос" };
   days = parseInt(days, 10) || 0;
   const since = days > 0 ? new Date(Date.now() - Math.min(days, 3650) * 864e5).toISOString().replace("T", " ") : "";
   const M = { iid: "", rid: "", no: "", date: "", object: "", applicant: "", status: "", signed: false, material: "", unit: "", ordered: 0.5, issued: 0.5, issued_at: "", place: "", flag: "", closed: "", code: "" };
@@ -31,9 +33,10 @@ function issues(app, q, days) {
       "COALESCE(i.material,'') AS material, COALESCE(i.unit,'') AS unit, COALESCE(i.qty_ordered,0) AS ordered, COALESCE(i.qty_issued,0) AS issued, COALESCE(i.issued_at,'') AS issued_at, COALESCE(i.pick_place,'') AS place, COALESCE(i.flag_mat,'') AS flag, " +
       // 1.9.73: дата закрытия заявки и шифр РД (подобъект): из позиции, иначе из оперативки по PID
       "COALESCE(q.closed_at,'') AS closed, COALESCE(NULLIF(i.objcode,''), (SELECT o.code FROM oper_rows o WHERE COALESCE(i.rd,'') != '' AND o.pid = i.rd AND COALESCE(o.code,'') != '' LIMIT 1), '') AS code " +
-      "FROM request_items i JOIN requests q ON q.id = i.request WHERE q.status != 'cancelled' AND " + L.s + (since ? " AND COALESCE(NULLIF(i.issued_at,''), q.created) >= {:d}" : "") + " ORDER BY COALESCE(NULLIF(i.issued_at,''), q.created) DESC LIMIT 500", M, P); };
+      "FROM request_items i JOIN requests q ON q.id = i.request WHERE q.status != 'cancelled' AND " + L.s + (since ? " AND COALESCE(NULLIF(i.issued_at,''), q.created) >= {:d}" : "") + " ORDER BY COALESCE(NULLIF(i.issued_at,''), q.created) DESC LIMIT " + (D.length ? 6000 : 2000), M, P)
+      .filter((r) => !D.length || X.hasDia(r.material, D)); };
   let R = run(ws), loose = "";
-  if (!R.length && ws.length > 1) { const w1 = ws.slice().sort((a, b) => b.length - a.length)[0]; R = run([w1]); if (R.length) loose = w1; }
+  if (!R.length && ws.length > 1) { const w1 = ws.filter((w) => D.indexOf(w) < 0).sort((a, b) => b.length - a.length)[0] || ws[0]; R = run(D.length ? [w1].concat(ws.filter((w) => D.indexOf(w) >= 0)) : [w1]); if (R.length) loose = w1; }
   const G = {}, order = [], T = {};
   R.forEach((r) => {
     let g = G[r.rid]; if (!g) { g = G[r.rid] = { id: r.rid, no: r.no, date: String(r.date).slice(0, 10), closed: locDay(r.closed), object: r.object, applicant: r.applicant, status: r.status, signed: !!r.signed, items: [] }; order.push(g); }
@@ -42,14 +45,14 @@ function issues(app, q, days) {
   });
   const sum = (g, k) => { const s = {}; g.items.forEach((x) => { s[x.unit || "—"] = n3((s[x.unit || "—"] || 0) + x[k]); }); return Object.keys(s).map((u) => s[u] + " " + u).join(", "); };
   const withIssue = order.filter((g) => g.items.some((x) => x.issued > 0));
-  return { query: q, words: ws, loose_by_word: loose || undefined, days: days || "всё время", requests_total: order.length, requests_with_issue: withIssue.length,
+  return { query: q, words: ws, diameter: D.length ? X.diaNote(D) : undefined, loose_by_word: loose || undefined, days: days || "всё время", requests_total: order.length, requests_with_issue: withIssue.length, positions_total: R.length,
     totals: Object.keys(T).map((u) => T[u]),
     requests: withIssue.concat(order.filter((g) => withIssue.indexOf(g) < 0)).slice(0, 40).map((g) => ({ no: g.no, date: dd(g.date), closed: g.closed ? dd(g.closed) : "", object: g.object, applicant: g.applicant, status: ST[g.status] || g.status, signed: g.signed,
       issued: sum(g, "issued"), ordered: sum(g, "ordered"),
       // 1.9.69: только реально выданное (> 0) — чтобы в ответе не было «0 кг» и чужих позиций заявки
       issued_materials: g.items.filter((x) => x.issued > 0).map((x) => x.material + " — " + x.issued + " " + (x.unit || "") + (x.issued_at ? " (" + dd(x.issued_at) + ")" : "") + (x.code ? " · шифр " + x.code : "")).slice(0, 6),
       nothing_issued: !g.items.some((x) => x.issued > 0) })),
-    _groups: withIssue.concat(order.filter((g) => withIssue.indexOf(g) < 0)) };
+    _groups: withIssue.concat(order.filter((g) => withIssue.indexOf(g) < 0)), _rows: R.map((r) => Object.assign({}, r, { date: String(r.date).slice(0, 10), closed: locDay(r.closed), issued_at: locDay(r.issued_at), ordered: n3(r.ordered), issued: n3(r.issued) })) };
 }
 
 // ---------- карточки-доказательства ----------

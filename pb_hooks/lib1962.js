@@ -37,26 +37,30 @@ function W(q) { return require(`${__hooks}/lib1964.js`).W(q); }   // 1.9.64: с 
 function rows(app, sql, model, P) { const R = arrayOf(new DynamicModel(model)); const q = app.db().newQuery(sql); if (P) q.bind(P); q.all(R); return JSON.parse(JSON.stringify(R)); }
 function like(col, ws) { const P = {}; const s = ws.map((w, i) => { P["w" + i] = "%" + w + "%"; return col + " LIKE {:w" + i + "}"; }).join(" AND "); return { s: s || "1=1", P }; }
 const jarr = (v) => { if (Array.isArray(v)) return v; try { const x = JSON.parse(v || "[]"); return Array.isArray(x) ? x : []; } catch (_) { return []; } };
-const hit = (ws, t) => { const x = lc(t); return ws.every((w) => x.indexOf(w) >= 0); };
+const hit = (ws, t) => { const x = lc(t); return ws.every((w) => x.indexOf(w) >= 0); }, hit0 = hit;
 const n3 = (v) => Math.round((+v || 0) * 1000) / 1000;
 function searchMaterial(app, q) {
-  const ws = W(q); if (!ws.length) return { error: "пустой запрос" };
+  const X = require(`${__hooks}/lib1977.js`); const WQ = X.words(W, q), ws = WQ.ws, D = WQ.D; if (!ws.length && !D.length) return { error: "пустой запрос" };
   const L = like("search_lc", ws), out = { query: q };
-  out.fact_stock = rows(app, "SELECT name, qty, COALESCE(unit,'') AS unit, COALESCE(place,'') AS place FROM fstock WHERE " + L.s + " ORDER BY qty DESC LIMIT 8", { name: "", qty: 0.5, unit: "", place: "" }, L.P);
-  out.map_flags = rows(app, "SELECT COALESCE(no,0) AS no, COALESCE(material,'') AS material, COALESCE(qty,'') AS qty, COALESCE(unit,'') AS unit, COALESCE(zone,'') AS zone, COALESCE(upd,'') AS upd FROM smap_flags WHERE " + L.s + " LIMIT 8", { no: 0, material: "", qty: "", unit: "", zone: "", upd: "" }, L.P);
-  out.operativka = rows(app, "SELECT COALESCE(pid,'') AS pid, COALESCE(NULLIF(name_1c,''), NULLIF(name_proj,''), name_supp) AS name, COALESCE(unit,'') AS unit, COALESCE(qty,0) AS qty, COALESCE(qty_delivered,0) AS delivered, COALESCE(supplier,'') AS supplier, COALESCE(upd_keys,'') AS upd, COALESCE(object,'') AS object, COALESCE(stage,'') AS stage, COALESCE(order_no,'') AS request_no, COALESCE(torg,'') AS torg, COALESCE(NULLIF(spec,''), contract, '') AS spec, COALESCE(sheet,'') AS sheet FROM oper_rows WHERE " + L.s + " LIMIT 10",
-    { pid: "", name: "", unit: "", qty: 0.5, delivered: 0.5, supplier: "", upd: "", object: "", stage: "", request_no: "", torg: "", spec: "", sheet: "" }, L.P);
-  out.mpz = rows(app, "SELECT name, COALESCE(unit,'') AS unit, COALESCE(qty_end,0) AS qty, COALESCE(warehouse,'') AS warehouse, COALESCE(period,'') AS period FROM mpz_stock WHERE " + L.s + " ORDER BY qty_end DESC LIMIT 8", { name: "", unit: "", qty: 0.5, warehouse: "", period: "" }, L.P);
-  out.open_requests = rows(app, "SELECT q.id AS rid, q.number AS no, q.object AS object, q.recipient AS applicant, i.material AS material, COALESCE(i.unit,'') AS unit, COALESCE(i.qty_ordered,0) AS ordered, COALESCE(i.qty_issued,0) AS issued FROM request_items i JOIN requests q ON q.id = i.request WHERE q.status = 'open' AND " + like("i.search_lc", ws).s + " ORDER BY q.created DESC LIMIT 10",
-    { rid: "", no: "", object: "", applicant: "", material: "", unit: "", ordered: 0.5, issued: 0.5 }, like("i.search_lc", ws).P);
-  out.open_acts = rows(app, "SELECT COALESCE(act_no,'') AS act, COALESCE(act_date,'') AS date, COALESCE(supplier,'') AS supplier, COALESCE(material,'') AS material, COALESCE(reason,'') AS reason FROM acts WHERE open = TRUE AND " + L.s + " LIMIT 6", { act: "", date: "", supplier: "", material: "", reason: "" }, L.P);
-  out.leftovers_to_issue = rows(app, "SELECT COALESCE(number,'') AS request, COALESCE(material,'') AS material, COALESCE(qty,0) AS qty, COALESCE(unit,'') AS unit, COALESCE(recipient,'') AS recipient FROM leftovers WHERE status != 'done' AND " + L.s + " LIMIT 6", { request: "", material: "", qty: 0.5, unit: "", recipient: "" }, L.P);
+  // 1.9.77: диаметр (ф18 = Ø18 = d18…): берём больше строк по «18» и оставляем только где диаметр 18 (не 180)
+  const K = D.length ? 30 : 1, dia = (arr, key, n) => (D.length ? arr.filter((x) => X.hasDia(x[key], D)) : arr).slice(0, n);
+  if (D.length) out.diameter = X.diaNote(D);
+  out.fact_stock = rows(app, "SELECT name, qty, COALESCE(unit,'') AS unit, COALESCE(place,'') AS place FROM fstock WHERE " + L.s + " ORDER BY qty DESC LIMIT " + 8 * K, { name: "", qty: 0.5, unit: "", place: "" }, L.P); out.fact_stock = dia(out.fact_stock, "name", 8);
+  out.map_flags = rows(app, "SELECT COALESCE(no,0) AS no, COALESCE(material,'') AS material, COALESCE(qty,'') AS qty, COALESCE(unit,'') AS unit, COALESCE(zone,'') AS zone, COALESCE(upd,'') AS upd FROM smap_flags WHERE " + L.s + " LIMIT " + 8 * K, { no: 0, material: "", qty: "", unit: "", zone: "", upd: "" }, L.P); out.map_flags = dia(out.map_flags, "material", 8);
+  out.operativka = rows(app, "SELECT COALESCE(pid,'') AS pid, COALESCE(NULLIF(name_1c,''), NULLIF(name_proj,''), name_supp) AS name, COALESCE(unit,'') AS unit, COALESCE(qty,0) AS qty, COALESCE(qty_delivered,0) AS delivered, COALESCE(supplier,'') AS supplier, COALESCE(upd_keys,'') AS upd, COALESCE(object,'') AS object, COALESCE(stage,'') AS stage, COALESCE(order_no,'') AS request_no, COALESCE(torg,'') AS torg, COALESCE(NULLIF(spec,''), contract, '') AS spec, COALESCE(sheet,'') AS sheet FROM oper_rows WHERE " + L.s + " LIMIT " + 10 * K,
+    { pid: "", name: "", unit: "", qty: 0.5, delivered: 0.5, supplier: "", upd: "", object: "", stage: "", request_no: "", torg: "", spec: "", sheet: "" }, L.P); out.operativka = dia(out.operativka, "name", 10);
+  out.mpz = rows(app, "SELECT name, COALESCE(unit,'') AS unit, COALESCE(qty_end,0) AS qty, COALESCE(warehouse,'') AS warehouse, COALESCE(period,'') AS period FROM mpz_stock WHERE " + L.s + " ORDER BY qty_end DESC LIMIT " + 8 * K, { name: "", unit: "", qty: 0.5, warehouse: "", period: "" }, L.P); out.mpz = dia(out.mpz, "name", 8);
+  out.open_requests = rows(app, "SELECT q.id AS rid, q.number AS no, q.object AS object, q.recipient AS applicant, i.material AS material, COALESCE(i.unit,'') AS unit, COALESCE(i.qty_ordered,0) AS ordered, COALESCE(i.qty_issued,0) AS issued FROM request_items i JOIN requests q ON q.id = i.request WHERE q.status = 'open' AND " + like("i.search_lc", ws).s + " ORDER BY q.created DESC LIMIT " + 10 * K,
+    { rid: "", no: "", object: "", applicant: "", material: "", unit: "", ordered: 0.5, issued: 0.5 }, like("i.search_lc", ws).P); out.open_requests = dia(out.open_requests, "material", 10);
+  out.open_acts = rows(app, "SELECT COALESCE(act_no,'') AS act, COALESCE(act_date,'') AS date, COALESCE(supplier,'') AS supplier, COALESCE(material,'') AS material, COALESCE(reason,'') AS reason FROM acts WHERE open = TRUE AND " + L.s + " LIMIT " + 6 * K, { act: "", date: "", supplier: "", material: "", reason: "" }, L.P); out.open_acts = dia(out.open_acts, "material", 6);
+  out.leftovers_to_issue = rows(app, "SELECT COALESCE(number,'') AS request, COALESCE(material,'') AS material, COALESCE(qty,0) AS qty, COALESCE(unit,'') AS unit, COALESCE(recipient,'') AS recipient FROM leftovers WHERE status != 'done' AND " + L.s + " LIMIT " + 6 * K, { request: "", material: "", qty: 0.5, unit: "", recipient: "" }, L.P); out.leftovers_to_issue = dia(out.leftovers_to_issue, "material", 6);
   out.arrivals_90d = arrivals(app, q, 90).totals;
   return out;
 }
 // приход материала за N дней: моя приёмка + УПД СКК (один УПД не считается дважды)
 function arrivals(app, q, days) {
-  const ws = W(q); days = Math.max(1, Math.min(3650, parseInt(days, 10) || 90));
+  const XD = require(`${__hooks}/lib1977.js`); const WQ = XD.words(W, q), ws = WQ.ws, D = WQ.D; days = Math.max(1, Math.min(3650, parseInt(days, 10) || 90));
+  const hit = (w, t) => hit0(w, t) && (!D.length || XD.hasDia(t, D));   // 1.9.77: диаметр
   const since = new Date(Date.now() - days * 864e5).toISOString().replace("T", " ");
   const X = require(`${__hooks}/lib1960.js`); const ix = X.skkIndex(app); const used = {}; const L = [];
   rows(app, "SELECT id, COALESCE(upd_number,'') AS no, COALESCE(supplier,'') AS sup, created, COALESCE(upd_items,'') AS it FROM receipts WHERE created >= {:d} ORDER BY created DESC LIMIT 3000", { id: "", no: "", sup: "", created: "", it: "" }, { d: since })
@@ -66,7 +70,7 @@ function arrivals(app, q, days) {
     .forEach((u) => { if (used[u.id]) return; jarr(u.it).forEach((x) => { const nm = x && (x.spec_name || x.name); if (nm && hit(ws, nm + " " + (x.name || ""))) L.push({ date: (u.date || u.created).slice(0, 10), src: "СКК", upd: u.no, supplier: u.sup, name: nm, qty: n3(x.qty), unit: x.unit || "", href: "#/upd/" + u.id }); }); });
   L.sort((a, b) => (a.date < b.date ? 1 : -1));
   const T = {}; L.forEach((x) => { const u = lc(x.unit || "—"); T[u] = n3((T[u] || 0) + x.qty); });
-  return { query: q, days, lines: L.slice(0, 300), count: L.length, totals: Object.keys(T).map((u) => ({ unit: u, qty: T[u] })) };
+  return { query: q, days, diameter: D.length ? XD.diaNote(D) : undefined, lines: L.slice(0, 300), count: L.length, totals: Object.keys(T).map((u) => ({ unit: u, qty: T[u] })), _all: L };
 }
 function requestDetails(app, no) {
   const n = String(no || "").toUpperCase().replace(/[^0-9A-ZА-ЯЁ]/g, "");
@@ -109,14 +113,16 @@ function toolsSpec() {
   return TOOLS.map((t) => ({ type: "function", function: { name: t.name, description: t.d, parameters: { type: "object", required: t.req,
     properties: Object.keys(t.p).reduce((o, k) => { const [ty, ds] = t.p[k]; o[k] = ty === "array" ? { type: "array", items: { type: k === "positions" ? "integer" : "string" }, description: ds } : { type: ty, description: ds }; return o; }, {}) } } }));
 }
-function runTool(app, auth, L, name, a, acts, ev) {
-  a = a || {}; ev = ev || []; const E = require(`${__hooks}/lib1964.js`);
+function runTool(app, auth, L, name, a, acts, ev, tb) {
+  a = a || {}; ev = ev || []; tb = tb || []; const E = require(`${__hooks}/lib1964.js`), XT = require(`${__hooks}/lib1977.js`);
+  const tbAdd = (f) => { try { const t = f(); if (t && t.rows && t.rows.length) tb.push(t); } catch (err) { console.log("ai tb:", err); } };   // 1.9.77: полная таблица для Excel
   const evAdd = (f) => { try { f().forEach((c) => { if (ev.length < 12 && !ev.some((x) => x.h === c.h)) ev.push(c); }); } catch (err) { console.log("ai ev:", err); } };
-  if (name === "person_requests") { const r = require(`${__hooks}/lib1969.js`).personRequests(app, a.name, { only_received: !!a.only_received }); evAdd(() => E.evReq(app, r._groups || [], 10)); delete r._groups; return r; }
-  if (name === "material_issues") { const r = E.issues(app, a.query, a.days); evAdd(() => E.evReq(app, r._groups || [], 10)); delete r._groups; return r; }
+  if (name === "person_requests") { const r = require(`${__hooks}/lib1969.js`).personRequests(app, a.name, { only_received: !!a.only_received }); evAdd(() => E.evReq(app, r._groups || [], 10)); tbAdd(() => XT.tblPerson(a.name, r, r._groups)); delete r._groups; return r; }
+  if (name === "material_issues") { const r = E.issues(app, a.query, a.days); evAdd(() => E.evReq(app, r._groups || [], 10)); tbAdd(() => XT.tblIssues(a.query, r, r._rows || [])); delete r._groups; delete r._rows; return r; }
   if (name === "search_material") { const r = searchMaterial(app, a.query); evAdd(() => E.evFlags(app, a.query, 4)); evAdd(() => E.evReqIds(app, (r.open_requests || []).map((x) => x.rid), 5));
-    (r.open_requests || []).forEach((x) => { delete x.rid; }); return r; }
-  if (name === "material_arrivals") { const r = arrivals(app, a.query, a.days); acts.push({ type: "arrivals", query: a.query, days: r.days }); evAdd(() => E.evUpd(app, r.lines, 8)); return { days: r.days, count: r.count, totals: r.totals, lines: r.lines.slice(0, 20) }; }
+    tbAdd(() => XT.tblSearch(a.query, r)); (r.open_requests || []).forEach((x) => { delete x.rid; }); return r; }
+  if (name === "material_arrivals") { const r = arrivals(app, a.query, a.days); acts.push({ type: "arrivals", query: a.query, days: r.days }); evAdd(() => E.evUpd(app, r.lines, 8)); tbAdd(() => XT.tblArrivals(a.query, { days: r.days, diameter: r.diameter, totals: r.totals, lines: r._all || r.lines }));
+    return { days: r.days, diameter: r.diameter, count: r.count, totals: r.totals, lines: r.lines.slice(0, 20) }; }
   if (name === "request_details") { const r = requestDetails(app, a.number); if (r.href) { acts.push({ type: "nav", hash: r.href, label: "Открыть заявку № " + r.number }); evAdd(() => E.evReqIds(app, [r.id], 1)); } return r; }
   if (name === "list_requests") { const r = listRequests(app, a.kind, a.query); acts.push({ type: "nav", hash: "#/pult/" + ({ mail: "mail", open: "open", debt: "debt", receipts: "rcp", passes: "pass" }[a.kind] || "open"), label: "Открыть на пульте" }); return r; }
   if (name === "find_upd") { const r = findUpd(app, a.number); evAdd(() => E.evUpd(app, r.results, 6)); return r; }
@@ -190,6 +196,8 @@ const SYS = "Ты — помощник склада ВЕЛЕССТРОЙ (стр
   "Вопросы «как / где / что значит / почему / как сделать» о самой программе — сначала app_help (справочник), отвечай по нему, не выдумывай кнопок. " +
   "Задачи стропальщикам — strop_tasks; реестры в учёт — uchet_regs. " +
   "ПРИМЕРЫ: «sve zajavke Kostja» → person_requests(name=Костя); «šta je dobio Kravčenko» → person_requests(only_received=true); «koliko je izdato geotekstila u oktobru» → material_issues(query=геотекстиль, days=60); " +
+  "Диаметр пиши в query как сказал пользователь (ф18, f18, Ø18, d18, д18, 18 мм, «арматура 18») — программа сама понимает, что это одно и то же (18 мм), и не берёт 180 и 1800; в ответе так и скажи (поле diameter). «sva armatura f18 iz svih zajavki» → material_issues(query=«арматура ф18»). " +
+  "Под ответом программа сама даёт кнопку «📊 Excel» — полная таблица всех найденных строк; если строк много, скажи об этом. " +
   "«gde je sedlo 57» / «ima li винт 3,9 25-60» → search_material; «šta je stiglo od kabla ove nedelje» → material_arrivals(days=7); «zajavka 7112» → request_details; «zajavke na pošti» → list_requests(kind=mail); " +
   "«kako da prebacim u učet» / «šta znači žuti ном. №» → app_help; в ответе о выдаче у каждой заявки пиши «Закрыта: дата» (поле closed), а у материала — «шифр …» (подобъект, если есть); строки оперативки без PID (лист «НЕ ПРОЕКТ», «СИЗ» — отчёт по заявкам на закупку): request_no — № заявки на закупку, torg — № ТН/УПД, supplier — поставщик, spec — спецификация; по ним отвечай «кто поставщик и какой УПД»; «otvoreni zadaci za Bobosha» → strop_tasks(query=Бобош); «u kom reestru je 7015» → uchet_regs(number=7015); «napravi propusk za 7112 prve dve» → make_pass; «šta kaže instrukcija za prijem armature» → docs_search(query=приёмка арматуры) — отвечай по найденному куску и назови документ; «zatvori zajavku 7112» → close_request(number=7112); «odštampaj zatvorene danas» → print_closed(day=today). " +
   "3 месяца = 90 дней, полгода = 180, неделя = 7. Отвечай коротко и по делу, на языке пользователя; числа с единицами; для списков — короткие строки. Если данных нет — так и скажи.";
@@ -208,20 +216,20 @@ function ask(app, auth, L, history, text) {
     ut += "\n\n[подсказка программы: это вопрос о выдаче материала — вызови material_issues" + (ut.split(/\s+/).length <= 4 && pu ? "; материал — из прошлого вопроса: «" + pu.slice(0, 200) + "»" : "") + "]";
   }
   msgs.push({ role: "user", content: ut });
-  const acts = [], used = [], ev = [];
+  const acts = [], used = [], ev = [], tb = [];
   for (let step = 0; step < 4; step++) {
     const j = call(app, { model: "gpt://" + readCfg(app).YC_FOLDER + "/" + st.model, messages: msgs, tools: toolsSpec(), tool_choice: "auto", temperature: 0.1, max_tokens: 1200 });
     const m = (j.choices && j.choices[0] && j.choices[0].message) || {};
     const tc = Array.isArray(m.tool_calls) ? m.tool_calls.slice(0, 4) : [];
-    if (!tc.length) return { answer: String(m.content || "").trim() || "Не понял — скажите иначе.", actions: acts, used, ev };
+    if (!tc.length) return { answer: String(m.content || "").trim() || "Не понял — скажите иначе.", actions: acts, used, ev, tables: tb.slice(-3) };
     msgs.push({ role: "assistant", content: m.content || "", tool_calls: tc });
     tc.forEach((c) => {
       const fn = (c.function && c.function.name) || ""; let args = (c.function && c.function.arguments) || {};
       if (typeof args === "string") { try { args = JSON.parse(args || "{}"); } catch (_) { args = {}; } }
-      let res; try { res = runTool(app, auth, L, fn, args, acts, ev); } catch (err) { res = { error: String((err && err.message) || err).slice(0, 300) }; }
+      let res; try { res = runTool(app, auth, L, fn, args, acts, ev, tb); } catch (err) { res = { error: String((err && err.message) || err).slice(0, 300) }; }
       used.push(fn); msgs.push({ role: "tool", tool_call_id: c.id || fn, name: fn, content: JSON.stringify(res).slice(0, 7000) });
     });
   }
-  return { answer: "Готово.", actions: acts, used, ev };
+  return { answer: "Готово.", actions: acts, used, ev, tables: tb.slice(-3) };
 }
 module.exports = { readCfg, writeCfg, status, call, ask, arrivals, searchMaterial, requestDetails, TOOLS };

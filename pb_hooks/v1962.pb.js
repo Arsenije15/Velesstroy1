@@ -53,7 +53,7 @@ routerAdd("GET", "/api/vs/arrivals", (e) => {
   const L = require(`${__hooks}/lib.js`); L.requireRole(e, ["admin", "manager", "storekeeper", "viewer"]);
   const g = (k) => String(e.request.url.query().get(k) || "").trim();
   if (!g("q")) throw new BadRequestError("Какой материал?");
-  return e.json(200, require(`${__hooks}/lib1962.js`).arrivals($app, g("q").slice(0, 100), g("days") || 90));
+  const r = require(`${__hooks}/lib1962.js`).arrivals($app, g("q").slice(0, 100), g("days") || 90); delete r._all; return e.json(200, r);
 }, $apis.requireAuth("users"));
 // добавить заявку в черновик пропуска
 routerAdd("POST", "/api/vs/pass/add", (e) => {
