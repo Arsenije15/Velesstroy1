@@ -5,7 +5,7 @@ function smapFlag(e) {
   // 1.9.50: несколько материалов на флажке — чистим список и добавляем их в поиск
   let it = []; try { it = JSON.parse(r.getString("items") || "[]"); } catch (_) {}
   if (!Array.isArray(it)) it = [];
-  it = it.map((x) => ({ m: String((x && x.m) || "").trim().slice(0, 300), q: String((x && x.q) || "").trim().slice(0, 40), u: String((x && x.u) || "").trim().slice(0, 20), d: String((x && x.d) || "").trim().slice(0, 120) })).filter((x) => x.m).slice(0, 60).map((x) => { if (!x.d) delete x.d; return x; });
+  it = it.map((x) => ({ m: String((x && x.m) || "").trim().slice(0, 300), q: String((x && x.q) || "").trim().slice(0, 40), u: String((x && x.u) || "").trim().slice(0, 20), d: String((x && x.d) || "").trim().slice(0, 120) })).filter((x) => x.m).slice(0, 400).map((x) => { if (!x.d) delete x.d; return x; });
   r.set("items", it);
   // 1.9.58: номер флажка — новый получает следующий, у существующего не меняется
   if (r.isNew()) r.set("no", require(`${__hooks}/lib1958.js`).nextNo($app));

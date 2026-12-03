@@ -44,8 +44,14 @@ if command -v apt-get >/dev/null; then
   # 1.9.73: MarkItDown (Microsoft) — документы для помощника: Word/Excel/PDF/PowerPoint → текст. Не получилось — программа работает, только эти файлы не читаются.
   if ! python3 -c "import markitdown" 2>/dev/null; then
     command -v pip3 >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-pip >/dev/null 2>&1 || true
-    pip3 install -q --break-system-packages 'markitdown[docx,xlsx,pptx,pdf]' >/dev/null 2>&1 || pip3 install -q 'markitdown[docx,xlsx,pptx,pdf]' >/dev/null 2>&1 || echo "  ! MarkItDown не установился — документы Word/Excel для помощника читаться не будут"
+    MDLOG=$(mktemp)
+    pip3 install -q --break-system-packages 'markitdown[docx,xlsx,pptx,pdf]' >"$MDLOG" 2>&1 || pip3 install -q 'markitdown[docx,xlsx,pptx,pdf]' >>"$MDLOG" 2>&1 || {
+      # 1.9.78: не страшно — документы читаются встроенным разбором (to_md.py): Word .docx, Excel .xlsx, PowerPoint .pptx, PDF
+      echo "Документы для помощника: встроенное чтение (Word, Excel, PowerPoint, PDF) — OK"
+      echo "  (MarkItDown не встал на $(python3 --version 2>&1): $(grep -v '^\s*$' "$MDLOG" | tail -1 | cut -c1-150))"; }
+    rm -f "$MDLOG"
   fi
+  python3 -c "import markitdown" 2>/dev/null && echo "Документы для помощника: MarkItDown — OK"
   python3 -c "import openpyxl" 2>/dev/null && echo "Журнал работ (.xlsx): OK" || echo "Журнал работ (.xlsx): НЕТ openpyxl — пришлите снимок этого экрана"
 fi
 
