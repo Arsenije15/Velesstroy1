@@ -85,8 +85,14 @@ routerAdd("POST", "/api/vs/request/file_delete", (e) => {
     X.check(g);
     const what = kindRu + " «" + f.getString("file").replace(/_[a-z0-9]{10}(\.\w+)$/i, "$1") + "»";
     tx.delete(f);
+    // 1.9.79: фото с машины удалили до «Доставлено» — копии в других заявках тоже (после доставки копии остаются в заявках)
+    let cp = 0;
+    if (f.getString("kind") === "shipment" && !f.getString("src") && f.getString("shipment")) {
+      let st = ""; try { st = tx.findRecordById("request_shipments", f.getString("shipment")).getString("status"); } catch (_) {}
+      if (st !== "delivered") tx.findRecordsByFilter("request_files", "src = {:s}", "", 0, 0, { s: f.id }).forEach((c) => { tx.delete(c); cp++; });
+    }
     if (g.msgs.length) X.ovrSave(L, tx, g, r, "requests", r.id, "удалено " + what + " из заявки № " + r.getString("number"));
-    L.log(tx, a, "request_file_delete", "requests", r.id, "Заявка № " + r.getString("number") + ": удалено " + what + (L.str(b.reason) ? " — " + L.str(b.reason).slice(0, 300) : ""), { file: f.id });
+    L.log(tx, a, "request_file_delete", "requests", r.id, "Заявка № " + r.getString("number") + ": удалено " + what + (cp ? " (и копии в других заявках машины: " + cp + ")" : "") + (L.str(b.reason) ? " — " + L.str(b.reason).slice(0, 300) : ""), { file: f.id });
   });
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));

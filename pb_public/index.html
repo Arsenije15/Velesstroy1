@@ -1638,6 +1638,13 @@ async function uploadReqFiles(reqId,files,kind,shipmentId,itemId){
 }
 /* ----- 1.9.20: фото и видео к позиции заявки; отчёт с фото для стропальщиков ----- */
 const isVid=n=>/\.(mp4|mov|webm|3gp|mkv|avi)$/i.test(String(n||""));
+// 1.9.79: фото машины — у каждой позиции, которая на ней, и в «Фото по заявке». Файл не копируется: показывается фото отгрузки
+// (одно на снимок — копия 1.9.70 в другую заявку не дублирует его). Удалили фото с машины — пропадает везде.
+const shPh=(files,ships)=>{const seen={};return files.filter(f=>f.shipment&&f.kind==="shipment").filter(f=>{const k=f.src||f.id;if(seen[k])return false;seen[k]=1;return true})
+  .map(f=>({f,sh:ships.find(s=>s.id===f.shipment)})).filter(x=>x.sh&&x.sh.status!=="cancelled")};
+const shPhItem=(SP,itemId)=>SP.filter(x=>jarr(x.sh.lines).some(l=>l.item===itemId));
+function shThumbs(L,ft,title){if(!L.length)return "";return `<div class="shph" style="margin-top:6px"><div class="muted" style="font-size:13px">${title} (${L.length})</div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px">${L.map(({f,sh})=>{const u="/api/files/request_files/"+f.id+"/"+encodeURIComponent(f.file)+"?token="+ft;
+  return `<a href="${u}" target="_blank" rel="noopener" title="${esc("Машина: "+(sh.vehicle||"")+" · "+dt(f.created))}" style="position:relative;display:block">${isVid(f.file)?`<div style="width:86px;height:86px;border-radius:8px;background:#111;color:#fff;display:flex;align-items:center;justify-content:center">🎬</div>`:`<img src="${u}&thumb=200x200" alt="Фото погрузки: ${esc(sh.vehicle||"")}" style="width:86px;height:86px;object-fit:cover;border-radius:8px">`}<span style="position:absolute;left:3px;bottom:3px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;border-radius:4px;padding:0 4px;max-width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">🚚 ${esc(sh.vehicle||"")}</span></a>`}).join("")}</div></div>`}
 function imedStrip(list,ft,W){if(!list.length)return "";return `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${list.map(a=>{const u="/api/files/request_files/"+a.id+"/"+encodeURIComponent(a.file)+"?token="+ft;
   const del=W&&(can.manage()||a.uploaded_by===S.user.id);
   return `<div style="position:relative">${del?`<button class="phx noprint" data-fdel="${a.id}" data-fn="${esc((isVid(a.file)?"видео":"фото")+" позиции от "+dt(a.created))}" title="Удалить" aria-label="Удалить">✕</button>`:""}<a href="${u}" target="_blank" rel="noopener">${isVid(a.file)
@@ -1669,7 +1676,7 @@ async function vRequest(id,changedCols){
     S.curReq={r,items,ships,files,notes};await xfLoad();
   }}catch(e){$("#main").innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
   if(S.route!=="request/"+id)return;
-  const {r,items,ships,files}=S.curReq;const notes=S.curReq.notes||[];const open=r.status==="open",W=can.write()&&open&&!can.zay(),M=can.manage()&&!can.zay(),WS=can.write()&&r.status!=="cancelled"&&!can.zay();
+  const {r,items,ships,files}=S.curReq;const notes=S.curReq.notes||[];const SP=shPh(files,ships);const open=r.status==="open",W=can.write()&&open&&!can.zay(),M=can.manage()&&!can.zay(),WS=can.write()&&r.status!=="cancelled"&&!can.zay();
   let ft="";try{if(files.length)ft=await fileToken()}catch(_){}
   if(S.route!=="request/"+id)return;
   const full=items.filter(i=>itemState(i)==="full").length,s=rqPill(r),sig=sigsOf(r);
@@ -1698,7 +1705,7 @@ async function vRequest(id,changedCols){
     ${it.project_name&&it.project_name!==it.material?`<div class="muted">Проектное: ${esc(it.project_name)}</div>`:""}${it.name1c&&it.name1c!==it.material?`<div class="muted">В 1С: ${esc(it.name1c)}</div>`:""}${it.objcode?`<div class="muted">Объект/код: ${esc(it.objcode)}</div>`:""}${it.stock_note?`<div class="muted">Наличие: ${esc(it.stock_note)}</div>`:""}
     ${xfLine("request_item",it.extra)?`<div class="muted">${xfLine("request_item",it.extra)}</div>`:""}${acts.length?`<div style="color:var(--v);font-weight:700;margin-top:4px">⚠ Неустранённый акт № ${acts.map(a=>esc(a.act_no)).filter((v,k,a)=>a.indexOf(v)===k).join(", ")} — служебная записка</div>`:""}<div data-acn="${it.id}"></div>
     ${it.pick_place||it.pick_tool?`<div class="pickl">📍 Взяли: <b>${esc(it.pick_place||"—")}</b>${it.pick_tool?` · чем: <b>${esc(it.pick_tool)}</b>`:""} <span class="muted">(${esc(it.pick_by_name||"")}, ${dt(it.pick_at)})</span></div>`:""}
-    ${imedStrip(files.filter(f=>f.item===it.id),ft,WS)}${WS?`<label class="btn sm acc noprint" style="margin-top:4px">📷 Фото / 🎬 видео<input type="file" data-imup="${it.id}" accept="image/*,video/*" multiple hidden></label> `:""}
+    ${imedStrip(files.filter(f=>f.item===it.id),ft,WS)}${shThumbs(shPhItem(SP,it.id),ft,"🚚 Фото погрузки этой позиции")}${WS?`<label class="btn sm acc noprint" style="margin-top:4px">📷 Фото / 🎬 видео<input type="file" data-imup="${it.id}" accept="image/*,video/*" multiple hidden></label> `:""}
     <div data-phn="${it.id}"></div><div data-mfl="${it.id}"></div><div data-ifl="${it.id}"></div><div data-fst="${it.id}"></div>${WS&&!can.zay()?`<button class="btn sm noprint" data-pick="${it.id}" style="margin-top:4px">📍 ${it.pick_place||it.pick_tool?"Изменить, откуда и чем":"Откуда взяли и чем"}</button>`:""}</div><span class="pill ${st[1]}">${st[0]}</span></div>
    <div class="row" style="margin-top:10px;align-items:flex-end">
     <div class="grow"><label class="f">Заказано</label><div style="min-height:48px;padding:10px 12px;border:1px dashed var(--line);border-radius:8px;background:var(--bg);font-weight:800">${fmtQ(it.qty_ordered)} ${esc(it.unit)}</div></div>
@@ -1722,7 +1729,7 @@ async function vRequest(id,changedCols){
    ${SIGNS.map(x=>{const v=sig[x[0]];return `<div class="chk ${v?"done":""}"><input type="checkbox" data-sig="${x[0]}" ${v?"checked":""} ${WS?"":"disabled"} aria-label="${esc(x[1])}">
      <div style="flex:1"><div class="t">${esc(x[1])}</div>${v?`<div class="muted">✔ ${v.who?esc(v.who)+" · ":""}отметил ${esc(v.name||uname(v.by))}, ${dt(v.at)}</div>`:""}</div></div>`}).join("")}
    <div class="muted" style="margin-top:6px">Подписи можно отмечать и после закрытия. Закрытая заявка без всех подписей попадает в «Долг».</div></div>
-  <h2>Фото по заявке (${files.filter(f=>!f.shipment&&!f.item).length})</h2><div class="card">${photoStrip(files.filter(f=>!f.shipment&&!f.item),ft)}
+  <h2>Фото по заявке (${files.filter(f=>!f.shipment&&!f.item).length+SP.length})</h2><div class="card">${photoStrip(files.filter(f=>!f.shipment&&!f.item),ft)}${shThumbs(SP,ft,"🚚 Фото погрузки — с машин этой заявки")}
    ${WS?`<div class="row noprint" style="margin-top:10px"><select id="rfk" style="width:auto;flex:1"><option value="signed">Подписанная заявка</option><option value="close">Выданный материал</option><option value="other">Прочее</option></select>
     <label class="btn" style="flex:1">📷 Фото<input type="file" id="rfp" accept="image/*,application/pdf" multiple hidden></label></div>`:""}</div>
   <div class="card noprint">
@@ -1818,7 +1825,7 @@ function shipNums(sh){const ln=jarr(sh.lines);const n=[...new Set(ln.map(l=>l.nu
   if(!n.length){const r=(S.data.requests||[]).find(x=>x.id===sh.request)||(S.curReq&&S.curReq.r.id===sh.request?S.curReq.r:null);if(r)n.push(r.number)}return n}
 function stepsLine(sh){const st=jarr(sh.steps);if(!st.length)return"";const last=st.filter(x=>x.at).pop();
   return st.map(x=>(x.at?"✓ ":"○ ")+esc(x.name)).join(" → ")+(last?` <span class="muted">(${esc(last.name)}: ${tm(last.at)})</span>`:"")}
-function shipCard(sh,curId,files,ft,WS){const ss=SHS[sh.status];const rs=jarr(sh.resource_ids);const ph=files.filter(f=>f.shipment===sh.id);
+function shipCard(sh,curId,files,ft,WS){const ss=SHS[sh.status];const rs=jarr(sh.resource_ids);const ph=files.filter(f=>f.shipment===sh.id&&!(f.src&&files.some(o=>o.id===f.src)));   // 1.9.79: копия и оригинал — одно фото
   const ln=jarr(sh.lines),st=jarr(sh.steps),live=sh.status==="preparing"||sh.status==="sent";const others=jarr(sh.requests).filter(x=>x!==curId);
   return `<div class="card res st-${sh.status==="sent"?"in_work":sh.status==="preparing"?"reserved":sh.status==="delivered"?"free":"unavailable"}">
     <div class="top"><div style="min-width:0"><div class="name">🚚 ${esc(sh.vehicle)}</div><div class="muted">${sh.driver?"Водитель: "+esc(sh.driver)+" · ":""}готовит ${esc(uname(sh.created_by))}, ${dt(sh.created)}</div>
@@ -7459,9 +7466,11 @@ async function printClosed(ids){ids=[...new Set(ids||[])];if(!ids.length)throw n
     const r=await api("GET","/api/collections/requests/records/"+encodeURIComponent(id));
     const its=(await api("GET",`/api/collections/request_items/records?perPage=500&sort=sort&filter=${encodeURIComponent(`request="${id}"`)}`)).items||[];
     const fl=(await api("GET",`/api/collections/request_files/records?perPage=500&sort=created&filter=${encodeURIComponent(`request="${id}"`)}`)).items||[];
+    let SPp=[];try{const shs=(await api("GET",`/api/collections/request_shipments/records?perPage=200&filter=${encodeURIComponent(`request="${id}"||requests.id?="${id}"`)}`)).items||[];   // 1.9.79: фото погрузки — у позиций
+      if(shs.length){const sf=(await api("GET",`/api/collections/request_files/records?perPage=500&sort=created&filter=${encodeURIComponent(shs.map(x=>`shipment="${x.id}"`).join("||"))}`)).items||[];SPp=shPh(sf,shs)}}catch(_){}
     printRequest(r,its);const pg=$("#prt .pfpage");const form=pg?pg.outerHTML:"";
     const img=(f,h)=>`<img src="/api/files/request_files/${f.id}/${encodeURIComponent(f.file)}?token=${ft}" alt="" style="width:100%;max-height:${h||80}mm;object-fit:contain;border:1px solid #999;background:#fff">`;
-    const ph=its.map((it,k)=>{const L=fl.filter(f=>f.item===it.id&&isImgF(f));return L.length?`<div style="break-inside:avoid;page-break-inside:avoid;margin-bottom:4mm"><div style="font-weight:bold;font-size:10pt">${k+1}. ${esc(it.material)} — выдано ${fmtQ(it.qty_issued)} из ${fmtQ(it.qty_ordered)} ${esc(it.unit)}</div>
+    const ph=its.map((it,k)=>{const L=fl.filter(f=>f.item===it.id&&isImgF(f)).concat(shPhItem(SPp,it.id).map(x=>x.f).filter(isImgF));return L.length?`<div style="break-inside:avoid;page-break-inside:avoid;margin-bottom:4mm"><div style="font-weight:bold;font-size:10pt">${k+1}. ${esc(it.material)} — выдано ${fmtQ(it.qty_issued)} из ${fmtQ(it.qty_ordered)} ${esc(it.unit)}</div>
       <div style="display:grid;grid-template-columns:repeat(${Math.min(3,L.length)},1fr);gap:2mm;margin-top:1mm">${L.map(f=>img(f,L.length>1?70:110)).join("")}</div></div>`:""}).join("");
     const sg=fl.filter(f=>(f.kind==="close"||f.kind==="signed")&&!f.item&&isImgF(f));
     const pp=ph||sg.length?`<div class="pfpage" style="page-break-before:always"><div class="pf"><div style="font-size:12pt;font-weight:bold;margin-bottom:3mm">Заявка № ${esc(r.number)} · ${esc(r.object||"")} — фото к закрытию${r.closed_at?` · закрыта ${esc(dt(r.closed_at))}`:""}</div>${ph}
