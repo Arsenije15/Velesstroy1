@@ -1948,7 +1948,7 @@ async function deliverForm(sh,done){
       const j=await api("POST","/api/vs/request/shipment/action",{shipment:sh.id,action:"deliver",issue});closeModal();await done();return j},"Доставлено")});
 }
 // Подготовить отгрузку: позиции из одной или нескольких заявок, свои этапы, техника и люди
-async function shipmentForm(reqId,done){
+async function shipmentForm(reqId,done,pre){
   await sugFresh(["vehicle","driver","hours","steps_tpl","step","ship_place","ship_load"]);
   const MEM=await ldMem();const meta=new Map();   // 1.9.31: где лежит / чем грузить / вес / машина — по позиции
   let items=[];try{items=await all("request_items",'request.status="open"',"sort")}catch(e){toast(e.message,"err");return}
@@ -1958,6 +1958,7 @@ async function shipmentForm(reqId,done){
   items=items.filter(i=>reqs[i.request]);
   const rest=i=>Math.max(0,Math.round((num(i.qty_ordered)-num(i.qty_issued))*1000)/1000);
   const sel=new Map();if(reqId)items.filter(i=>i.request===reqId&&rest(i)>0).forEach(i=>sel.set(i.id,rest(i)));
+  if(pre&&pre.lines){const miss=[];pre.lines.forEach(l=>{if(items.some(i=>i.id===l.item))sel.set(l.item,l.qty);else miss.push(l.item)});if(miss.length)toast("Не в открытых заявках — пропущено строк: "+miss.length,"err")}   // 1.9.83: из сообщения
   const tpl=(sugList("steps_tpl")[0]||"Погрузка\nВыезд\nПрибытие на объект\nРазгрузка").split("\n").map(x=>x.trim()).filter(Boolean);
   const now=new Date();
   const opt=cat=>(S.data.resources||[]).filter(x=>x.category===cat).map(x=>{const i=resInfo(x,now),l=stLabel(x,i.st);const dis=x.unavailable;
@@ -2002,6 +2003,7 @@ async function shipmentForm(reqId,done){
     const bindS=()=>box.querySelectorAll("[data-sdel]").forEach(b=>b.onclick=()=>b.closest("[data-step]").remove());bindS();
     $("#shsa",box).onclick=()=>{$("#shs",box).insertAdjacentHTML("beforeend",stepRow(""));bindS();sugAttach(box);const l=box.querySelectorAll("[data-sn]");l[l.length-1].focus()};
     sugAttach(box);if(!$("#shh",box).value)$("#shh",box).value="4";
+    if(pre){if(pre.vehicle)$("#shv",box).value=pre.vehicle;if(pre.driver)$("#shd",box).value=pre.driver;draw();updCars()}
     $("#mok",box).onclick=e=>act(e.target,async()=>{
       const res=[...box.querySelectorAll("[data-res]:checked")].map(c=>c.dataset.res);
       const lines=[...sel.entries()].map(([item,qty])=>Object.assign({item,qty:String(qty).replace(",",".")},meta.get(item)||{}));
@@ -6291,7 +6293,7 @@ function xfEditB(f,b,d,done){
 /* ---------- Модальное окно ---------- */
 /* ===================== 1.9.61: ⚡ КОМАНДЫ · ПУЛЬТ · ПРОПУСК ПО КОМАНДЕ ===================== */
 const cmdOk=()=>!!S.user&&!S.user.scope&&!can.mz()&&!can.coord()&&!can.skkView()&&!can.linkOnly()&&!appOn();
-const CMD_EX=["пропуск 7015","пропуск 7015 первые две","propusk 7015 1,3","открытые заявки","на почте","приёмка","долг подписи","пропуска черновики","заявка 7015","упд 83464","ubaci zajavke 7137 7140 u poštu","внеси УПД 83464","папка заявок","7112: геотекстиль - 1800 м2"];
+const CMD_EX=["погрузка","отгрузки сегодня","пропуск 7015","пропуск 7015 первые две","propusk 7015 1,3","открытые заявки","на почте","приёмка","долг подписи","пропуска черновики","заявка 7015","упд 83464","ubaci zajavke 7137 7140 u poštu","внеси УПД 83464","папка заявок","7112: геотекстиль - 1800 м2"];
 const NUMW={jedna:1,jednu:1,jedan:1,prvu:1,одна:1,одну:1,один:1,первую:1,dve:2,dva:2,две:2,два:2,obe:2,tri:3,три:3,"četiri":4,cetiri:4,четыре:4,pet:5,пять:5,"šest":6,sest:6,шесть:6,sedam:7,семь:7,osam:8,восемь:8,devet:9,девять:9,deset:10,десять:10};
 // позиции: «первые две», «prve dve», «1,2», «1-3», «все»
 function cmdPos(rest){const w=String(rest||"").toLowerCase().replace(/ё/g,"е").replace(/[,;.]/g," ").split(/\s+/).filter(Boolean);
@@ -6315,6 +6317,12 @@ function cmdParse(t){const raw=String(t||"").trim();const lc=raw.toLowerCase().r
   if(m){let q=m[1],days=90;const pm=q.match(/\s+(?:za|u|за|в)?\s*(?:zadnj\S*|последн\S*|poslednj\S*|прошл\S*)?\s*(\d+)?\s*(dan\S*|дн\S*|день|недел\S*|nedel\S*|mesec\S*|месяц\S*|мес|meseci|god\S*|год\S*|полгода|pola godine)\s*$/);
     if(pm){const n=+(pm[1]||1),u=pm[2];days=/^(dan|дн|день)/.test(u)?n:/^(недел|nedel)/.test(u)?n*7:/^(god|год)/.test(u)?n*365:/полгода|pola/.test(u)?180:n*30;q=q.slice(0,pm.index)}
     q=q.trim();if(q)return {kind:"arr",q,days,label:`📦 Сколько пришло «${q}» за ${days} дн.`}}
+  // 1.9.83: отгрузка по сообщению — «отгрузка: 177 Камаз … 7118: ОСНОВИТ - 20 меш»; отчёт «отгрузки сегодня / вчера / за неделю»
+  {const ms=raw.match(/^(?:подготов\S*\s+|сделай\s+|napravi\s+)?(?:отгрузк\S*|otprem\S*)\s*(?:(?:iz|из|по)\s+(?:ove\s+|этого\s+)?(?:poruk\S*|сообщени\S*|переписк\S*))?\s*[:\-—]?\s*([\s\S]+)$/i);
+   if(ms&&/\d{3,6}/.test(ms[1])&&/\d\s*(?:м2|м²|м3|кг|т|тн|шт|рул|упак|компл|меш|м|л)(?![а-яa-z])|[-–—]\s*\(?\s*\d/i.test(ms[1]))return {kind:"ship",text:ms[1].trim(),label:"🚛 Отгрузка по сообщению — покажу на проверку → «Подготовить отгрузку»"};
+   const rp=lc.match(/^(?:отчет|izve[sš]taj|сводка|daj|покажи|prika[zž]i)?\s*(?:по\s+|po\s+|za\s+)?(?:отгрузк\S*|otprem\S*)\s*(?:за\s+|za\s+)?(сегодня|danas|вчера|ju[cč]e|недел\S*|nedel\S*|(?:\d{1,2}\.\d{1,2}(?:\.\d{2,4})?))?\s*$/);
+   if(rp&&(rp[1]||/^(отчет|izve|сводка|daj|покажи|prika)/.test(lc))){const w=rp[1]||"сегодня";const wk=/^(недел|nedel)/.test(w);const day=/^(вчера|ju)/.test(w)?"yesterday":wk||/^(сегодня|danas)$/.test(w)?"today":w;
+     return {kind:"shrep",day,days:wk?7:1,label:"📊 Отгрузки "+(wk?"за неделю":day==="today"?"за сегодня":day==="yesterday"?"за вчера":"за "+w)+" — Excel"}}}
   // 1.9.66: выдача по тексту — «Заявка 7112: Геотекстиль-1800м2 …», «7156: Пена-50шт», «skini sa zajavke 7112 geotekstil 1800 m2»
   {const mi=raw.match(/^(?:skini|скини|выдай|выдать|спиши|списать|izdaj|izdato|выдано)\s+(?:sa\s+|по\s+|с\s+|iz\s+)?(?:zajavk\S*|заявк\S*)\s*№?\s*(\d{3,6})\s+(.+)$/i);
    if(mi&&/\d/.test(mi[2]))return {kind:"issue",text:mi[1]+": "+mi[2],label:"📷 Выдача по заявке № "+mi[1]+" — покажу на проверку"};
@@ -6334,6 +6342,8 @@ function cmdParse(t){const raw=String(t||"").trim();const lc=raw.toLowerCase().r
   return {kind:"find",q:raw,label:"🔎 Искать «"+raw+"» везде"}}
 async function cmdRun(c){
   if(c.kind==="tun")return tunShip();   // 1.9.80
+  if(c.kind==="ship"){const p=await api("POST","/api/vs/issue/parse",{text:c.text,soft:true});const ck=$("#cmdk");if(ck)ck.remove();return issueModal(p,null,{mode:"ship"})}   // 1.9.83
+  if(c.kind==="shrep")return shRep(c.day,c.days);
   if(c.kind==="issue")return issueFromText(c.text);
   if(c.kind==="inbox")return inbQueue(c.k,c.nos&&c.nos.length?{numbers:c.nos}:{all:true});
   if(c.kind==="nav"){location.hash=c.hash;return}
@@ -6490,10 +6500,10 @@ async function issueFromText(text){if(!can.write())throw new Error("Выдава
 // «✍ как рукопись» (Yandex), причина, если Yandex не прочитал, и текст снимка для правки; единицы не пересчитать — количество пустое в красной рамке
 function issueSrc(p){const i=p.info||{};const hw=(i.model||[]).includes("handwritten");
   return (p.src==="yandex"?`Текст снимка прочитан Yandex${hw?" (рукописный текст)":""}.`:p.src==="tesseract"?`${i.yandex?`<b style="color:#b45309">Yandex не прочитал: ${esc(i.yandex)}.</b> `:""}Прочитано на сервере — <b>цифры сверьте со снимком</b>; рукопись сервер читает плохо — исправьте текст ниже.`:"Прочитано из текста.")+" Ничего не выдано, пока не нажмёте «Выдать»."}
-function issueModal(p,file){const fq=v=>v==null||v===""?"":fmtQ(v);
+function issueModal(p,file,opt){opt=opt||{};const SHIP=opt.mode==="ship";const fq=v=>v==null||v===""?"":fmtQ(v);
   const rowOf=r=>Object.assign({text:"",item:"",warn:[]},r,{qs:fq(r&&r.qty)});
   const ST={G:(p.groups||[]).map(g=>Object.assign({},g,{rows:(g.rows||[]).map(rowOf)})),up:p.upload||""};
-  modal(`<h3>📷 Выдача по ${file?"снимку":"тексту"} — проверьте</h3><div class="muted" id="issrc">${issueSrc(p)}</div>
+  modal(`<h3>${SHIP?"🚛 Отгрузка по сообщению":"📷 Выдача по "+(file?"снимку":"тексту")} — проверьте</h3><div class="muted" id="issrc">${issueSrc(p)}</div>
    <div id="iswarn">${p.warning?`<div class="banner yellow" style="margin:6px 0">📷 ${esc(p.warning)}</div>`:""}${p.reason?`<div class="banner yellow" style="margin:6px 0;font-size:14px">${esc(p.reason)}</div>`:""}</div>
    ${file&&/^image\//.test(file.type)?`<details style="margin:6px 0"><summary class="muted" style="cursor:pointer">Показать снимок</summary><img id="isimg" alt="снимок" style="max-width:100%;border-radius:8px;margin-top:6px"></details>`:""}
    <div id="isg"></div>
@@ -6502,8 +6512,11 @@ function issueModal(p,file){const fq=v=>v==null||v===""?"":fmtQ(v);
    <details id="istd" ${ST.G.length?"":"open"} style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">📝 Текст${file?" снимка":""} — исправить и разобрать заново</summary>
     <textarea id="istxt" rows="6" style="margin-top:6px" placeholder="Заявка 7112: Геотекстиль - 1800 м2&#10;Мембрана ПВХ 2 мм - 645 м2&#10;7156: Пена монтажная - 50 шт">${esc(p.text||"")}</textarea>
     <button type="button" class="btn" id="isre" style="margin-top:6px">🔄 Разобрать текст заново</button></details>
-   ${file?`<label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="isph" checked style="width:22px;height:22px"><span>Приложить снимок к заявкам (фото погрузки)</span></label>`:""}
-   <div class="row" style="margin-top:12px"><button class="btn p grow" id="isok">✅ ВЫДАТЬ</button><button class="btn" data-close>Отмена</button></div>`,
+   <div class="g2x" style="margin-top:10px"><div><label class="f" for="isveh">🚚 Машина <span class="muted">(для отгрузки)</span></label><input id="isveh" data-sug="vehicle" value="${esc(opt.vehicle||p.vehicle||"")}" placeholder="как в сообщении: 177 Камаз…"></div>
+    <div><label class="f" for="isdrv">Водитель</label><input id="isdrv" data-sug="driver" value="${esc(opt.driver||p.driver||"")}"></div></div>
+   ${file?`<label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="isph" ${SHIP?"":"checked"} style="width:22px;height:22px"><span>Приложить снимок к заявкам (фото погрузки)</span></label>`:""}
+   <div class="row" style="margin-top:12px;gap:6px;flex-wrap:wrap">${SHIP?`<button class="btn p grow" id="isshp" type="button">🚛 ПОДГОТОВИТЬ ОТГРУЗКУ</button><button class="btn g" id="istun" type="button">🚚 Погрузка по шагам</button><button class="btn" id="isok" type="button">✅ Сразу выдать</button>`
+     :`<button class="btn p grow" id="isok">✅ ВЫДАТЬ</button><button class="btn" id="isshp" type="button" title="Не выдавать сейчас — машина готовится, выдача при доставке">🚛 Подготовить отгрузку</button><button class="btn" id="istun" type="button" title="Погрузка с телефона: выдача сразу, пропуск — на компьютер">🚚 Погрузка по шагам</button>`}<button class="btn" data-close>Отмена</button></div>`,
   box=>{if(file&&$("#isimg",box))$("#isimg",box).src=URL.createObjectURL(file);
     const okG=g=>g.req&&g.req.status==="open";
     const info=(el,g,r)=>{const it=g.items.find(x=>x.id===r.item);el.querySelector('[data-k="unit"]').textContent=it?it.unit:"";const q=num(r.qs);const W=[];
@@ -6560,6 +6573,13 @@ function issueModal(p,file){const fq=v=>v==null||v===""?"":fmtQ(v);
     $("#isre",box).onclick=e=>act(e.target,async()=>{const t=$("#istxt",box).value.trim();if(!t)throw new Error("Напишите текст: «Заявка 7112: материал - 10 шт».");
       const q=await api("POST","/api/vs/issue/parse",{text:t,soft:true});if(!q.rows)throw new Error(q.reason||"Строк не нашёл.");reload(Object.assign({},q,{text:null}))},"Разобрано заново");
     const hb=$("#ishand",box);if(hb)hb.onclick=e=>act(e.target,async()=>{hb.textContent="⏳ Читаю как рукопись…";try{const q=await api("POST","/api/vs/issue/parse",{upload:ST.up,hand:true,soft:true});$("#istxt",box).dataset.edited="";reload(q);if(!q.rows)$("#istd",box).open=true}finally{hb.textContent="✍ Прочитать как рукопись"}});
+    sugAttach(box);
+    const picked=()=>{const L=[];ST.G.forEach(g=>{if(!okG(g))return;g.rows.forEach(r=>{const q=num(r.qs);if(!r.item||!(q>0))return;const it=g.items.find(x=>x.id===r.item);if(!it)return;
+      const ex=L.find(x=>x.it.id===it.id);if(ex)ex.qty=Math.round((ex.qty+q)*1000)/1000;else L.push({g,it,qty:q})})});if(!L.length)throw new Error("Нет строк с позицией и количеством.");return L};
+    $("#isshp",box).onclick=e=>act(e.target,async()=>{const L=picked();const veh=$("#isveh",box).value.trim(),drv=$("#isdrv",box).value.trim();closeModal();
+      await shipmentForm(null,async()=>{await load(["shipments","reservations","requests"]);toast("🚛 Отгрузка подготовлена: "+(veh||"машина"),"ok")},{lines:L.map(x=>({item:x.it.id,qty:x.qty})),vehicle:veh,driver:drv})});
+    $("#istun",box).onclick=e=>act(e.target,async()=>{const L=picked();const veh=$("#isveh",box).value.trim();closeModal();
+      await tunShip({veh,rows:L.map(x=>({item:x.it.id,req:x.g.req.id,no:x.g.req.number,obj:x.g.req.object||"",mail:x.g.req.handed===false,mat:x.it.material,unit:x.it.unit,qty:x.qty,veh,ph:[]}))})});
     $("#isok",box).onclick=e=>act(e.target,async()=>{
       const plan={};ST.G.forEach(g=>{if(!okG(g))return;g.rows.forEach(r=>{const q=num(r.qs);if(!r.item||!(q>0))return;const it=g.items.find(x=>x.id===r.item);if(!it)return;plan[it.id]=plan[it.id]||{it,g,add:0};plan[it.id].add+=q})});
       const P=Object.values(plan);if(!P.length)throw new Error("Нечего выдавать — выберите позиции и количество.");
@@ -6683,6 +6703,12 @@ function aiXlsx(t){if(!t||!(t.rows||[]).length)throw new Error("Нет стро�
       r.push([v(x.no),v(x.date),v(st,stS(st)),v(x.closed),v(x.object),v(x.applicant),v(x.material),v(x.code||""),v(x.unit),v(nn(x.ordered),N),v(nn(x.issued),is<=0?XS.none:is+1e-9>=o?XS.full:XS.part),v(rest?nn(rest):"",rest?XS.over:N),v(x.issued_at||""),v(x.place||"")])});
     totals(r,"Итого по единицам (ед. · заказано · выдано):");
     sh={name:t.kind==="person"?"Заявки человека":"Выдача по заявкам",cols:[11,11,20,11,24,22,46,24,7,11,11,11,12,18],rows:r,freeze:r.findIndex(x=>x&&x.h)+1,merges:["A1:N1","A2:N2"].concat(t.note?["A3:N3"]:[]),filter:"A"+(r.findIndex(x=>x&&x.h)+1)+":N"+(r.findIndex(x=>x&&x.h)+1+t.rows.length)};fn="Vydacha_";
+  }else if(t.kind==="ships"){   // 1.9.83: что отгрузили
+    const H=["Отправлена","Машина","Водитель","Статус","№ заявки","Объект","Заявитель","Материал","Кол-во","Ед.","Выдача в заявке","Фото","Пропуск","Кто"],r=head(H,"машин: "+(t.ships||0));
+    const sS=st=>/доставл/.test(st)?XS.sG:/в пути/.test(st)?XS.sB:/готов/.test(st)?XS.sY:XS.sGr;
+    t.rows.forEach(x=>r.push([v(x.sent),v(x.vehicle+(x.tunnel?" 🚀":"")),v(x.driver),v(x.status,sS(x.status)),v(x.no),v(x.object),v(x.applicant),v(x.material),v(nn(x.qty),N),v(x.unit),v(x.issued,x.issued==="да"?XS.full:x.issued==="нет"?XS.over:XS.part),v(x.photos||"",N),v(x.pass),v(x.by)]));
+    totals(r,"Итого по единицам (ед. · · кол-во):");
+    const hi=r.findIndex(x=>x&&x.h)+1;sh={name:"Отгрузки",cols:[16,22,18,13,12,22,20,44,10,7,14,7,22,18],rows:r,freeze:hi,merges:["A1:N1","A2:N2"],filter:"A"+hi+":N"+(hi+t.rows.length)};fn="Otgruzki_";
   }else if(t.kind==="arrivals"){
     const H=["Дата","Откуда","УПД","Поставщик","Материал","Кол-во","Ед."],r=head(H);
     t.rows.forEach(x=>r.push([v(x.date),v(x.src,x.src==="СКК"?XS.sB:XS.sG),v(x.upd),v(x.supplier),v(x.material),v(nn(x.qty),N),v(x.unit)]));
@@ -6699,6 +6725,7 @@ async function aiAct(a,o){if(!a)return;
   if(a.type==="pass"){if(o)o.remove();try{passEdit(await api("GET","/api/collections/passes/records/"+a.id))}catch(e){toast(e.message,"err")}return}
   if(a.type==="arrivals"){if(o)o.remove();return arrShow(a.query,a.days)}
   if(a.type==="issue"){if(o)o.remove();return issueModal(a.prop,null)}
+  if(a.type==="ship"){if(o)o.remove();return issueModal(a.prop,null,{mode:"ship",vehicle:a.vehicle,driver:a.driver})}   // 1.9.83
   if(a.type==="close_req"){if(o)o.remove();location.hash="#/request/"+a.id;for(let k=0;k<30;k++){await new Promise(r=>setTimeout(r,200));const b=$("#rqclose");if(b&&location.hash==="#/request/"+a.id){b.click();return}}return}
   if(a.type==="print_closed"){if(o)o.remove();return act(null,()=>printClosed(a.ids||[]))}}
 async function aiAsk(o,text){const inp=$("#cmdki",o),h=$("#cmdkh",o);if(!text.trim())return;
@@ -7692,11 +7719,11 @@ function qkPassEvent(ev){try{const d=JSON.parse(ev.data),r=d.record||{};
   clearTimeout(QK.t);QK.t=setTimeout(qkRefresh,600)}catch(_){}}
 
 // ---- 🚚 ПОГРУЗКА ПО ШАГАМ: заявка → позиция → количество → машина → фото → «＋ Добавить»; потом «Подтвердить» → пропуск? → готово ----
-async function tunShip(){
+async function tunShip(pre){
   if(!can.write())throw new Error("Погрузку записывает кладовщик, руководитель или администратор.");
   await sugFresh(["vehicle","pass_head","pass_mol","pass_resp"]);
   let def={head:"",mol:"",resp:S.user.name||S.user.username||""};try{def=await api("GET","/api/vs/quick/passdef")}catch(_){}
-  const c={cid:"q"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),rows:[],gen:{},reqs:{},cur:null,sel:null,pend:[],veh:sugList("vehicle")[0]||"",pass:null,def};
+  const c={cid:"q"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),rows:pre&&pre.rows?pre.rows.map(r=>Object.assign({ph:[]},r,{veh:r.veh||pre.veh||sugList("vehicle")[0]||""})):[],gen:{},reqs:{},cur:null,sel:null,pend:[],veh:(pre&&pre.veh)||sugList("vehicle")[0]||"",pass:null,def};   // 1.9.83: из сообщения — строки уже на машине
   tunnel({title:"🚚 Погрузка",okLast:"ГОТОВО — БЕЗ ПРОПУСКА",c,exitAsk:"Выйти? Добавленные позиции не сохранятся.",steps:[
     {t:"Что грузим",sub:"Заявка → позиция → количество → машина → фото → «＋ ДОБАВИТЬ». Потом следующая. Когда всё — «ПОДТВЕРДИТЬ».",skip:false,ok:"ПОДТВЕРДИТЬ →",
      html:()=>tsHtml(c),bind:(box)=>tsBind(box,c),read:(box)=>tsAuto(box,c),check:()=>c.rows.length?"":"Добавьте хотя бы одну позицию: номер заявки → позиция → «＋ ДОБАВИТЬ»."},
@@ -7811,6 +7838,9 @@ async function tsDone(c){
    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:12px">${P.length===1&&!MOB?`<button type="button" class="btn p" id="tdp">🖨 Печать сейчас</button>`:""}${R.map(([id,no])=>`<a class="btn" href="#/request/${id}" data-close>Заявка № ${esc(no)}</a>`).join("")}<button class="btn" data-close>Закрыть</button></div>`,
   box=>{const b=$("#tdp",box);if(b)b.onclick=e=>act(e.target,async()=>{for(const g of P){const p=await api("GET","/api/collections/passes/records/"+g.pass);await passPrint(p,false)}})});
   qkRefresh()}
+/* 1.9.83: «что отгрузили» — Excel за день / неделю (команда «отгрузки сегодня», плитка, помощник) */
+async function shRep(day,days){const t=await api("GET","/api/vs/ship/report?day="+encodeURIComponent(day||"today")+"&days="+(days||1));if(!t.rows||!t.rows.length)throw new Error("Отгрузок за "+t.label+" нет.");aiXlsx(t)}
+QK_ACT.shrep=["📊","Отгрузки за сегодня — Excel","Машины, заявки, что погрузили, фото, пропуск",()=>act(null,()=>shRep("today",1)),()=>can.write()||role()==="viewer"];
 /* ===================== 1.9.81: 🤝 ЧУЖИЕ ЗАЯВКИ — заявки коллег; выдача строкой «заявка позиция количество», фото груза и заявки, журнал → Excel ===================== */
 const FG={from:"",to:"",keeper:"",q:"",cargo:[],docs:{},pv:null,t:0};
 QK_ACT.foreign=["🤝","Чужие заявки","Строкой «7015 2 15», фото, Excel",()=>{location.hash="#/foreign"},()=>can.write()||role()==="viewer"];

@@ -45,6 +45,26 @@ function parseItem(t) {
     q.push({ raw, q: parseFloat(raw.replace(",", ".")), u: unitOf(m[2]) }); }
   return { name: name.replace(/[-–—(\s]+$/, "").trim(), q, text: t };
 }
+// 1.9.83: машина и водитель из сообщения («177 Камаз Дроганов», «Камаз А123ВС 93, водитель Иванов», «машина: манипулятор Е555КХ»)
+const PLATE = /(^|[^А-ЯЁA-Zа-яёa-z0-9])([АВЕКМНОРСТУХABEKMHOPCTYX]\s?\d{3}\s?[АВЕКМНОРСТУХABEKMHOPCTYX]{2})(\s?\d{2,3})?(?![А-ЯЁA-Zа-яё0-9])/i;
+const VEHW = /(камаз\S*|kamaz\S*|манипулятор\S*|manipulator\S*|газел\S*|gazel\S*|длинномер\S*|шаланд\S*|самосвал\S*|фур[аыу]|трал\S*|вольво|volvo|скани\S*|scania|урал|ивеко|iveco|хендай|hyundai|исузу|isuzu|кран-?борт\S*)/i;
+const isItemish = (l) => /[-–—]\s*\(?\s*\d/.test(l) || /^(?:заявк\S*|zajavk\S*)?\s*№?\s*\d{3,6}\s*[:;]/i.test(l);
+function isVehLine(l) { return (VEHW.test(l) || PLATE.test(l) || /^(?:машин\S*|авто\S*|ma[sš]in\S*|kamion\S*)\s*[:\-—]/i.test(l)) && !isItemish(l); }
+function vehicleOf(text) {
+  let veh = "", drv = "";
+  String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).forEach((l) => {
+    const d = l.match(/(?:водител\S*|вод\.|шофер\S*|voza[cč]\S*|[sš]ofer\S*)\s*[:\-—]?\s*([А-ЯЁA-ZŠĐČĆŽ][^\s,;.]+(?:\s+[А-ЯЁA-Z][^\s,;]*){0,2})/i);
+    if (d && !drv) drv = d[1].replace(/[.,;]+$/, "");
+    if (veh) return;
+    const lab = l.match(/^(?:машин\S*|авто\S*|ma[sš]in\S*|kamion\S*)\s*[:\-—]\s*(.+)$/i);
+    if (lab) { veh = lab[1]; return; }
+    if (!VEHW.test(l) && !PLATE.test(l)) return;
+    if (!isItemish(l)) { veh = l; return; }   // строка только про машину — целиком, как пишут: «177 Камаз Дроганов»
+    const w = l.match(VEHW), p = l.match(PLATE); veh = [w ? w[0] : "", p ? (p[2] + (p[3] || "")).toUpperCase() : ""].filter(Boolean).join(" ");
+  });
+  veh = veh.replace(/(?:,?\s*(?:водител\S*|вод\.|шофер\S*|voza[cč]\S*|[sš]ofer\S*).*)$/i, "").replace(/[,;:.\s]+$/, "").trim().slice(0, 120);
+  return { vehicle: veh, driver: drv.slice(0, 120) };
+}
 // текст → [{no, items:[…]}]: «Заявка 7112: …», «7156: …»; строка без количества — продолжение предыдущей
 function parseText(text) {
   const out = []; let cur = null, last = null;
@@ -54,6 +74,7 @@ function parseText(text) {
     const h = l.match(/^(?:заявк\S*|zajavk\S*|з-|z-)?\s*№?\s*(\d{3,6})\s*[:;]\s*(.*)$/i) || l.match(/^(?:заявк\S*|zajavk\S*)\s*№?\s*(\d{3,6})\s*[.,-]?\s*(.*)$/i);
     if (h) { cur = { no: h[1], items: [] }; out.push(cur); last = null; l = h[2]; if (!l) return; }
     if (!cur) return;   // до первой «Заявка …» — подписи фото, время и т. п.
+    if (isVehLine(l)) return;   // 1.9.83: «Камаз А123ВС 93», «водитель Иванов» — не позиция
     if (last && (!/[-–—]\s*\(?\s*\d/.test(last.raw) || /^(кг|kr|т|тн|шт|wt|м2|м²|м3|рул\S*|упак\S*|компл\S*|меш\S*)\.?\s*$/i.test(l) || /^[а-яёa-z(]/.test(l) && !parseItem(last.raw).q.length)) {
       last.raw += " " + l; return; }
     last = { raw: l }; cur.items.push(last);
@@ -153,7 +174,8 @@ function proposal(app, texts, src) {
     return { no, read_no: g.no, req: r ? { id: r.id, number: r.getString("number"), object: r.getString("object"), applicant: r.getString("recipient"), status: r.getString("status"), handed: !!r.getString("handed_at") } : null,
       items: items.map((it) => ({ id: it.id, material: it.material, unit: it.unit, ordered: it.ordered, issued: it.issued })), rows: rowsOut };
   });
-  return { src, groups, rows: groups.reduce((s, g) => s + g.rows.length, 0), text: texts[pi] || "" };
+  const vd = vehicleOf(texts[pi] || ""); const vd2 = vd.vehicle ? vd : texts.map(vehicleOf).find((x) => x.vehicle) || vd;
+  return { src, groups, rows: groups.reduce((s, g) => s + g.rows.length, 0), text: texts[pi] || "", vehicle: vd2.vehicle, driver: vd.driver || vd2.driver || "" };
 }
 // снимок → текст (python: Yandex Vision OCR, иначе tesseract в нескольких вариантах)
 function ocr(app, path, hand) {
@@ -196,4 +218,4 @@ function matchRow(app, rid, text) {
     if (qty !== null && qty > n3(best.ordered - best.issued) + 1e-9) warn.push("больше остатка по заявке (" + n3(best.ordered - best.issued) + " " + best.unit + ")"); }
   return { text: String(text || ""), name: x.name, item: best ? best.id : "", qty, conv, fixed: "", warn, unitbad };
 }
-module.exports = { parseText, parseItem, proposal, ocr, unitOf, digitVariants, toks, score, translit, normU, findGroup, matchRow };
+module.exports = { parseText, parseItem, proposal, ocr, unitOf, digitVariants, toks, score, translit, normU, findGroup, matchRow, vehicleOf };
