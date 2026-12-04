@@ -9,7 +9,7 @@ routerAdd("POST", "/api/vs/request/update", (e) => {
   const b = e.requestInfo().body || {};
   const g = X.guard(L, a, b);
   const HEAD = { number: "№ заявки", object: "Объект", recipient: "Получатель / МОЛ", note: "Примечание", planned_date: "Планируемая дата",
-    from_wh: "Со склада", to_org: "Для (получатель)", contract_no: "Договор №", contract_date: "Договор от", poa_no: "Доверенность №", poa_date: "Доверенность от", tmc_kind: "Вид ТМЦ" };
+    from_wh: "Со склада", to_org: "Для (получатель)", contract_no: "Договор №", contract_date: "Договор от", poa_no: "Доверенность №", poa_date: "Доверенность от", tmc_kind: "Вид ТМЦ", keeper: "🤝 Чужая заявка — кладовщик" };
   const ITEM = { material: "материал", supplier: "поставщик", unit: "ед.", rd: "РД", supply_doc: "док. поставки", project_name: "проектное наим.",
     name1c: "наим. в 1С", objcode: "код объекта", stock_note: "наличие на складе" };
   const fmtN = (v) => String(v).replace(".", ",");

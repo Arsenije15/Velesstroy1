@@ -44,6 +44,7 @@ routerAdd("POST", "/api/vs/request/create", (e) => {
     const d = L.parse(b.req_date);
     if (d) r.set("req_date", L.fmt(d));
     r.set("object", L.str(b.object)); r.set("recipient", L.str(b.recipient)); r.set("note", L.str(b.note));
+    if (L.str(b.keeper)) { r.set("keeper", L.str(b.keeper).slice(0, 200)); X.remember(tx, "keeper", L.str(b.keeper)); }   // 1.9.81: чужая заявка — кладовщик-коллега
     r.set("extra", require(`${__hooks}/lib197.js`).clean(tx, "request", b.extra, {}));   // 1.9.7: свои поля
     // 1.5: шапка печатной формы
     [["planned_date", 40], ["from_wh", 300], ["to_org", 300], ["contract_no", 100], ["contract_date", 60], ["poa_no", 100], ["poa_date", 60], ["tmc_kind", 60]]
@@ -139,7 +140,7 @@ routerAdd("POST", "/api/vs/request/status", (e) => {
       if (short.length && !comment) throw new BadRequestError("Выдано не полностью (" + short.length + " поз.). Укажите комментарий, почему заявка закрывается.");
       const photos = tx.findRecordsByFilter("request_files", "request = {:r} && kind = 'close'", "", 1, 0, { r: r.id });
       if (!photos.length) X.deny(g, "Для закрытия нужно фото (подписанная заявка / выданный материал).");
-      const transit = tx.findRecordsByFilter("request_shipments", "(request = {:r} || requests.id ?= {:r}) && (status = 'preparing' || status = 'sent')", "", 0, 0, { r: r.id });
+      const transit = tx.findRecordsByFilter("request_shipments", "(request = {:r} || requests.id ?= {:r}) && (status = 'preparing' || (status = 'sent' && issue_done != true))", "", 0, 0, { r: r.id });   // 1.9.80: из погрузки (выдача уже записана) закрыть не мешает
       if (transit.length) X.deny(g, "Есть незавершённая отгрузка (" + transit.length + "): отметьте доставку или отмените её.");
       X.check(g);
       r.set("status", "closed"); r.set("closed_at", L.fmt(new Date()));
@@ -305,7 +306,8 @@ routerAdd("POST", "/api/vs/request/shipment/action", (e) => {
       if (act === "deliver" && st !== "sent") throw new BadRequestError("Доставку можно отметить только у отправленной отгрузки.");
       if (act === "cancel" && st !== "preparing") throw new BadRequestError("Отменить можно только подготовку; отправленную — отметьте доставку.");
       // Запись выдачи по позициям отгрузки (по подтверждению)
-      const issue = act === "deliver" && Array.isArray(b.issue) ? b.issue : [];
+      // 1.9.80: выдача уже записана (тоннель погрузки) — второй раз не прибавляем
+      const issue = act === "deliver" && Array.isArray(b.issue) && !s.getBool("issue_done") ? b.issue : [];
       const lines = X.jsonArr(s, "lines");
       const todo = [];
       issue.forEach((x) => {
@@ -356,10 +358,11 @@ onRecordCreateRequest((e) => {
     const X = require(`${__hooks}/lib_ext.js`);
     if (X.shipRequests(s).indexOf(e.record.getString("request")) < 0) throw new BadRequestError("Фото не относится к этой заявке.");
     if (s.getString("status") !== "preparing" && s.getString("status") !== "sent") throw new BadRequestError("Отгрузка уже завершена.");
-    e.record.set("kind", "shipment");
+    // 1.9.80: общее фото заявки из погрузки остаётся своим (не «фото машины» для всех заявок); фото позиции — без машины (1.9.20)
+    const kk = e.record.getString("kind"); if (kk !== "item" && kk !== "general") e.record.set("kind", "shipment");
   }
   e.next();
-  const kinds = { shipment: "фото отгрузки", close: "фото при закрытии", signed: "фото подписанной заявки", other: "фото" };
+  const kinds = { shipment: "фото отгрузки", close: "фото при закрытии", signed: "фото подписанной заявки", other: "фото", item: "фото позиции", general: "общее фото заявки" };
   L.log($app, e.auth, "request_photo", "requests", e.record.getString("request"), "Добавлено " + (kinds[e.record.getString("kind")] || "фото"), {});
 }, "request_files");
 

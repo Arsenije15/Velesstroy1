@@ -86,7 +86,7 @@ routerAdd("POST", "/api/vs/shipment/update", (e) => {
         let q = x ? Math.round(parseFloat(String(x.qty).replace(",", ".")) * 1000) / 1000 : 0; if (isNaN(q) || q < 0) q = 0;
         if (q === l.qty) { nl.push(l); return; }
         // доставленная и выдача записана в заявку — меняем и выданное в заявке на разницу
-        if (st === "delivered" && s.getBool("issue_done")) {
+        if (s.getBool("issue_done")) {   // 1.9.80: и «в пути» из тоннеля погрузки
           const it = tx.findRecordById("request_items", l.item), rq = tx.findRecordById("requests", it.getString("request"));
           if (rq.getString("status") !== "open") throw new BadRequestError("Заявка № " + rq.getString("number") + " закрыта — сначала откройте её повторно, чтобы поправить выданное по «" + l.material + "».");
           const nv = Math.round((it.getFloat("qty_issued") + q - l.qty) * 1000) / 1000;
@@ -107,6 +107,8 @@ routerAdd("POST", "/api/vs/shipment/update", (e) => {
         let q = Math.round(parseFloat(String(x.qty === undefined || x.qty === null ? "" : x.qty).replace(",", ".")) * 1000) / 1000;
         if (isNaN(q)) q = Math.max(0, Math.round((it.getFloat("qty_ordered") - it.getFloat("qty_issued")) * 1000) / 1000);
         if (!(q > 0)) throw new BadRequestError("«" + it.getString("material") + "»: укажите количество больше нуля.");
+        // 1.9.80: выдача по этой отгрузке уже записана (тоннель) — добавленное тоже сразу выдаётся
+        if (s.getBool("issue_done")) { it.set("qty_issued", Math.round((it.getFloat("qty_issued") + q) * 1000) / 1000); it.set("issued_at", L.fmt(new Date())); if (L.authId(a)) it.set("issued_by", a.id); tx.save(it); }
         const ex = nl.filter((l) => l.item === it.id)[0];
         if (ex) ex.qty = Math.round((ex.qty + q) * 1000) / 1000;
         else nl.push(Object.assign({ item: it.id, request: rq.id, number: rq.getString("number"), material: it.getString("material"), unit: it.getString("unit"), qty: q }, X.planOf(L, x)));

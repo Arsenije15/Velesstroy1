@@ -25,7 +25,7 @@ routerAdd("POST", "/api/vs/shipment/delete", (e) => {
     const lines = X.jsonArr(s, "lines");
     const back = [];
     // доставлена и выдача записана в заявки — выданное по позициям уменьшается обратно
-    if (st === "delivered" && s.getBool("issue_done")) {
+    if (s.getBool("issue_done")) {   // 1.9.80: и «в пути» из тоннеля погрузки (выдача записана сразу)
       lines.forEach((l) => {
         let it = null; try { it = tx.findRecordById("request_items", l.item); } catch (_) { return; }
         const rq = tx.findRecordById("requests", it.getString("request"));
