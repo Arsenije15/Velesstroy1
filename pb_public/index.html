@@ -410,6 +410,10 @@ html[data-th=classic] .tabs>button.on{background:var(--head)}
 #qkpill{position:fixed;left:14px;bottom:14px;z-index:44;box-shadow:0 4px 14px rgba(0,0,0,.3);font-weight:800}
 @media (max-width:859px){#qkpill{display:none}}
 .qkq{border-color:#f59e0b}
+/* 1.9.82: выдача по снимку — поиск позиции */
+.isdd{position:absolute;left:0;right:0;top:100%;z-index:60;max-height:260px;overflow:auto;background:#fff;color:#0f172a;border:1px solid var(--line,#e2e8f0);border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.25);margin-top:2px}
+.isdd button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line,#e2e8f0);background:transparent;color:inherit;padding:8px 10px;cursor:pointer;font:inherit}
+.isdd button:hover,.isdd button.on{background:rgba(245,158,11,.18)}.isdd small{opacity:.7}html.dk .isdd{background:#0f172a;color:#e2e8f0;border-color:#334155}
 </style>
 <script>try{(function(){var t=localStorage.getItem('vs_theme')||'cosmos',dk={cosmos:1,aurora:1,sunset:1,ocean:1,graphite:1,emerald:1};document.documentElement.setAttribute('data-th',t);if(dk[t])document.documentElement.classList.add('dk')})()}catch(e){}</script>
 </head>
@@ -6480,37 +6484,84 @@ async function skkNotice(){
 async function issueFromFile(file,say){if(!can.write())throw new Error("Выдавать может кладовщик, руководитель или администратор.");say=say||(()=>{});
   say("⏳ Загружаю снимок…");const fd=new FormData();fd.append("uploaded_by",S.user.id);fd.append("file",/^image\//.test(file.type)&&file.size>4e6?await shrink(file):file);
   const up=await api("POST","/api/collections/request_ocr/records",fd,true);say("⏳ Читаю текст на снимке… 5–20 секунд");
-  const p=await api("POST","/api/vs/issue/parse",{upload:up.id});say("");const ck=$("#cmdk");if(ck)ck.remove();issueModal(p,file)}
-async function issueFromText(text){if(!can.write())throw new Error("Выдавать может кладовщик, руководитель или администратор.");issueModal(await api("POST","/api/vs/issue/parse",{text}),null)}
-function issueModal(p,file){const fq=v=>v==null||v===""?"":fmtQ(v);const G=p.groups||[];
-  modal(`<h3>📷 Выдача по ${file?"снимку":"тексту"} — проверьте</h3><div class="muted">${p.src==="yandex"?"Текст снимка прочитан Yandex.":p.src==="tesseract"?"Текст снимка прочитан на сервере — <b>цифры сверьте со снимком</b>.":"Прочитано из текста."} Ничего не выдано, пока не нажмёте «Выдать».</div>
-   ${p.warning?`<div class="banner yellow" style="margin:6px 0">📷 ${esc(p.warning)}</div>`:""}
+  const p=await api("POST","/api/vs/issue/parse",{upload:up.id,soft:true});say("");const ck=$("#cmdk");if(ck)ck.remove();issueModal(p,file)}
+async function issueFromText(text){if(!can.write())throw new Error("Выдавать может кладовщик, руководитель или администратор.");issueModal(await api("POST","/api/vs/issue/parse",{text,soft:true}),null)}
+// 1.9.82: окно проверки — ✕ строки, «＋ строка», «＋ заявка» (номер вручную), поиск позиции по словам, «на снимке» можно исправить → подбор заново,
+// «✍ как рукопись» (Yandex), причина, если Yandex не прочитал, и текст снимка для правки; единицы не пересчитать — количество пустое в красной рамке
+function issueSrc(p){const i=p.info||{};const hw=(i.model||[]).includes("handwritten");
+  return (p.src==="yandex"?`Текст снимка прочитан Yandex${hw?" (рукописный текст)":""}.`:p.src==="tesseract"?`${i.yandex?`<b style="color:#b45309">Yandex не прочитал: ${esc(i.yandex)}.</b> `:""}Прочитано на сервере — <b>цифры сверьте со снимком</b>; рукопись сервер читает плохо — исправьте текст ниже.`:"Прочитано из текста.")+" Ничего не выдано, пока не нажмёте «Выдать»."}
+function issueModal(p,file){const fq=v=>v==null||v===""?"":fmtQ(v);
+  const rowOf=r=>Object.assign({text:"",item:"",warn:[]},r,{qs:fq(r&&r.qty)});
+  const ST={G:(p.groups||[]).map(g=>Object.assign({},g,{rows:(g.rows||[]).map(rowOf)})),up:p.upload||""};
+  modal(`<h3>📷 Выдача по ${file?"снимку":"тексту"} — проверьте</h3><div class="muted" id="issrc">${issueSrc(p)}</div>
+   <div id="iswarn">${p.warning?`<div class="banner yellow" style="margin:6px 0">📷 ${esc(p.warning)}</div>`:""}${p.reason?`<div class="banner yellow" style="margin:6px 0;font-size:14px">${esc(p.reason)}</div>`:""}</div>
    ${file&&/^image\//.test(file.type)?`<details style="margin:6px 0"><summary class="muted" style="cursor:pointer">Показать снимок</summary><img id="isimg" alt="снимок" style="max-width:100%;border-radius:8px;margin-top:6px"></details>`:""}
-   <div id="isg">${G.map((g,gi)=>`<div class="card" data-ig="${gi}" style="padding:10px;margin-top:8px">
-     <div><b>📋 Заявка № ${esc(g.req?g.req.number:g.no)}</b>${g.req?` · ${esc(g.req.object||"")}${g.req.applicant?" · "+esc(g.req.applicant):""}${g.req.status!=="open"?' <span class="pill r">закрыта — выдать нельзя</span>':""}`:' <span class="pill r">заявка не найдена</span>'}${g.read_no!==g.no?` <span class="muted">(прочитано «${esc(g.read_no)}»)</span>`:""}${g.req?` <a href="#/request/${g.req.id}" target="_blank" rel="noopener" class="muted">открыть</a>`:""}</div>
-     ${g.rows.map((r,ri)=>`<div data-ir="${gi}:${ri}" style="border-top:1px solid #e2e8f0;margin-top:6px;padding-top:6px">
-       <div class="muted" style="font-size:13px">${file?"на снимке":"в тексте"}: «${esc(r.text)}»</div>
-       <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><select data-k="item" style="flex:1 1 260px;min-width:0" ${g.req&&g.req.status==="open"?"":"disabled"}><option value="">— не выдавать —</option>${g.items.map(it=>`<option value="${it.id}" ${it.id===r.item?"selected":""}>${esc(it.material)} · заказано ${fq(it.ordered)} ${esc(it.unit)}, выдано ${fq(it.issued)}</option>`).join("")}</select>
-        <input data-k="qty" inputmode="decimal" value="${fq(r.qty)}" style="width:100px" aria-label="Сколько выдать"><span data-k="unit" class="muted" style="min-width:40px"></span></div>
-       <div data-k="info" style="font-size:13px;margin-top:2px"></div></div>`).join("")}</div>`).join("")}</div>
+   <div id="isg"></div>
+   <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center"><input id="isnno" placeholder="№ заявки" autocomplete="off" style="max-width:170px"><button type="button" class="btn" id="isnadd">＋ Заявка</button>
+    ${ST.up?`<button type="button" class="btn" id="ishand" title="Снимок с рукописным текстом — прочитать рукописной моделью Yandex">✍ Прочитать как рукопись</button>`:""}</div>
+   <details id="istd" ${ST.G.length?"":"open"} style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">📝 Текст${file?" снимка":""} — исправить и разобрать заново</summary>
+    <textarea id="istxt" rows="6" style="margin-top:6px" placeholder="Заявка 7112: Геотекстиль - 1800 м2&#10;Мембрана ПВХ 2 мм - 645 м2&#10;7156: Пена монтажная - 50 шт">${esc(p.text||"")}</textarea>
+    <button type="button" class="btn" id="isre" style="margin-top:6px">🔄 Разобрать текст заново</button></details>
    ${file?`<label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="isph" checked style="width:22px;height:22px"><span>Приложить снимок к заявкам (фото погрузки)</span></label>`:""}
    <div class="row" style="margin-top:12px"><button class="btn p grow" id="isok">✅ ВЫДАТЬ</button><button class="btn" data-close>Отмена</button></div>`,
   box=>{if(file&&$("#isimg",box))$("#isimg",box).src=URL.createObjectURL(file);
-    const info=el=>{const [gi,ri]=el.dataset.ir.split(":").map(Number);const g=G[gi],r=g.rows[ri];const id=el.querySelector('[data-k="item"]').value;const it=g.items.find(x=>x.id===id);
-      el.querySelector('[data-k="unit"]').textContent=it?it.unit:"";const q=num(el.querySelector('[data-k="qty"]').value);const W=[];
-      if(!g.req)W.push(`<span style="color:#dc2626">заявка № ${esc(g.no)} не найдена — эту строку не выдать</span>`);
+    const okG=g=>g.req&&g.req.status==="open";
+    const info=(el,g,r)=>{const it=g.items.find(x=>x.id===r.item);el.querySelector('[data-k="unit"]').textContent=it?it.unit:"";const q=num(r.qs);const W=[];
+      const qi=el.querySelector('[data-k="qty"]');qi.style.border=r.unitbad&&!String(r.qs).trim()?"2px solid var(--r,#dc2626)":"";
+      if(!g.req)W.push(`<span style="color:#dc2626">заявка № ${esc(g.no)} не найдена — впишите правильный номер выше</span>`);
+      else if(g.req.status!=="open")W.push(`<span style="color:#dc2626">заявка закрыта — выдать нельзя</span>`);
       if(it){const left=Math.round((it.ordered-it.issued)*1000)/1000;W.push(left<=0?`<b style="color:#dc2626">уже выдано полностью (${fmtQ(it.issued)} из ${fmtQ(it.ordered)} ${esc(it.unit)})</b>`:`осталось выдать ${fmtQ(left)} ${esc(it.unit)} → после выдачи: выдано <b>${fmtQ(it.issued+q)}</b> из ${fmtQ(it.ordered)}`);
         if(q>left+1e-9)W.push(`<b style="color:#dc2626">больше остатка по заявке</b>`)}
-      else if(g.req)W.push(`<span style="color:#b45309">позиция не найдена — выберите из списка или оставьте «не выдавать»</span>`);
+      else if(okG(g))W.push(`<span style="color:#b45309">позиция не выбрана — найдите в списке или оставьте «не выдавать»</span>`);
+      if(r.unitbad)W.push(`<b style="color:#dc2626">единицы не пересчитать: ${esc(r.unitbad)} — впишите количество${it?" в «"+esc(it.unit)+"»":""}</b>`);
       if(r.conv)W.push(`<span style="color:#b45309">пересчёт: ${esc(r.conv)}</span>`);if(r.fixed)W.push(`<span style="color:#b45309">⚠ ${esc(r.fixed)}</span>`);
-      (r.warn||[]).filter(w=>!/больше остатка|не найдена|закрыта/.test(w)).forEach(w=>{const m=w.match(/^цифры прочитаны неуверенно: (.*)$/);
+      (r.warn||[]).filter(w=>!/больше остатка|не найдена|закрыта|позиция не найдена|единицы не совпадают/.test(w)).forEach(w=>{const m=w.match(/^цифры прочитаны неуверенно: (.*)$/);
         W.push(m?`<span style="color:#b45309">⚠ цифры на снимке неуверенно: ${m[1].split(" / ").map(v=>`<a href="#" data-iqv="${esc(v)}">${esc(v)}</a>`).join(" / ")}</span>`:`<span style="color:#b45309">⚠ ${esc(w)}</span>`)});
       el.querySelector('[data-k="info"]').innerHTML=W.join(" · ");
-      el.querySelectorAll("[data-iqv]").forEach(a=>a.onclick=e=>{e.preventDefault();el.querySelector('[data-k="qty"]').value=a.dataset.iqv.replace(".",",");info(el)})};
-    box.querySelectorAll("[data-ir]").forEach(el=>{info(el);el.querySelector('[data-k="item"]').onchange=()=>info(el);el.querySelector('[data-k="qty"]').oninput=()=>info(el)});
+      el.querySelectorAll("[data-iqv]").forEach(a=>a.onclick=e=>{e.preventDefault();r.qs=a.dataset.iqv.replace(".",",");qi.value=r.qs;info(el,g,r)})};
+    const lab=(g,r)=>{const it=g.items.find(x=>x.id===r.item);return it?it.material:""};
+    const rowH=(g,gi,r,ri)=>`<div data-ir="${gi}:${ri}" style="border-top:1px solid var(--line,#e2e8f0);margin-top:6px;padding-top:6px">
+      <div class="row" style="gap:6px;align-items:center;flex-wrap:nowrap"><span class="muted" style="font-size:13px;white-space:nowrap">${file?"на снимке":"в тексте"}:</span><input data-k="text" value="${esc(r.text||"")}" placeholder="материал - количество (можно исправить)" title="Исправьте — позиция и количество подберутся заново" style="flex:1;min-width:0;min-height:36px;font-size:14px"><button type="button" class="btn sm" data-k="del" aria-label="Убрать строку" title="Убрать строку">✕</button></div>
+      <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px"><div style="position:relative;flex:1 1 260px;min-width:0"><input data-k="itq" value="${esc(lab(g,r))}" placeholder="🔎 позиция заявки — начните писать" autocomplete="off" ${okG(g)?"":"disabled"} style="width:100%"><div data-k="dd" class="isdd" hidden></div></div>
+       <input data-k="qty" inputmode="decimal" value="${esc(r.qs)}" style="width:100px" aria-label="Сколько выдать" ${okG(g)?"":"disabled"}><span data-k="unit" class="muted" style="min-width:40px"></span></div>
+      <div data-k="info" style="font-size:13px;margin-top:2px"></div></div>`;
+    const grpH=(g,gi)=>`<div class="card" data-ig="${gi}" style="padding:10px;margin-top:8px"><div class="row" style="gap:6px;align-items:flex-start">
+      <div class="grow"><b>📋 Заявка № ${esc(g.req?g.req.number:g.no)}</b>${g.req?` · ${esc(g.req.object||"")}${g.req.applicant?" · "+esc(g.req.applicant):""}${g.req.status!=="open"?' <span class="pill r">закрыта — выдать нельзя</span>':""}`:' <span class="pill r">заявка не найдена</span>'}${g.read_no&&g.req&&g.read_no!==g.req.number&&g.read_no!==g.no?` <span class="muted">(прочитано «${esc(g.read_no)}»)</span>`:""}${g.req?` <a href="#/request/${g.req.id}" target="_blank" rel="noopener" class="muted">открыть</a>`:""}</div>
+      <button type="button" class="btn sm" data-igx="${gi}" title="Убрать заявку из выдачи" aria-label="Убрать заявку">✕</button></div>
+      ${g.req?"":`<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><input data-ign="${gi}" value="${esc(g.no)}" placeholder="правильный № заявки" style="max-width:200px" autocomplete="off"><button type="button" class="btn sm p" data-igf="${gi}">Найти</button></div>`}
+      ${g.rows.map((r,ri)=>rowH(g,gi,r,ri)).join("")}${okG(g)?`<button type="button" class="btn sm" data-igr="${gi}" style="margin-top:8px">＋ строка</button>`:""}</div>`;
+    const rematch=async(g,r)=>{if(!g.req||!String(r.text||"").trim())return;
+      try{const x=await api("POST","/api/vs/issue/row",{request:g.req.id,text:r.text});Object.assign(r,{item:x.item,qs:fq(x.qty),conv:x.conv,fixed:"",warn:x.warn||[],unitbad:x.unitbad||""})}catch(e){toast(e.message,"err")}};
+    const paint=()=>{const el=$("#isg",box);el.innerHTML=ST.G.map(grpH).join("")||`<div class="muted" style="margin-top:8px">Строк пока нет — исправьте текст ниже и нажмите «Разобрать заново» или добавьте заявку номером.</div>`;
+      el.querySelectorAll("[data-ir]").forEach(row=>{const [gi,ri]=row.dataset.ir.split(":").map(Number);const g=ST.G[gi],r=g.rows[ri];info(row,g,r);
+        const tx=row.querySelector('[data-k="text"]'),iq=row.querySelector('[data-k="itq"]'),dd=row.querySelector('[data-k="dd"]'),qi=row.querySelector('[data-k="qty"]');
+        tx.oninput=()=>{r.text=tx.value};tx.onchange=()=>act(null,async()=>{await rematch(g,r);paint()});tx.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();tx.blur()}};
+        qi.oninput=()=>{r.qs=qi.value;info(row,g,r)};
+        row.querySelector('[data-k="del"]').onclick=()=>{g.rows.splice(ri,1);paint()};
+        // поиск позиции по словам в любом порядке
+        const list=()=>{const q=iq.value.trim();const sel=lab(g,r);const L=g.items.filter(it=>!q||q===sel||wmatch(q,it.material)).slice(0,40);
+          dd.innerHTML=`<button type="button" data-ddv="">— не выдавать —</button>`+L.map(it=>`<button type="button" data-ddv="${it.id}" class="${it.id===r.item?"on":""}"><b>${esc(it.material)}</b><br><small>заказано ${fq(it.ordered)} ${esc(it.unit)}, выдано ${fq(it.issued)}</small></button>`).join("")+(L.length?"":`<div class="muted" style="padding:6px">Нет такой позиции в заявке</div>`);dd.hidden=false;const cd=row.closest(".card");if(cd){cd.style.position="relative";cd.style.zIndex="70"}
+          dd.querySelectorAll("[data-ddv]").forEach(b=>b.onmousedown=e=>{e.preventDefault();r.item=b.dataset.ddv;iq.value=lab(g,r);dd.hidden=true;if(r.item&&!String(r.qs).trim()&&!r.unitbad){const it=g.items.find(x=>x.id===r.item);const left=Math.max(0,Math.round((it.ordered-it.issued)*1000)/1000);if(left){r.qs=fq(left);qi.value=r.qs}}info(row,g,r)})};
+        iq.onfocus=()=>{iq.select&&iq.select();list()};iq.oninput=list;iq.onblur=()=>setTimeout(()=>{dd.hidden=true;iq.value=lab(g,r);const cd=row.closest(".card");if(cd)cd.style.zIndex=""},150);
+        iq.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const b=dd.querySelector('[data-ddv]:not([data-ddv=""])');if(b)b.dispatchEvent(new MouseEvent("mousedown",{bubbles:true}))}}});
+      el.querySelectorAll("[data-igx]").forEach(b=>b.onclick=()=>{ST.G.splice(+b.dataset.igx,1);paint()});
+      el.querySelectorAll("[data-igr]").forEach(b=>b.onclick=()=>{const g=ST.G[+b.dataset.igr];g.rows.push(rowOf({}));paint();const L=box.querySelectorAll(`[data-ig="${b.dataset.igr}"] [data-k="itq"]`);if(L.length)L[L.length-1].focus()});
+      el.querySelectorAll("[data-igf]").forEach(b=>b.onclick=()=>act(b,async()=>{const gi=+b.dataset.igf,g=ST.G[gi];const no=box.querySelector(`[data-ign="${gi}"]`).value.trim();
+        const n=await api("POST","/api/vs/issue/req",{no});Object.assign(g,{no:n.no,req:n.req,items:n.items});for(const r of g.rows)await rematch(g,r);paint()}))};
+    paint();
+    const addReq=()=>act($("#isnadd",box),async()=>{const no=$("#isnno",box).value.trim();if(!no)throw new Error("Напишите номер заявки.");const n=await api("POST","/api/vs/issue/req",{no});
+      const ex=ST.G.find(g=>g.req&&g.req.id===n.req.id);if(ex){ex.rows.push(rowOf({}))}else ST.G.push(Object.assign(n,{rows:[rowOf({})]}));$("#isnno",box).value="";paint();
+      const gi=ex?ST.G.indexOf(ex):ST.G.length-1;const L=box.querySelectorAll(`[data-ig="${gi}"] [data-k="itq"]`);if(L.length)L[L.length-1].focus()});
+    $("#isnadd",box).onclick=addReq;$("#isnno",box).onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addReq()}};
+    const reload=q=>{if(q.groups&&q.groups.length){ST.G=q.groups.map(g=>Object.assign({},g,{rows:(g.rows||[]).map(rowOf)}));$("#istd",box).open=false}
+      if(q.text!=null&&q.text!==""&&!$("#istxt",box).dataset.edited)$("#istxt",box).value=q.text;
+      $("#issrc",box).innerHTML=issueSrc(q);$("#iswarn",box).innerHTML=(q.warning?`<div class="banner yellow" style="margin:6px 0">📷 ${esc(q.warning)}</div>`:"")+(q.reason?`<div class="banner yellow" style="margin:6px 0;font-size:14px">${esc(q.reason)}</div>`:"");paint()};
+    $("#istxt",box).oninput=()=>{$("#istxt",box).dataset.edited="1"};
+    $("#isre",box).onclick=e=>act(e.target,async()=>{const t=$("#istxt",box).value.trim();if(!t)throw new Error("Напишите текст: «Заявка 7112: материал - 10 шт».");
+      const q=await api("POST","/api/vs/issue/parse",{text:t,soft:true});if(!q.rows)throw new Error(q.reason||"Строк не нашёл.");reload(Object.assign({},q,{text:null}))},"Разобрано заново");
+    const hb=$("#ishand",box);if(hb)hb.onclick=e=>act(e.target,async()=>{hb.textContent="⏳ Читаю как рукопись…";try{const q=await api("POST","/api/vs/issue/parse",{upload:ST.up,hand:true,soft:true});$("#istxt",box).dataset.edited="";reload(q);if(!q.rows)$("#istd",box).open=true}finally{hb.textContent="✍ Прочитать как рукопись"}});
     $("#isok",box).onclick=e=>act(e.target,async()=>{
-      const plan={};box.querySelectorAll("[data-ir]").forEach(el=>{const [gi]=el.dataset.ir.split(":").map(Number);const g=G[gi];const id=el.querySelector('[data-k="item"]').value;const q=num(el.querySelector('[data-k="qty"]').value);
-        if(!id||!(q>0)||!g.req||g.req.status!=="open")return;const it=g.items.find(x=>x.id===id);plan[id]=plan[id]||{it,g,add:0};plan[id].add+=q});
+      const plan={};ST.G.forEach(g=>{if(!okG(g))return;g.rows.forEach(r=>{const q=num(r.qs);if(!r.item||!(q>0))return;const it=g.items.find(x=>x.id===r.item);if(!it)return;plan[it.id]=plan[it.id]||{it,g,add:0};plan[it.id].add+=q})});
       const P=Object.values(plan);if(!P.length)throw new Error("Нечего выдавать — выберите позиции и количество.");
       const done={},errs=[];
       for(const x of P){const to=Math.round((x.it.issued+x.add)*1000)/1000;

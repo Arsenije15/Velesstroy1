@@ -86,7 +86,10 @@ function qtyFor(q, unit) {
   const kg = q.find((x) => x.u === "кг"), t = q.find((x) => x.u === "т");
   if (u === "т" && kg) return { v: n3(kg.q / 1000), raw: kg, conv: kg.q + " кг → " + n3(kg.q / 1000) + " т" };
   if (u === "кг" && t) return { v: n3(t.q * 1000), raw: t, conv: t.q + " т → " + n3(t.q * 1000) + " кг" };
-  const any = q.find((x) => !x.u) || q[0]; return { v: any.q, raw: any, conv: any.u && u && any.u !== u ? "в тексте " + any.u + ", в заявке " + unit : "" };
+  const any = q.find((x) => !x.u) || q[0];
+  // 1.9.82: единицы разные и не пересчитать (шт ↔ т, м ↔ м2…) — количество не подставляем: пусть впишут сами
+  if (any.u && u && any.u !== u) return { v: null, raw: any, conv: "", bad: "в тексте " + String(any.q).replace(".", ",") + " " + any.u + ", в заявке — " + unit };
+  return { v: any.q, raw: any, conv: "" };
 }
 // перечёркнутый ноль «Ø»: tesseract читает 6/9/лишнюю цифру — варианты замены
 function digitVariants(raw) {
@@ -125,9 +128,12 @@ function proposal(app, texts, src) {
       else if (r.getString("status") !== "open") warn.push("заявка закрыта");
       if (r && !best) warn.push("позиция не найдена — выберите");
       if (best && second >= bs - 0.01 && second > 0) warn.push("похожих позиций несколько — проверьте");
-      let qty = null, conv = "", fixed = "";
-      if (best) {
-        used[best.id] = 1; const qf = qtyFor(x.q, best.unit); qty = qf.v; conv = qf.conv;
+      let qty = null, conv = "", fixed = "", unitbad = "";
+      if (best) used[best.id] = 1;
+      const qf0 = best ? qtyFor(x.q, best.unit) : null;
+      if (qf0 && qf0.v === null) { unitbad = qf0.bad; warn.push("единицы не совпадают — впишите количество в «" + best.unit + "»"); }
+      if (best && qf0 && qf0.v !== null) {
+        const qf = qf0; qty = qf.v; conv = qf.conv;
         const left = n3(best.ordered - best.issued);
         const raws = [qf.raw.raw].concat(others.map((o) => { const z = o.q.find((y) => y.u === qf.raw.u) || o.q[0]; return z ? z.raw : null; }).filter(Boolean));
         const k = (qf.v === qf.raw.q) ? 1 : qf.v / qf.raw.q;   // пересчёт кг → т
@@ -142,7 +148,7 @@ function proposal(app, texts, src) {
         if (!allSame && src !== "text") warn.push("цифры прочитаны неуверенно: " + Object.keys(votes).join(" / "));
         if (qty > left + 1e-9) warn.push("больше остатка по заявке (" + left + " " + best.unit + ")");
       }
-      return { text: x.text, name: x.name, read: x.q.map((y) => y.raw + (y.u ? " " + y.u : "")).join(", "), item: best ? best.id : "", qty, conv, fixed, warn };
+      return { text: x.text, name: x.name, read: x.q.map((y) => y.raw + (y.u ? " " + y.u : "")).join(", "), item: best ? best.id : "", qty, conv, fixed, warn, unitbad };
     });
     return { no, read_no: g.no, req: r ? { id: r.id, number: r.getString("number"), object: r.getString("object"), applicant: r.getString("recipient"), status: r.getString("status"), handed: !!r.getString("handed_at") } : null,
       items: items.map((it) => ({ id: it.id, material: it.material, unit: it.unit, ordered: it.ordered, issued: it.issued })), rows: rowsOut };
@@ -150,13 +156,44 @@ function proposal(app, texts, src) {
   return { src, groups, rows: groups.reduce((s, g) => s + g.rows.length, 0), text: texts[pi] || "" };
 }
 // снимок → текст (python: Yandex Vision OCR, иначе tesseract в нескольких вариантах)
-function ocr(app, path) {
+function ocr(app, path, hand) {
   const envp = require(`${__hooks}/lib1946.js`).paths(app).state + "/ai.env";
   let txt = "";
-  try { txt = toString($os.cmd("timeout", "180", "nice", "-n", "10", "python3", `${__hooks}/ocr_issue.py`, path, envp).output()); }
+  try { txt = toString($os.cmd("timeout", "180", "nice", "-n", "10", "python3", `${__hooks}/ocr_issue.py`, path, envp, hand ? "hand" : "page").output()); }
   catch (err) { throw new BadRequestError("Распознавание не запустилось на сервере: " + String(err).slice(0, 200)); }
   let j = null; try { j = JSON.parse(txt); } catch (_) { throw new BadRequestError("Не удалось прочитать снимок."); }
   if (j.error) throw new BadRequestError(j.error);
   return j;
 }
-module.exports = { parseText, parseItem, proposal, ocr, unitOf, digitVariants, toks, score, translit, normU };
+// 1.9.82: окно проверки — заявка по номеру (добавить вручную / исправить «не найдена») и одна строка заново («на снимке» исправили)
+function reqItems(app, r) {
+  return app.findRecordsByFilter("request_items", "request = {:r}", "sort,created", 0, 0, { r: r.id }).map((it) => ({ id: it.id, material: it.getString("material"), unit: it.getString("unit"),
+    ordered: n3(it.getFloat("qty_ordered")), issued: n3(it.getFloat("qty_issued")), text: [it.getString("material"), it.getString("name1c"), it.getString("project_name")].join(" ") }));
+}
+const reqOut = (r) => ({ id: r.id, number: r.getString("number"), object: r.getString("object"), applicant: r.getString("recipient"), status: r.getString("status"), handed: !!r.getString("handed_at") });
+function findGroup(app, no) {
+  const n = String(no || "").toUpperCase().replace(/[^0-9A-ZА-ЯЁ]/g, "");
+  if (!n) throw new BadRequestError("Напишите номер заявки.");
+  let L = app.findRecordsByFilter("requests", "number_norm = {:n} && status != 'cancelled'", "-created", 5, 0, { n });
+  if (!L.length && /^\d{3,}$/.test(n)) L = app.findRecordsByFilter("requests", "number_norm ~ {:n} && status = 'open'", "-created", 6, 0, { n });
+  if (!L.length) throw new NotFoundError("Заявка № " + no + " не найдена.");
+  const ex = L.filter((r) => r.getString("number_norm") === n);
+  if (!ex.length && L.length > 1) throw new BadRequestError("По номеру «" + no + "» несколько заявок: " + L.map((r) => r.getString("number")).join(", ") + " — напишите полностью.");
+  const r = ex.length ? ex[0] : L[0];
+  return { no: r.getString("number"), read_no: String(no), req: reqOut(r), items: reqItems(app, r).map((it) => ({ id: it.id, material: it.material, unit: it.unit, ordered: it.ordered, issued: it.issued })), rows: [] };
+}
+function matchRow(app, rid, text) {
+  const r = app.findRecordById("requests", rid), items = reqItems(app, r), x = parseItem(text);
+  let best = null, bs = 0, second = 0;
+  items.forEach((it) => { const s = score(x.name || text, it.text); if (s > bs) { second = bs; bs = s; best = it; } else if (s > second) second = s; });
+  const warn = [];
+  if (r.getString("status") !== "open") warn.push("заявка закрыта");
+  if (!best) warn.push("позиция не найдена — выберите");
+  else if (second >= bs - 0.01 && second > 0) warn.push("похожих позиций несколько — проверьте");
+  let qty = null, conv = "", unitbad = "";
+  if (!x.q.length) warn.push("не вижу количества — напишите «материал - 10 шт» или впишите количество");
+  else if (best) { const qf = qtyFor(x.q, best.unit); if (qf.v === null) { unitbad = qf.bad; warn.push("единицы не совпадают — впишите количество в «" + best.unit + "»"); } else { qty = qf.v; conv = qf.conv; }
+    if (qty !== null && qty > n3(best.ordered - best.issued) + 1e-9) warn.push("больше остатка по заявке (" + n3(best.ordered - best.issued) + " " + best.unit + ")"); }
+  return { text: String(text || ""), name: x.name, item: best ? best.id : "", qty, conv, fixed: "", warn, unitbad };
+}
+module.exports = { parseText, parseItem, proposal, ocr, unitOf, digitVariants, toks, score, translit, normU, findGroup, matchRow };

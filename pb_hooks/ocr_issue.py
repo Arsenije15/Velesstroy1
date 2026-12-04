@@ -24,11 +24,16 @@ def to_image(path):
         f = sorted(os.listdir(d))[0]; return Image.open(os.path.join(d, f))
     im = Image.open(path); im = ImageOps.exif_transpose(im); return im
 
-def yandex(im, cfg):
+# 1.9.82: понятная причина, почему Yandex не прочитал (показывается в окне выдачи)
+def why_http(code):
+    return {401: "ключ не принят (401) — проверьте API-ключ помощника", 403: "нет доступа (403) — в Yandex Cloud сервисному аккаунту нужна роль ai.vision.user",
+            429: "слишком много запросов (429) — повторите через минуту", 400: "снимок не принят (400) — слишком большой или не тот формат"}.get(code, "ошибка сервиса Yandex (HTTP %s)" % code)
+
+def yandex(im, cfg, model="page"):
     key, folder = cfg.get("YC_KEY"), cfg.get("YC_FOLDER")
-    if not key or not folder: return None, "не подключён"
+    if not key or not folder: return None, "Yandex не подключён (Настройки помощника)"
     b = tempfile.mktemp(suffix=".jpg"); im.convert("RGB").save(b, "JPEG", quality=92)
-    body = json.dumps({"mimeType": "JPEG", "languageCodes": ["ru", "en"], "model": "page", "content": base64.b64encode(open(b, "rb").read()).decode()}).encode()
+    body = json.dumps({"mimeType": "JPEG", "languageCodes": ["ru", "en"], "model": model, "content": base64.b64encode(open(b, "rb").read()).decode()}).encode()
     base = cfg.get("YC_OCR_BASE") or "https://ocr.api.cloud.yandex.net"
     err = ""
     for auth in ("Api-Key " + key, "Bearer " + key):
@@ -38,10 +43,12 @@ def yandex(im, cfg):
             j = json.loads(urllib.request.urlopen(rq, timeout=40).read().decode())
             t = ((j.get("result") or {}).get("textAnnotation") or {}).get("fullText") or ""
             if t.strip(): return t, ""
-            return None, "пустой ответ"
-        except urllib.error.HTTPError as e: err = "HTTP %s" % e.code
-        except Exception as e: err = str(e)[:120]
+            return None, "Yandex не нашёл текста на снимке"
+        except urllib.error.HTTPError as e: err = why_http(e.code)
+        except Exception as e: err = "нет связи с Yandex: " + str(e)[:100]
     return None, err
+
+HAS_REQ = re.compile(r"(заявк|zajavk|(^|\s)\d{3,6}\s*[:;])", re.I)
 
 # 1.9.69: размытость (дисперсия Лапласиана на снимке ~1200 px; резкий документ — сотни, размытый — единицы)
 def blur_score(im):
@@ -96,13 +103,24 @@ def text_top(g):
     return top
 
 def main():
-    path = sys.argv[1]; cfg = env(sys.argv[2]) if len(sys.argv) > 2 else {}
+    path = sys.argv[1]; cfg = env(sys.argv[2]) if len(sys.argv) > 2 else {}; hand = len(sys.argv) > 3 and sys.argv[3] == "hand"
     t0 = time.time(); im = to_image(path)
     if max(im.size) > 4000: im.thumbnail((4000, 4000))
     warn = BLUR_WARN if is_blurry(im) else ""
     im, rot = orient(im)
-    t, why = yandex(im, cfg)
-    if t: print(json.dumps({"src": "yandex", "texts": [t], "rot": rot, "warning": warn, "ms": int((time.time() - t0) * 1000)}, ensure_ascii=False)); return
+    # 1.9.82: печатный текст («page») и рукопись («handwritten»): «как рукопись» — сначала рукописная модель; печатная не нашла «Заявка …» — пробуем рукописную
+    order = ["handwritten", "page"] if hand else ["page", "handwritten"]
+    texts, used, whys = [], [], []
+    t, why = yandex(im, cfg, order[0])
+    if t: texts.append(t); used.append(order[0])
+    elif why: whys.append(why)
+    if cfg.get("YC_KEY") and (hand or not t or not HAS_REQ.search(t)) and not (why and ("401" in why or "403" in why)):
+        t2, why2 = yandex(im, cfg, order[1])
+        if t2: texts.append(t2); used.append(order[1])
+        elif why2 and why2 not in whys: whys.append(why2)
+    if texts:
+        print(json.dumps({"src": "yandex", "texts": texts, "model": used, "rot": rot, "warning": warn, "ms": int((time.time() - t0) * 1000)}, ensure_ascii=False)); return
+    why = "; ".join(whys)
     g = ImageOps.grayscale(im)
     g2 = g.resize((g.width * 2, g.height * 2), Image.LANCZOS)
     top = text_top(g2)
