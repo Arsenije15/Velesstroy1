@@ -510,15 +510,27 @@ function sugAttach(root){(root||document).querySelectorAll("[data-sug]").forEach
     c.querySelectorAll("button").forEach((b,i)=>b.onclick=()=>{inp.value=top[i];inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))});inp.after(c)}})}
 let SUGP=null;
 function sugHide(){if(SUGP){SUGP.remove();SUGP=null}}
+// 1.9.85: материал в заявке — подсказки ещё из МПЗ и оперативки (слова в любом порядке: «паронит 100» → «Прокладка паронитовая … ПОН-Б-100-1,6»)
+const MSUG={};let MSUGT=0;
+function msugFetch(inp,q){clearTimeout(MSUGT);MSUGT=setTimeout(async()=>{if(q in MSUG)return;MSUG[q]=null;const f=encodeURIComponent(wfil(lcq(q)));const L=[];
+  const [mp,op]=await Promise.all([api("GET","/api/collections/mpz_stock/records?perPage=8&skipTotal=1&sort=-qty_end&filter="+f).then(j=>j.items||[]).catch(()=>[]),
+    api("GET","/api/collections/oper_rows/records?perPage=8&skipTotal=1&filter="+f).then(j=>j.items||[]).catch(()=>[])]);
+  const seen=new Set();mp.forEach(x=>{const n=(x.name||"").trim();if(n&&!seen.has(n.toLowerCase())){seen.add(n.toLowerCase());L.push({v:n,tag:"МПЗ",u:x.unit||"",rest:x.qty_end})}});
+  op.forEach(x=>{const n=(x.name_1c||x.name_supp||x.name_proj||"").trim();if(n&&!seen.has(n.toLowerCase())){seen.add(n.toLowerCase());L.push({v:n,tag:"Оперативка",u:x.unit||"",pid:x.pid||""})}});
+  MSUG[q]=L;if(document.activeElement===inp&&inp.value.trim()===q&&L.length)sugPop(inp)},350)}
 function sugPop(inp){if(inp._skip){inp._skip=0;return}const f=inp.dataset.sug;const q=inp.value.trim();
-  const vals=[...new Set(sugList(f))].filter(v=>v!==inp.value&&(!q||wmatch(q,v))).slice(0,12);sugHide();if(!vals.length||document.activeElement!==inp)return;
+  const vals=[...new Set(sugList(f))].filter(v=>v!==inp.value&&(!q||wmatch(q,v))).slice(0,12);sugHide();
+  let rem=[];if(f==="material"&&q.length>=3){const c=MSUG[q];if(c)rem=c.filter(x=>x.v!==inp.value&&!vals.some(v=>v.toLowerCase()===x.v.toLowerCase()));else if(c===undefined)msugFetch(inp,q)}
+  if((!vals.length&&!rem.length)||document.activeElement!==inp)return;
   const r=inp.getBoundingClientRect();SUGP=document.createElement("div");SUGP.className="sugpop";SUGP.style.cssText=`position:fixed;left:${r.left}px;top:${r.bottom+2}px;width:${Math.max(r.width,260)}px;max-height:${Math.max(160,innerHeight-r.bottom-12)}px`;
-  SUGP.innerHTML=vals.map((v,i)=>`<div class="sgi" data-i="${i}">${esc(v)}</div>`).join("");
-  SUGP.querySelectorAll(".sgi").forEach(d=>d.onmousedown=e=>{e.preventDefault();inp.value=vals[+d.dataset.i];sugHide();inp._skip=1;inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))});
-  document.body.appendChild(SUGP);SUGP._v=vals;SUGP._k=-1;SUGP._inp=inp}
+  SUGP.innerHTML=vals.map((v,i)=>`<div class="sgi" data-i="${i}">${esc(v)}</div>`).join("")+rem.map((x,i)=>`<div class="sgi" data-r="${i}">${esc(x.v)} <span class="pill ${x.tag==="МПЗ"?"g":"gr"}" style="font-size:11px">${x.tag}</span> <span class="muted" style="font-size:12px">${x.tag==="МПЗ"?"остаток "+fmtQ(x.rest)+" "+esc(x.u):(x.pid?"PID "+esc(x.pid)+" · ":"")+esc(x.u)}</span></div>`).join("");
+  SUGP.querySelectorAll(".sgi").forEach(d=>d.onmousedown=e=>{e.preventDefault();const x=d.dataset.r!==undefined?rem[+d.dataset.r]:null;inp.value=x?x.v:vals[+d.dataset.i];sugHide();inp._skip=1;
+    if(x&&x.u){const row=inp.closest("[data-row],[data-tr],.card");const u=row&&row.querySelector('[data-k="unit"]');if(u&&!u.value.trim())u.value=x.u}   // единица — из МПЗ / оперативки
+    inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))});
+  document.body.appendChild(SUGP);SUGP._v=vals.concat(rem.map(x=>x.v));SUGP._k=-1;SUGP._inp=inp}
 function sugKey(inp,e){if(!SUGP)return;const n=SUGP._v.length;
   if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();SUGP._k=(SUGP._k+(e.key==="ArrowDown"?1:n-1))%n;SUGP.querySelectorAll(".sgi").forEach((d,i)=>d.classList.toggle("on",i===SUGP._k))}
-  else if(e.key==="Enter"&&SUGP._k>=0){e.preventDefault();inp.value=SUGP._v[SUGP._k];sugHide();inp._skip=1;inp.dispatchEvent(new Event("input",{bubbles:true}));inp.dispatchEvent(new Event("change",{bubbles:true}))}else if(e.key==="Escape")sugHide()}
+  else if(e.key==="Enter"&&SUGP._k>=0){e.preventDefault();const d=SUGP.querySelectorAll(".sgi")[SUGP._k];if(d&&d.onmousedown)d.onmousedown({preventDefault(){}})}else if(e.key==="Escape")sugHide()}
 async function all(col,filter,sort,expand,fields){
   let page=1,out=[];
   for(;;){const q=new URLSearchParams({page,perPage:500,skipTotal:1});if(filter)q.set("filter",filter);if(sort)q.set("sort",sort);if(expand)q.set("expand",expand);if(fields)q.set("fields",fields);   // 1.9.60: только нужные поля   // 1.9.26: без подсчёта total
@@ -1693,6 +1705,10 @@ function imedStrip(list,ft,W){if(!list.length)return "";return `<div class="row"
   return `<div style="position:relative">${del?`<button class="phx noprint" data-fdel="${a.id}" data-fn="${esc((isVid(a.file)?"видео":"фото")+" позиции от "+dt(a.created))}" title="Удалить" aria-label="Удалить">✕</button>`:""}<a href="${u}" target="_blank" rel="noopener">${isVid(a.file)
     ?`<div style="width:96px;height:96px;border-radius:8px;background:#111;color:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:28px">▶<span style="font-size:11px">видео</span></div>`
     :`<img src="${u}&thumb=200x200" alt="Фото позиции" style="width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`}</a></div>`}).join("")}</div>`}
+// 1.9.85: фото позиции — везде, где эта заявка: у позиции, в «Фото по заявке», на машине с этой позицией (тот же файл, без копий; удалили — пропало везде)
+function itemPhStrip(list,ft,lab){if(!list.length)return "";return `<div class="photos" data-iph>${list.map(a=>{const u="/api/files/request_files/"+a.id+"/"+encodeURIComponent(a.file)+"?token="+ft;
+  const del=can.write()&&(can.manage()||a.uploaded_by===S.user.id),t=lab(a);
+  return `<div class="ph">${del?`<button class="phx noprint" data-fdel="${a.id}" data-fn="${esc((isVid(a.file)?"видео":"фото")+" позиции от "+dt(a.created))}" title="Удалить" aria-label="Удалить фото позиции">✕</button>`:""}<a href="${u}" target="_blank" rel="noopener" title="${esc(t)}">${isVid(a.file)?`<div style="padding:30px 8px;text-align:center;background:#111;color:#fff">▶ видео</div>`:`<img src="${u}&thumb=200x200" alt="${esc("Фото позиции: "+t)}">`}<span>${esc(t)}</span></a></div>`}).join("")}</div>`}
 async function imedUpload(rid,itemId,files){let n=0;for(let i=0;i<files.length;i++){let f=files[i];const v=/^video\//.test(f.type)||isVid(f.name);
     if(v&&f.size>150*1024*1024){toast(f.name+": видео больше 150 МБ — снимите короче (до 1 мин.)","err");continue}
     toast(`Загрузка ${i+1} из ${files.length}${v?" (видео — подождите)":""}…`);
@@ -1716,10 +1732,13 @@ async function vRequest(id,changedCols){
     // фото сборных отгрузок, загруженные со страниц других заявок
     const sid=ships.map(x=>x.id);let sf=[];if(sid.length){try{sf=await all("request_files",sid.map(x=>`shipment="${x}"`).join("||"),"created")}catch(_){}}
     sf.forEach(f=>{if(!files.some(x=>x.id===f.id))files.push(f)});
+    // 1.9.85: фото позиций других заявок, что едут на тех же машинах, — на карточке машины
+    const oi=[...new Set(ships.flatMap(x=>jarr(x.lines).map(l=>l.item)))].filter(x=>x&&!items.some(i=>i.id===x)).slice(0,60);
+    if(oi.length){try{(await all("request_files",oi.map(x=>`item="${x}"`).join("||"),"created")).forEach(f=>{if(!files.some(x=>x.id===f.id))files.push(f)})}catch(_){}}
     S.curReq={r,items,ships,files,notes};await xfLoad();
   }}catch(e){$("#main").innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
   if(S.route!=="request/"+id)return;
-  const {r,items,ships,files}=S.curReq;const notes=S.curReq.notes||[];const SP=shPh(files,ships);const GP=gnPh(files,ships,r.id);const open=r.status==="open",W=can.write()&&open&&!can.zay(),M=can.manage()&&!can.zay(),WS=can.write()&&r.status!=="cancelled"&&!can.zay();
+  const {r,items,ships,files}=S.curReq;const notes=S.curReq.notes||[];const SP=shPh(files,ships);const IPr=files.filter(f=>f.item&&items.some(i=>i.id===f.item));const GP=gnPh(files,ships,r.id);const open=r.status==="open",W=can.write()&&open&&!can.zay(),M=can.manage()&&!can.zay(),WS=can.write()&&r.status!=="cancelled"&&!can.zay();
   let ft="";try{if(files.length)ft=await fileToken()}catch(_){}
   if(S.route!=="request/"+id)return;
   const full=items.filter(i=>itemState(i)==="full").length,s=rqPill(r),sig=sigsOf(r);
@@ -1772,7 +1791,7 @@ async function vRequest(id,changedCols){
    ${SIGNS.map(x=>{const v=sig[x[0]];return `<div class="chk ${v?"done":""}"><input type="checkbox" data-sig="${x[0]}" ${v?"checked":""} ${WS?"":"disabled"} aria-label="${esc(x[1])}">
      <div style="flex:1"><div class="t">${esc(x[1])}</div>${v?`<div class="muted">✔ ${v.who?esc(v.who)+" · ":""}отметил ${esc(v.name||uname(v.by))}, ${dt(v.at)}</div>`:""}</div></div>`}).join("")}
    <div class="muted" style="margin-top:6px">Подписи можно отмечать и после закрытия. Закрытая заявка без всех подписей попадает в «Долг».</div></div>
-  <h2>Фото по заявке (${files.filter(f=>(!f.shipment||(f.kind==="general"&&f.request===r.id))&&!f.item).length+SP.length})</h2><div class="card">${photoStrip(files.filter(f=>(!f.shipment||(f.kind==="general"&&f.request===r.id))&&!f.item),ft)}${shThumbs(SP,ft,"🚚 Фото погрузки — с машин этой заявки")}
+  <h2>Фото по заявке (${files.filter(f=>(!f.shipment||(f.kind==="general"&&f.request===r.id))&&!f.item).length+SP.length+IPr.length})</h2><div class="card">${photoStrip(files.filter(f=>(!f.shipment||(f.kind==="general"&&f.request===r.id))&&!f.item),ft)}${IPr.length?`<div class="muted" style="font-size:13px;margin-top:6px">📷 Фото позиций (${IPr.length})</div>`+itemPhStrip(IPr,ft,f=>{const k=items.findIndex(i=>i.id===f.item);return "Поз. "+(k+1)+" · "+String((items[k]||{}).material||"").slice(0,40)}):""}${shThumbs(SP,ft,"🚚 Фото погрузки — с машин этой заявки")}
    ${WS?`<div class="row noprint" style="margin-top:10px"><select id="rfk" style="width:auto;flex:1"><option value="signed">Подписанная заявка</option><option value="close">Выданный материал</option><option value="other">Прочее</option></select>
     <label class="btn" style="flex:1">📷 Фото<input type="file" id="rfp" accept="image/*,application/pdf" multiple hidden></label></div>`:""}</div>
   <div class="card noprint">
@@ -1870,6 +1889,7 @@ function stepsLine(sh){const st=jarr(sh.steps);if(!st.length)return"";const last
   return st.map(x=>(x.at?"✓ ":"○ ")+esc(x.name)).join(" → ")+(last?` <span class="muted">(${esc(last.name)}: ${tm(last.at)})</span>`:"")}
 function shipCard(sh,curId,files,ft,WS){const ss=SHS[sh.status];const rs=jarr(sh.resource_ids);const ph=files.filter(f=>f.shipment===sh.id&&!(f.src&&files.some(o=>o.id===f.src)));   // 1.9.79: копия и оригинал — одно фото
   const ln=jarr(sh.lines),st=jarr(sh.steps),live=sh.status==="preparing"||sh.status==="sent";const others=jarr(sh.requests).filter(x=>x!==curId);
+  const IPs=files.filter(f=>f.kind==="item"&&f.item&&ln.some(l=>l.item===f.item)&&!ph.some(x=>x.id===f.id));   // 1.9.85: фото позиций, что на этой машине
   return `<div class="card res st-${sh.status==="sent"?"in_work":sh.status==="preparing"?"reserved":sh.status==="delivered"?"free":"unavailable"}">
     <div class="top"><div style="min-width:0"><div class="name">🚚 ${esc(sh.vehicle)}</div><div class="muted">${sh.driver?"Водитель: "+esc(sh.driver)+" · ":""}готовит ${esc(uname(sh.created_by))}, ${dt(sh.created)}</div>
      ${others.length?`<div class="muted">Сборная: заявки № ${shipNums(sh).map(esc).join(", ")}</div>`:""}</div><span class="pill ${ss[1]}">${ss[0]}</span></div>
@@ -1882,7 +1902,8 @@ function shipCard(sh,curId,files,ft,WS){const ss=SHS[sh.status];const rs=jarr(sh
     ${sh.note?`<div class="muted">${esc(sh.note)}</div>`:""}
     <div class="muted">${sh.sent_at?"Отправил "+esc(uname(sh.sent_by))+" "+dt(sh.sent_at):""}${sh.delivered_at?" · Доставлено "+dt(sh.delivered_at)+" ("+esc(uname(sh.delivered_by))+")":""}${sh.status==="sent"?" · в пути до ~"+tm(new Date(new Date(String(sh.sent_at).replace(" ","T")).getTime()+num(sh.hours)*3600000).toISOString()):""}</div>
     ${jarr(sh.overrides).map(o=>`<div class="pill o" style="white-space:normal;margin-top:4px">⚠ обход: ${esc((o.rules||[]).join("; "))} — ${esc(o.reason)} (${esc(o.name)})</div>`).join("")}
-    <div style="margin-top:8px">${photoStrip(ph,ft)}</div>
+    <div style="margin-top:8px">${ph.length||!IPs.length?photoStrip(ph,ft):""}</div>
+    ${IPs.length?`<div class="muted" style="font-size:13px;margin-top:6px">📷 Фото позиций на этой машине (${IPs.length})</div>`+itemPhStrip(IPs,ft,f=>{const l=ln.find(x=>x.item===f.item)||{};return "№ "+(l.number||"")+" · "+String(l.material||"").slice(0,40)}):""}
     ${ln.length&&sh.status!=="cancelled"?`<div class="row noprint" style="margin-top:8px"><button class="btn sm acc" data-shplan="${sh.id}">🗺 План погрузки${ln.some(l=>l.place||l.load)?"":" — заполнить"}</button></div>`:""}
     ${WS&&sh.status!=="cancelled"?`<div class="row noprint" style="margin-top:8px"><button class="btn sm" data-shx="pass" data-sh="${sh.id}">🛡 Пропуск для охраны</button>
       ${live?`<button class="btn sm" data-shx="share" data-sh="${sh.id}">🔗 Ссылка получателю</button>`:""}<button class="btn sm" data-shx="strop" data-sh="${sh.id}">📋 Задача</button>${live||(sh.status==="delivered"&&can.manage())?`<button class="btn sm" data-shx="edit" data-sh="${sh.id}">✏ Изменить</button>`:""}</div>`:""}

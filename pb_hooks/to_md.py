@@ -9,16 +9,31 @@ out = sys.stdout.write
 if ext in (".txt", ".md", ".csv"):
     out(open(p, encoding="utf-8", errors="replace").read()); sys.exit(0)
 
+# 1.9.85: MarkItDown стоит в отдельном окружении Python рядом с программой (/opt/velesstroy/venv) — на Ubuntu 24.04 системный pip запрещён
+VENV_PY = os.environ.get("VS_MD_VENV") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "venv", "bin", "python3")
+def via_venv(src):
+    if not os.path.exists(VENV_PY) or os.environ.get("VS_IN_VENV"): return None
+    code = "import sys\nfrom markitdown import MarkItDown\nsys.stdout.write(MarkItDown(enable_plugins=False).convert(sys.argv[1]).text_content or '')"
+    try:
+        r = subprocess.run([VENV_PY, "-c", code, src], capture_output=True, timeout=240, env=dict(os.environ, VS_IN_VENV="1"))
+        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+    except Exception: return None
 def markitdown():
     if os.environ.get("VS_NO_MARKITDOWN"): return False          # для проверки запасного пути
-    try: from markitdown import MarkItDown
-    except Exception: return False
+    try:
+        if os.environ.get("VS_NO_SYS_MD"): raise ImportError("проверка: системного MarkItDown нет")
+        from markitdown import MarkItDown
+    except Exception: MarkItDown = None
     src = p
     if ext and not p.lower().endswith(ext):   # MarkItDown смотрит на расширение
         src = p + ext
         try: os.symlink(p, src)
         except FileExistsError: pass
-    try: txt = MarkItDown(enable_plugins=False).convert(src).text_content or ""
+    try:
+        if MarkItDown is not None: txt = MarkItDown(enable_plugins=False).convert(src).text_content or ""
+        else:
+            txt = via_venv(src)
+            if txt is None: return False      # нет ни системного, ни в окружении программы — встроенный разбор
     except Exception: return False          # MarkItDown есть, но этот вид не читает (нет доп. пакетов) — встроенный разбор
     finally:
         if src != p:

@@ -41,17 +41,21 @@ if command -v apt-get >/dev/null; then
   python3 -c "import PIL" 2>/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-pil >/dev/null 2>&1 || true
   # 1.9.72: ОМТС — шрифт с кириллицей для записи в PDF
   [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ] || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends fonts-dejavu-core >/dev/null 2>&1 || true
-  # 1.9.73: MarkItDown (Microsoft) — документы для помощника: Word/Excel/PDF/PowerPoint → текст. Не получилось — программа работает, только эти файлы не читаются.
-  if ! python3 -c "import markitdown" 2>/dev/null; then
-    command -v pip3 >/dev/null 2>&1 || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-pip >/dev/null 2>&1 || true
+  # 1.9.73: MarkItDown (Microsoft) — документы для помощника: Word/Excel/PDF/PowerPoint → текст.
+  # 1.9.85: ставим в отдельное окружение Python ($APP/venv): на Ubuntu 24.04 системный pip запрещён (PEP 668 «externally-managed»).
+  # Не получилось — программа работает: встроенный разбор (to_md.py) читает Word, Excel, PowerPoint, PDF.
+  if ! python3 -c "import markitdown" 2>/dev/null && ! "$APP/venv/bin/python3" -c "import markitdown" 2>/dev/null; then
+    python3 -m venv --help >/dev/null 2>&1 && python3 -c "import ensurepip" 2>/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends python3-venv >/dev/null 2>&1 || true
     MDLOG=$(mktemp)
-    pip3 install -q --break-system-packages 'markitdown[docx,xlsx,pptx,pdf]' >"$MDLOG" 2>&1 || pip3 install -q 'markitdown[docx,xlsx,pptx,pdf]' >>"$MDLOG" 2>&1 || {
-      # 1.9.78: не страшно — документы читаются встроенным разбором (to_md.py): Word .docx, Excel .xlsx, PowerPoint .pptx, PDF
+    if { [ -x "$APP/venv/bin/python3" ] || python3 -m venv "$APP/venv"; } >"$MDLOG" 2>&1 \
+       && "$APP/venv/bin/python3" -m pip install -q --upgrade pip >>"$MDLOG" 2>&1 \
+       && "$APP/venv/bin/python3" -m pip install -q 'markitdown[docx,xlsx,pptx,pdf]' >>"$MDLOG" 2>&1; then :; else
       echo "Документы для помощника: встроенное чтение (Word, Excel, PowerPoint, PDF) — OK"
-      echo "  (MarkItDown не встал на $(python3 --version 2>&1): $(grep -v '^\s*$' "$MDLOG" | tail -1 | cut -c1-150))"; }
+      echo "  (MarkItDown не встал на $(python3 --version 2>&1): $(grep -v '^\s*$' "$MDLOG" | tail -1 | cut -c1-150))"
+    fi
     rm -f "$MDLOG"
   fi
-  python3 -c "import markitdown" 2>/dev/null && echo "Документы для помощника: MarkItDown — OK"
+  { python3 -c "import markitdown" 2>/dev/null || "$APP/venv/bin/python3" -c "import markitdown" 2>/dev/null; } && echo "Документы для помощника: MarkItDown — OK"
   python3 -c "import openpyxl" 2>/dev/null && echo "Журнал работ (.xlsx): OK" || echo "Журнал работ (.xlsx): НЕТ openpyxl — пришлите снимок этого экрана"
 fi
 
