@@ -286,6 +286,12 @@ def page_rows(img, first, prev=None):
     for i, (a, b) in enumerate(bands):
         if b - a >= 80 and i > 0 and bands[i - 1][1] - bands[i - 1][0] < 65:
             start = i; break
+    if start is None:
+        # 1.9.84 (заявка 7262): строки данных низкие (одна строка текста) — начало после двух тонких полос под шапкой
+        # («Заявитель / ОМТС / Склад» и строка номеров колонок «1 2 3 … 12»)
+        for i in range(2, len(bands)):
+            if bands[i - 1][1] - bands[i - 1][0] < 50 and bands[i - 2][1] - bands[i - 2][0] < 50 and bands[i][1] - bands[i][0] >= 50:
+                start = i; break
     if start is None: start = 0
     head_from = max(tb["top"], bands[start][0] - 420)
     head_to = bands[start - 1][0] if start > 0 else bands[start][0]
@@ -326,6 +332,10 @@ def page_rows(img, first, prev=None):
         qraw = cell("qty")
         if WORDS is None and num(qraw) is None: qraw = cell("qty", 7) or cell("qty", 8, ["-c", "tessedit_char_whitelist=0123456789,. "])
         it["qty_raw"] = qraw; it["qty"] = num(qraw)
+        # 1.9.84: в ячейке два числа («54 51,6»): первое — заявлено, второе вписал ОМТС → в примечание, не «5451,6»
+        tq = (qraw or "").replace("\u00a0", " ").split()
+        if len(tq) == 2 and all(re.fullmatch(r"\d+(?:[.,]\d+)?", x) for x in tq) and not (re.fullmatch(r"\d{1,3}", tq[0]) and re.fullmatch(r"\d{3}(?:[.,]\d+)?", tq[1])):
+            it["qty"] = num(tq[0]); it["stock_note"] = "ОМТС: " + tq[1]
         # поставщик + № + дата — одной полосой (печатный текст часто заходит на линию)
         js = [col[k] for k in ("supplier", "docno", "docdate") if k in col]
         sup_txt = ""
@@ -353,11 +363,12 @@ def page_rows(img, first, prev=None):
         q1, qp = quality(it["name1c"]), quality(it["project"])
         use1c = len(words(it["name1c"])) >= 2 and q1 >= 8
         mat = it["name1c"] if use1c else it["project"]
-        if use1c and len(words(it["project"])) >= 2 and qp >= 8 and it["project"] != it["name1c"]: it["alt"] = it["project"]
+        pmin = 1 if WORDS is not None else 2   # 1.9.84: PDF с текстом — короткое проектное «Грунтовка ЭП-0199» тоже настоящее (на скане 1 слово — часто шум)
+        if use1c and len(words(it["project"])) >= pmin and qp >= (5 if WORDS is not None else 8) and it["project"] != it["name1c"]: it["alt"] = it["project"]
         if not use1c and len(words(it["project"])) < 2: mat = it["name1c"] if q1 > qp else it["project"]
         # шум со скана в пустых колонках не переносим
         if not (len(words(it["name1c"])) >= 2 and q1 >= 8): it["name1c"] = ""
-        if not (len(words(it["project"])) >= 2 and qp >= 8): it["project"] = ""
+        if not (len(words(it["project"])) >= pmin and qp >= (5 if WORDS is not None else 8)): it["project"] = ""
         it["name1c"], it["project"] = fix_codes(it["name1c"].strip(" |_:;")), fix_codes(it["project"].strip(" |_:;"))
         if not re.search(r"\d", it["objcode"]) or len(it["objcode"]) < 5: it["objcode"] = ""
         it["material"] = fix_codes(re.sub(r"\s*[|:;]\s*$", "", mat).strip(" |_:;"))
@@ -366,6 +377,7 @@ def page_rows(img, first, prev=None):
         if len(it["material"]) < 3 and it["qty"] is None: continue
         if WORDS is not None and it["qty"] is None and not it["rd"] and len(words(it["material"])) < 2: continue   # обрывок текста под таблицей
         if re.search(r"пто|оот|подпис|должност", lc(it["material"])) and it["qty"] is None: continue
+        if it["qty"] is None and not it["rd"] and not it["unit"] and not it["supplier"] and not it["objcode"]: continue   # 1.9.84: хвост подписи «…выдаче СИЗ)» под таблицей
         warn = []
         if it["qty"] is None: warn.append("qty")
         if len(it["material"]) < 5: warn.append("material")

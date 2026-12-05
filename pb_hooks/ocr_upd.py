@@ -198,6 +198,9 @@ def fix_codes(s):
 def fix_name(s):
     s = fix_codes(s)
     s = re.sub(r"(?<=\d)\s*[xх×X]\s*(?=\d)", "х", s)              # 57x3,5 / 57 х 3,5 → 57х3,5 (русская «х», как в ГОСТ)
+    if re.search(r"[А-Яа-я]{3}", s):   # 1.9.84: «2,5m x 1мх 12мм» (фото) → «2,5м х 1м х 12мм» — единицы в русском названии кириллицей
+        s = re.sub(r"(?<=\d)(mm|m)(?=[\s)xх×,]|$)", lambda m: "мм" if m.group(1) == "mm" else "м", s)
+        s = re.sub(r"(?<=\d)(мм|м)\s*[xх×X]\s*(?=\d)", r"\1 х ", s)
     # размеры по ГОСТ: после запятой одна цифра. «26, 9х3» / «х3, 2-21» / «-33, 7х3» — пробел лишний (скан), «90, 57х3» — нет
     s = re.sub(r"(?<=\d),\s(\d)(?=[х\-])", r",\1", s)
     s = re.sub(r"(?<=[х\-])(\d+),\s(\d)(?=\D)", r"\1,\2", s)
@@ -366,6 +369,12 @@ def cell_img(clean, a, b, x0, x1, zoom=1):
     if zoom > 1: c = cv2.resize(c, None, fx=zoom, fy=zoom, interpolation=cv2.INTER_CUBIC)
     return cv2.copyMakeBorder(c, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255)
 
+def numcut(txt, hits):
+    # 1.9.84: фото обрезано справа (нет колонок «цена», «стоимость») или «2 | 2а» слиты — строка номеров колонок
+    # всё равно узнаётся, если в ней есть «1а» (наименование) и «3» (количество)
+    t = [x.strip() for x in txt]
+    return hits >= 4 and any(x in ("1а", "1a") for x in t) and "3" in t
+
 def map_header(clean, xs, bands):
     # строка номеров колонок «А 1 1а 1б 2 2а 3 4 5 …» — узкая; над ней шапка с названиями
     numrow = None
@@ -377,11 +386,11 @@ def map_header(clean, xs, bands):
             ws = strip_words(clean, xs[0], xs[-1], a, b, None, 6, 2)
             txt = [join_words(words_in(ws, xs[j], xs[j + 1], a, b)) for j in range(len(xs) - 1)]
             h0 = sum(1 for x in txt if isnum(x))
-            if h0 >= 6: numrow = (i, [x.strip() for x in txt]); break
+            if h0 >= 6 or numcut(txt, h0): numrow = (i, [x.strip() for x in txt]); break
             if h0 < 3: continue
         txt = [ctext(clean, a, b, xs[j], xs[j + 1], 2, 7) if xs[j + 1] - xs[j] > 10 else "" for j in range(len(xs) - 1)]
         hits = sum(1 for x in txt if isnum(x))
-        if hits >= 6: numrow = (i, [x.strip() for x in txt]); break
+        if hits >= 6 or numcut(txt, hits): numrow = (i, [x.strip() for x in txt]); break
     if numrow is None: return None, None
     hb = [k for k in range(numrow[0]) if bands[k][1] - bands[k][0] > 40]
     a = bands[hb[0]][0] if hb else max(0, bands[numrow[0]][0] - 500)
@@ -394,6 +403,7 @@ def map_header(clean, xs, bands):
     col = {}
     for j, x in enumerate(numrow[1]):
         k = NUMROW.get(x)
+        if not k and re.fullmatch(r"2\s*2[аa]", x or ""): k = "unit"   # 1.9.84: «2 | 2а» слиты в одну ячейку (линия «код | обозначение» короткая)
         if k and k not in col: col[k] = j
     for key, ws in KEYS:
         if key in col: continue
@@ -514,9 +524,12 @@ def table_rows(g, tb, tpl):
             if abs(pq - ssum) > max(1.0, ssum * 0.005):
                 for k_ in (0.01, 100.0, 0.1, 10.0):
                     if abs(pq - ssum * k_) <= max(1.0, pq * 0.005): ssum = round(ssum * k_, 2); break
-        unit = re.sub(r"[^A-Za-zА-Яа-я0-9²³.]", "", T.get("unit", "")).lower()[:8].replace("м²", "м2").replace("м³", "м3").strip(".")
+        ut = T.get("unit", "").strip(); okm = None
+        m_ = re.match(r"^(\d{3})\s*([^\d\s].*)$", ut)   # 1.9.84: слитая ячейка «код | обозначение»: «736 рул»
+        if m_: okm, ut = m_.group(1), m_.group(2)
+        unit = re.sub(r"[^A-Za-zА-Яа-я0-9²³.]", "", ut).lower()[:8].replace("м²", "м2").replace("м³", "м3").strip(".")
         unit = UM.get(unit, unit)
-        ok = re.sub(r"\D", "", T.get("okei", ""))
+        ok = okm or re.sub(r"\D", "", T.get("okei", ""))
         if ok in OKEI and (not unit or unit not in OKEI.values()): unit = OKEI[ok]
         it = {"no": int(no) if no and len(no) <= 4 else None, "name": name, "unit": unit, "qty": q, "qty_raw": qraw, "_sum": ssum, "price": price}
         warn = []
@@ -647,6 +660,7 @@ def main(path):
                 if a_ and b_ and b_ - a_ == 2: it["no"] = a_ + 1
             elif it.get("no") is None and k == len(items) - 1 and k and items[k - 1].get("no"): it["no"] = items[k - 1]["no"] + 1
             elif it.get("no") is None and k == 0 and len(items) > 1 and items[1].get("no") == 2: it["no"] = 1
+            elif it.get("no") is None and len(items) == 1: it["no"] = 1   # 1.9.84: одна строка
         chk = {"rows": len(items), "checked": sum(1 for it in items if it.get("checked")), "warn": sum(1 for it in items if "qty" in it["warn"])}
         # 1.9.5: сверка «Всего к оплате» (стоимость без налога) с суммой строк — если строки потерялись, суммы не сойдутся
         isum = round(sum(it.get("_sum") or 0 for it in items), 2)

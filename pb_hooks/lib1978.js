@@ -109,10 +109,11 @@ function flagAlerts(app, uid) {
   reqs.forEach((r) => {
     const rc = r.getString("created");
     app.findRecordsByFilter("request_items", "request = {:r}", "sort", 300, 0, { r: r.id }).forEach((it) => {
-      const m = it.getString("material"), A = Z.toks(m), SA = Z.tokset(m), sd = L0().normUpd(it.getString("supply_doc") || "");
+      const m = it.getString("material"), A = Z.toks(m), SA = Z.tokset(m), sd = it.getString("supply_doc") || "", sp = it.getString("supplier") || "";
       const push = (x, why) => { if (x.f.created < rc) return; const k = r.id + "|" + it.id + "|" + x.f.id; if (seen[k]) return; seen[k] = 1;
         out.push({ request: r.id, number: r.getString("number"), item: it.id, material: m, flag: x.f.id, flag_no: x.f.no, zone: x.f.zone, upd: x.f.upd || x.f.rno, supplier: x.f.sup, flag_material: x.m, qty: x.q, unit: x.u, why, t: x.f.created }); };
-      if (sd) F.forEach((f) => { if (L0().normUpd(f.upd || f.rno) === sd) { let it2 = []; try { it2 = JSON.parse(f.items || "[]") || []; } catch (_) {}
+      // 1.9.84: № УПД + поставщик — как проверка акта («УПД № 9573 от 03.12.2026» = флажок «9573»; ЦБ-498 = 498 при том же поставщике)
+      if (sd.trim()) F.forEach((f) => { if (require(`${__hooks}/lib1984.js`).updHit(f, sd, sp)) { let it2 = []; try { it2 = JSON.parse(f.items || "[]") || []; } catch (_) {}
         const best = it2.filter((x) => x && x.m).map((x) => ({ x, s: Z.simT(A, Z.tokset(x.m)) })).sort((a, b) => b.s - a.s)[0];
         push({ f, m: best ? best.x.m : f.material, q: best ? best.x.q || "" : "", u: best ? best.x.u || "" : "" }, "УПД заявки"); } });
       if (A.length < 2) return;
