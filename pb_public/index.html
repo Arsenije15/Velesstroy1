@@ -3140,34 +3140,45 @@ const DS_PROMPT0="Прочитай УПД на фото. Выведи ТОЛЬК
 let DS_PROMPT=null;async function dsPrompt(){if(DS_PROMPT==null){try{DS_PROMPT=(await api("GET","/api/vs/dsprompt")).prompt||""}catch(_){DS_PROMPT=""}}return DS_PROMPT||DS_PROMPT0}
 const DS_FORM=/^(ООО|АО|ПАО|ЗАО|ОАО|НАО|ИП|АНО|ФГУП|ГУП|МУП|ТОО|ЧП|ОДО|ООО\.)$/i;
 const DS_QTY=/^\d+(?:[.,]\d+)?$/,DS_UNIT=/^(?=.{1,10}$)[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9.²³\/]*$/;
-function dsLine(l){   // одна строка без разделителей: «18 ООО "ТЕХНОКОМ" Керамзитовый гравий … 10-20 82 шт»
+const dsNum=v=>{const x=String(v==null?"":v).replace(/[\s  ]/g,"").replace(",",".");if(!/^-?\d+(\.\d+)?$/.test(x))return null;return Math.round(parseFloat(x)*1000)/1000};
+const dsNorm=x=>String(x||"").toLowerCase().replace(/[«»“”„"']/g,'"').replace(/\s+/g," ").trim();
+function dsLine(l,known){   // одна строка без разделителей: «18 ООО "ТЕХНОКОМ" Керамзитовый гравий … 10-20 82 шт»
   let t=l.split(/\s+/).filter(Boolean);if(t[0]==="№")t.shift();if(t.length<4)return null;
-  let unit="",qty=null;if(DS_UNIT.test(t[t.length-1])&&DS_QTY.test(t[t.length-2]||"")){unit=t.pop();qty=num(t.pop())}else if(DS_QTY.test(t[t.length-1])){qty=num(t.pop())}else return null;
+  let unit="",qty=null;if(DS_UNIT.test(t[t.length-1])&&DS_QTY.test(t[t.length-2]||"")){unit=t.pop();qty=t.pop()}else if(DS_QTY.test(t[t.length-1])){qty=t.pop()}else return null;
+  // 1.9.87: «1 200,000» — пробел между тысячами (в УПД количество с тремя знаками после запятой)
+  if(/^\d{3},\d{3}$/.test(qty)&&/^\d{1,3}$/.test(t[t.length-1]||"")&&t.length>3)qty=t.pop()+qty;
+  qty=dsNum(qty);
   const upd=t.shift().replace(/^№/,"");let k=0,sup=[];
-  const open=x=>/^["«“„']/.test(x),close=x=>/["»”']$/.test(x)&&!/^["«“„']$/.test(x)||/["»”']$/.test(x)&&x.length===1;
-  if(DS_FORM.test(t[0]||"")){sup.push(t[k++]);
-    if(t[k]&&open(t[k])){while(k<t.length){const x=t[k++];sup.push(x);if((sup.length>2||x.length>1)&&/["»”']$/.test(x))break}}
+  const open=x=>/^["«“„']/.test(x),endq=x=>/["»”']$/.test(x);
+  const rest=dsNorm(t.join(" "));
+  // поставщик из уже известных (самый длинный, что совпал с началом)
+  const kn=(known||[]).map(x=>[x,dsNorm(x)]).filter(([,n])=>n.length>3&&(rest+" ").startsWith(n+" ")).sort((a,b)=>b[1].length-a[1].length)[0];
+  if(kn){const n=kn[1].split(" ").length;sup=t.slice(0,n);k=n}
+  else if(DS_FORM.test(t[0]||"")){sup.push(t[k++]);
+    const q=[0,1,2].map(i=>k+i).find(i=>t[i]&&open(t[i]));   // «ООО ПКФ "ЭВЕРЕСТ"», «ООО ТД «Север»» — кавычки через 1–2 слова
+    if(q!=null){const k0=k;let fnd=false;while(k<t.length){const i=k,x=t[k++];sup.push(x);if(i>=q&&endq(x)&&!(i===q&&x.length===1)){fnd=true;break}}
+      if(!fnd){k=k0;sup=[sup[0],t[k++]]}}   // кавычка не закрылась — поставщик: форма + одно слово
     else if(/^ИП$/i.test(sup[0])){sup.push(t[k++]||"");while(k<t.length&&/^[А-ЯЁ]\.([А-ЯЁ]\.?)?$/.test(t[k]))sup.push(t[k++])}
     else if(t[k])sup.push(t[k++])}
-  else if(t[0]&&open(t[0])){while(k<t.length){const x=t[k++];sup.push(x);if((sup.length>1||x.length>1)&&/["»”']$/.test(x))break}}
+  else if(t[0]&&open(t[0])){let fnd=false;while(k<t.length){const i=k,x=t[k++];sup.push(x);if(endq(x)&&!(i===0&&x.length===1)){fnd=true;break}}if(!fnd){k=1;sup=[t[0]]}}
   else sup.push(t[k++]);
   const name=t.slice(k).join(" ");if(!name)return null;
   return {upd,sup:sup.join(" "),name,qty,unit}}
-function dsParse(text){const out=[];let map=null;
+function dsParse(text,known){const out=[];let map=null;
   const L=String(text||"").replace(/\r/g,"").replace(/ /g," ").split("\n").map(x=>x.replace(/\*\*/g,"").trim()).filter(x=>x&&!/^```/.test(x)&&!/^[\s|:+\-–—]+$/.test(x));
   const cut=l=>{if((l.match(/\|/g)||[]).length>=2)return l.replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>x.trim());if(l.includes("\t"))return l.split("\t").map(x=>x.trim());if((l.match(/;/g)||[]).length>=3)return l.split(";").map(x=>x.trim());return null};
   let pend="";   // строка начала позиции без количества (название перенеслось на следующую строку)
   const isStart=l=>{const t=l.split(/\s+/);return t.length>=3&&(DS_FORM.test(t[1])||/^["«“„]/.test(t[1]))};
-  for(let l of L){if(pend){const both=pend+" "+l;pend="";if(dsLine(both)&&!cut(both)){l=both}}const lc=l.toLowerCase();
+  for(let l of L){if(pend){const both=pend+" "+l;pend="";if(dsLine(both,known)&&!cut(both)){l=both}}const lc=l.toLowerCase();
     if(/поставщик/.test(lc)&&/(материал|наименован)/.test(lc)){const f=cut(l);if(f){map={};f.forEach((h,i)=>{const x=h.toLowerCase();
         if(/упд|№|номер/.test(x)&&!("upd" in map))map.upd=i;else if(/дата/.test(x))map.date=i;else if(/постав|продав/.test(x))map.sup=i;else if(/матер|наимен|товар/.test(x))map.name=i;else if(/кол/.test(x))map.qty=i;else if(/ед/.test(x))map.unit=i})}continue}
     if(/^(итого|всего)/i.test(l))continue;
     const f=cut(l);let r=null;
     if(f&&f.length>=4){const m=map&&map.name!=null&&map.qty!=null?map:null;
-      if(m)r={upd:f[m.upd]||"",sup:m.sup!=null?f[m.sup]||"":"",name:f[m.name]||"",qty:num(f[m.qty]),unit:m.unit!=null?f[m.unit]||"":"",date:m.date!=null?f[m.date]||"":""};
-      else{const n=f.length;r={upd:f[0],sup:f[1],name:f.slice(2,n-2).join(" "),qty:num(f[n-2]),unit:f[n-1]}}
+      if(m)r={upd:f[m.upd]||"",sup:m.sup!=null?f[m.sup]||"":"",name:f[m.name]||"",qty:dsNum(f[m.qty]),unit:m.unit!=null?f[m.unit]||"":"",date:m.date!=null?f[m.date]||"":""};
+      else{const n=f.length;r={upd:f[0],sup:f[1],name:f.slice(2,n-2).join(" "),qty:dsNum(f[n-2]),unit:f[n-1]}}
       r.upd=String(r.upd).replace(/^№\s*/,"").trim();if(/^(итого|всего)/i.test(r.name)||/^(итого|всего)/i.test(r.upd))continue}
-    else{r=dsLine(l);if(!r&&isStart(l)){pend=l;continue}}
+    else{r=dsLine(l,known);if(!r&&isStart(l)){pend=l;continue}}
     if(r&&r.name)out.push(r);else if(out.length&&!f&&!/\d+\s*\S*$/.test(l))out[out.length-1].name+=" "+l;   // перенос длинного названия на новую строку
   }
   const G=[];out.forEach(r=>{const k=(r.upd||"")+"|"+(r.sup||"");let g=G.find(x=>x.k===k);if(!g){g={k,upd:r.upd||"",sup:r.sup||"",date:r.date||"",items:[]};G.push(g)}g.items.push({name:r.name,qty:Number.isFinite(r.qty)?r.qty:null,unit:r.unit||""})});
@@ -3213,7 +3224,7 @@ async function tunRecv(pre){await sugFresh(["supplier","sender","vehicle","ship_
           spPaint()}catch(er){if(i)i.textContent="";toast("Спецификация: "+er.message,"err")}};spPaint()}
       tunFileBind(box,"tuu",c.upd,()=>{c.urDone=false;const pdf=c.upd.some(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name||""));if(pdf)go();else rb()});rb();
       // 1.9.86: таблица от DeepSeek — вставил → разобрал: номер, поставщик, материалы; несколько УПД — очередь приёмок
-      const dsTake=()=>{const G=dsParse($("#tudt",box).value);const o=$("#tudr",box);if(!G.length){if(o)o.innerHTML=`<span style="color:#b91c1c">Не разобрал — нужна строка: УПД № | Поставщик | Материал | Количество | Ед. изм.</span>`;return}
+      const dsTake=()=>{const G=dsParse($("#tudt",box).value,sugList("supplier"));const o=$("#tudr",box);if(!G.length){if(o)o.innerHTML=`<span style="color:#b91c1c">Не разобрал — нужна строка: УПД № | Поставщик | Материал | Количество | Ед. изм.</span>`;return}
         const g=G[0];c.num=g.upd;c.sup=g.sup;if(dsDate(g.date))c.updDate=dsDate(g.date);c.mats=g.items.map(x=>({name:x.name,qty:x.qty,unit:x.unit}));c.urDone=true;c.ds=true;
         c.ur={id:"",number:g.upd,supplier:g.sup,date:c.updDate||"",items:g.items,ds:1};c.updId="";const cc=$("#turc",box);if(cc)cc.innerHTML=updReadCard(c);
         RCPQ=G.slice(1);c.dsInfo=`✔ УПД № ${g.upd} · ${g.sup} · ${g.items.length} поз.`+(RCPQ.length?` — ещё ${RCPQ.length} УПД в очереди: ${RCPQ.map(x=>"№ "+x.upd).join(", ")} (после этой приёмки — следующая)`:"");
