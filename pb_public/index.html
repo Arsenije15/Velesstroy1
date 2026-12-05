@@ -3116,9 +3116,9 @@ const updSumLine=ck=>ck.sum_ok?`<div class="pill g" style="margin-top:6px">✔ �
   :ck.totals_found?`<div class="pill y" style="margin-top:6px;white-space:normal">⚠ Сумма строк ${fmtRub(ck.items_sum)} ₽ ≠ «Всего к оплате» ${fmtRub(ck.total_sum)} ₽ — проверьте строки по документу</div>`
   :`<div class="muted" style="margin-top:6px">«Всего к оплате» не прочитано — сверку суммы сделать не удалось.</div>`;
 function updReadCard(c){const u=c.ur;if(!u)return "";
-  return `<div class="card" style="padding:10px;margin-top:10px;background:#f0fdf4"><b>📖 Прочитано из УПД</b>
+  return `<div class="card" style="padding:10px;margin-top:10px;background:#f0fdf4"><b>${u.ds?"📋 Из таблицы DeepSeek":"📖 Прочитано из УПД"}</b>
    <div style="margin-top:4px">№ <b>${esc(u.number||"—")}</b>${u.date?" от "+esc(u.date.split("-").reverse().join(".")):""} · ${esc(u.supplier||"поставщик не прочитан")}</div>
-   ${updSumLine(u.check)}
+   ${u.check?updSumLine(u.check):""}
    <div class="muted" style="margin-top:6px">Прочитано строк: ${u.items.length}${u.items.length?" — они ниже, в «Материалы по УПД», их можно исправить":" — впишите материалы ниже вручную"}.</div></div>`}
 /* 1.9.59: материалы УПД — редактор (ручной ввод, когда фото не читается; исправление прочитанного; правка после закрытия) */
 function matEdHtml(L,id){return `<div id="${id}">${L.map((x,k)=>`<div class="row" data-mr="${k}" style="gap:4px;margin-top:6px;align-items:center;flex-wrap:nowrap">
@@ -3134,13 +3134,57 @@ function matEdBind(box,get,set){const ed=box.querySelector("[id]");if(!ed)return
   ed.querySelector("[data-madd]").onclick=()=>{const all_=[...ed.querySelectorAll("[data-mr]")].map(r=>({name:r.querySelector("[data-mn]").value,qty:r.querySelector("[data-mq]").value,unit:r.querySelector("[data-mu]").value}));all_.push({name:"",qty:"",unit:all_.length?all_[all_.length-1].unit:""});set(all_);redraw();
     const L=ed.ownerDocument.querySelectorAll(`#${id} [data-mn]`);if(L.length)L[L.length-1].focus()};
   ed.querySelectorAll("[data-mn]").forEach(inp=>{try{mpzSug(inp,ed.querySelector("datalist"),m=>{const u=inp.closest("[data-mr]").querySelector("[data-mu]");if(u&&!u.value.trim())u.value=m.unit||""})}catch(_){}})}
+/* 1.9.86: «📋 Таблица от DeepSeek» — ответ DeepSeek (УПД № | Поставщик | Материал | Количество | Ед. изм.) вставляется в приёмку вместо чтения PDF.
+   Понимает «|», табуляцию, «;» и строку только с пробелами (так копируется таблица из приложения DeepSeek на телефоне). */
+const DS_PROMPT0="Прочитай УПД на фото. Выведи ТОЛЬКО таблицу в блоке кода, без пояснений.\nСтолбцы через | строго в таком порядке:\nУПД № | Поставщик | Материал | Количество | Ед. изм.\nОдна строка — одна позиция. Материал — полностью, как в документе.\nКоличество — только число, без пробелов. Без строк «Итого» и «Всего».";
+let DS_PROMPT=null;async function dsPrompt(){if(DS_PROMPT==null){try{DS_PROMPT=(await api("GET","/api/vs/dsprompt")).prompt||""}catch(_){DS_PROMPT=""}}return DS_PROMPT||DS_PROMPT0}
+const DS_FORM=/^(ООО|АО|ПАО|ЗАО|ОАО|НАО|ИП|АНО|ФГУП|ГУП|МУП|ТОО|ЧП|ОДО|ООО\.)$/i;
+const DS_QTY=/^\d+(?:[.,]\d+)?$/,DS_UNIT=/^(?=.{1,10}$)[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё0-9.²³\/]*$/;
+function dsLine(l){   // одна строка без разделителей: «18 ООО "ТЕХНОКОМ" Керамзитовый гравий … 10-20 82 шт»
+  let t=l.split(/\s+/).filter(Boolean);if(t[0]==="№")t.shift();if(t.length<4)return null;
+  let unit="",qty=null;if(DS_UNIT.test(t[t.length-1])&&DS_QTY.test(t[t.length-2]||"")){unit=t.pop();qty=num(t.pop())}else if(DS_QTY.test(t[t.length-1])){qty=num(t.pop())}else return null;
+  const upd=t.shift().replace(/^№/,"");let k=0,sup=[];
+  const open=x=>/^["«“„']/.test(x),close=x=>/["»”']$/.test(x)&&!/^["«“„']$/.test(x)||/["»”']$/.test(x)&&x.length===1;
+  if(DS_FORM.test(t[0]||"")){sup.push(t[k++]);
+    if(t[k]&&open(t[k])){while(k<t.length){const x=t[k++];sup.push(x);if((sup.length>2||x.length>1)&&/["»”']$/.test(x))break}}
+    else if(/^ИП$/i.test(sup[0])){sup.push(t[k++]||"");while(k<t.length&&/^[А-ЯЁ]\.([А-ЯЁ]\.?)?$/.test(t[k]))sup.push(t[k++])}
+    else if(t[k])sup.push(t[k++])}
+  else if(t[0]&&open(t[0])){while(k<t.length){const x=t[k++];sup.push(x);if((sup.length>1||x.length>1)&&/["»”']$/.test(x))break}}
+  else sup.push(t[k++]);
+  const name=t.slice(k).join(" ");if(!name)return null;
+  return {upd,sup:sup.join(" "),name,qty,unit}}
+function dsParse(text){const out=[];let map=null;
+  const L=String(text||"").replace(/\r/g,"").replace(/ /g," ").split("\n").map(x=>x.replace(/\*\*/g,"").trim()).filter(x=>x&&!/^```/.test(x)&&!/^[\s|:+\-–—]+$/.test(x));
+  const cut=l=>{if((l.match(/\|/g)||[]).length>=2)return l.replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>x.trim());if(l.includes("\t"))return l.split("\t").map(x=>x.trim());if((l.match(/;/g)||[]).length>=3)return l.split(";").map(x=>x.trim());return null};
+  let pend="";   // строка начала позиции без количества (название перенеслось на следующую строку)
+  const isStart=l=>{const t=l.split(/\s+/);return t.length>=3&&(DS_FORM.test(t[1])||/^["«“„]/.test(t[1]))};
+  for(let l of L){if(pend){const both=pend+" "+l;pend="";if(dsLine(both)&&!cut(both)){l=both}}const lc=l.toLowerCase();
+    if(/поставщик/.test(lc)&&/(материал|наименован)/.test(lc)){const f=cut(l);if(f){map={};f.forEach((h,i)=>{const x=h.toLowerCase();
+        if(/упд|№|номер/.test(x)&&!("upd" in map))map.upd=i;else if(/дата/.test(x))map.date=i;else if(/постав|продав/.test(x))map.sup=i;else if(/матер|наимен|товар/.test(x))map.name=i;else if(/кол/.test(x))map.qty=i;else if(/ед/.test(x))map.unit=i})}continue}
+    if(/^(итого|всего)/i.test(l))continue;
+    const f=cut(l);let r=null;
+    if(f&&f.length>=4){const m=map&&map.name!=null&&map.qty!=null?map:null;
+      if(m)r={upd:f[m.upd]||"",sup:m.sup!=null?f[m.sup]||"":"",name:f[m.name]||"",qty:num(f[m.qty]),unit:m.unit!=null?f[m.unit]||"":"",date:m.date!=null?f[m.date]||"":""};
+      else{const n=f.length;r={upd:f[0],sup:f[1],name:f.slice(2,n-2).join(" "),qty:num(f[n-2]),unit:f[n-1]}}
+      r.upd=String(r.upd).replace(/^№\s*/,"").trim();if(/^(итого|всего)/i.test(r.name)||/^(итого|всего)/i.test(r.upd))continue}
+    else{r=dsLine(l);if(!r&&isStart(l)){pend=l;continue}}
+    if(r&&r.name)out.push(r);else if(out.length&&!f&&!/\d+\s*\S*$/.test(l))out[out.length-1].name+=" "+l;   // перенос длинного названия на новую строку
+  }
+  const G=[];out.forEach(r=>{const k=(r.upd||"")+"|"+(r.sup||"");let g=G.find(x=>x.k===k);if(!g){g={k,upd:r.upd||"",sup:r.sup||"",date:r.date||"",items:[]};G.push(g)}g.items.push({name:r.name,qty:Number.isFinite(r.qty)?r.qty:null,unit:r.unit||""})});
+  return G}
+const dsDate=x=>{const m=/(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(String(x||""));return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:(/^\d{4}-\d{2}-\d{2}/.test(String(x||""))?String(x).slice(0,10):"")};
+let RCPQ=[];   // очередь УПД из одной вставленной таблицы — по одной приёмке на УПД
 async function tunRecv(pre){await sugFresh(["supplier","sender","vehicle","ship_place"]);const c={upd:[],cargo:[],flag:null};
   if(pre&&pre.ur){const u=pre.ur;Object.assign(c,{ur:u,urDone:true,updId:u.id,num:u.number,sup:u.supplier,updDate:u.date,mats:u.items.map(x=>({name:x.name,qty:x.qty,unit:x.unit})),upd:pre.file?[pre.file]:[],inbox:pre.inbox})}
   const R=async()=>{c.r=await api("GET","/api/collections/receipts/records/"+c.rid);c.items=await all("checklist_items",`receipt="${c.rid}"`,"sort");return c.r};
   const ok=()=>c.r&&["in_progress","pending_approval","nonconformity"].includes(c.r.status);
   tunnel({title:"Приёмка материала",okLast:"ЗАВЕРШИТЬ ПРИЁМКУ",c,exitAsk:"Выйти? Созданная приёмка останется в «Открытых приёмках».",steps:[
-   {t:"УПД",sub:"PDF или фото УПД (можно несколько листов) — прочитаю номер, поставщика, материалы и количество. Нет документа — впишите номер сами или «Дальше».",
-    html:()=>`<div>${tunFiles("tuu","📄 PDF / фото из галереи",true,true)}</div>
+   {t:"УПД",sub:"Вставьте таблицу от DeepSeek — или PDF / фото УПД (прочитаю сам). Нет документа — впишите номер сами или «Дальше».",
+    html:()=>`<div class="card" style="padding:10px;border:2px solid #6366f1" id="tuds"><b>📋 Таблица от DeepSeek</b> <span class="muted">— УПД № | Поставщик | Материал | Количество | Ед. изм.</span>
+      <textarea id="tudt" rows="3" placeholder="Вставьте сюда ответ DeepSeek" style="margin-top:6px;width:100%"></textarea>
+      <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn sm acc" id="tudgo">✔ Разобрать</button><button type="button" class="btn sm" id="tudcp">📋 Скопировать запрос для DeepSeek</button><button type="button" class="btn sm" id="tuded">✏ Запрос</button></div>
+      <div id="tudr" class="muted" style="margin-top:6px">${c.dsInfo?esc(c.dsInfo):""}</div><div id="tudp" hidden style="margin-top:6px"><textarea id="tudpt" rows="6" style="width:100%"></textarea><button type="button" class="btn sm acc" id="tudps" style="margin-top:4px">Сохранить запрос</button> <button type="button" class="btn sm" id="tudp0">Как было</button></div></div>
+     <div style="margin-top:10px">${tunFiles("tuu","📄 PDF / фото из галереи",true,true)}</div>
      <div id="turb" style="margin-top:8px"></div><div id="turs" class="muted" style="margin-top:6px"></div><div id="turc">${updReadCard(c)}</div>
      <label class="f" style="margin-top:12px">Номер УПД</label><input id="tu" value="${esc(c.num||"")}" autocomplete="off" placeholder="прочитается из документа или впишите">
      <div class="card" style="padding:8px;margin-top:10px"><b>📑 Спецификация к УПД (Excel)</b> <span class="muted">— много позиций? Возьму их из спецификации: точные наименования и количество</span>
@@ -3167,7 +3211,18 @@ async function tunRecv(pre){await sugFresh(["supplier","sender","vehicle","ship_
         try{const best=await specRows(f);c.spec=best;const tot=best.rows.reduce((s,r)=>s+(num(r.qty)||0),0);c.specInfo=`Спецификация${best.spec_no?" № "+best.spec_no:""}: ${best.rows.length} позиций (${f.name})`;if(i)i.textContent=c.specInfo;
           const mm=$("#turm",box);if(mm&&!matEdRead(mm).length){c.mats=best.rows.map(r=>({name:r.name,qty:r.qty,unit:r.unit}));mm.innerHTML=matEdHtml(c.mats,"turme");matEdBind(mm,()=>c.mats,v=>c.mats=v);c.specTaken=true;toast("Материалы — из спецификации: "+c.mats.length,"ok")}
           spPaint()}catch(er){if(i)i.textContent="";toast("Спецификация: "+er.message,"err")}};spPaint()}
-      tunFileBind(box,"tuu",c.upd,()=>{c.urDone=false;const pdf=c.upd.some(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name||""));if(pdf)go();else rb()});rb()},
+      tunFileBind(box,"tuu",c.upd,()=>{c.urDone=false;const pdf=c.upd.some(f=>/pdf/i.test(f.type)||/\.pdf$/i.test(f.name||""));if(pdf)go();else rb()});rb();
+      // 1.9.86: таблица от DeepSeek — вставил → разобрал: номер, поставщик, материалы; несколько УПД — очередь приёмок
+      const dsTake=()=>{const G=dsParse($("#tudt",box).value);const o=$("#tudr",box);if(!G.length){if(o)o.innerHTML=`<span style="color:#b91c1c">Не разобрал — нужна строка: УПД № | Поставщик | Материал | Количество | Ед. изм.</span>`;return}
+        const g=G[0];c.num=g.upd;c.sup=g.sup;if(dsDate(g.date))c.updDate=dsDate(g.date);c.mats=g.items.map(x=>({name:x.name,qty:x.qty,unit:x.unit}));c.urDone=true;c.ds=true;
+        c.ur={id:"",number:g.upd,supplier:g.sup,date:c.updDate||"",items:g.items,ds:1};c.updId="";const cc=$("#turc",box);if(cc)cc.innerHTML=updReadCard(c);
+        RCPQ=G.slice(1);c.dsInfo=`✔ УПД № ${g.upd} · ${g.sup} · ${g.items.length} поз.`+(RCPQ.length?` — ещё ${RCPQ.length} УПД в очереди: ${RCPQ.map(x=>"№ "+x.upd).join(", ")} (после этой приёмки — следующая)`:"");
+        const nn=$("#tu",box);if(nn)nn.value=g.upd;const mm=$("#turm",box);if(mm){mm.innerHTML=matEdHtml(c.mats,"turme");matEdBind(mm,()=>c.mats,v=>c.mats=v)}if(o)o.innerHTML=`<b style="color:#047857">${esc(c.dsInfo)}</b>`;rb()};
+      $("#tudgo",box).onclick=dsTake;$("#tudt",box).addEventListener("paste",()=>setTimeout(dsTake,50));
+      $("#tudcp",box).onclick=async()=>{const t=await dsPrompt();try{await navigator.clipboard.writeText(t);toast("Запрос скопирован — вставьте в DeepSeek вместе с фото УПД","ok")}catch(_){const a=$("#tudpt",box);$("#tudp",box).hidden=false;a.value=t;a.select();toast("Скопируйте запрос из поля","ok")}};
+      $("#tuded",box).onclick=async()=>{const p=$("#tudp",box);p.hidden=!p.hidden;if(!p.hidden)$("#tudpt",box).value=await dsPrompt()};
+      $("#tudps",box).onclick=async()=>{try{DS_PROMPT=(await api("POST","/api/vs/dsprompt",{prompt:$("#tudpt",box).value.trim()})).prompt;toast("Запрос сохранён — для всех","ok");$("#tudp",box).hidden=true}catch(er){toast(er.message,"err")}};
+      $("#tudp0",box).onclick=()=>{$("#tudpt",box).value=DS_PROMPT0}},
     read:(b)=>{c.num=$("#tu",b).value.trim();const mm=$("#turm",b);if(mm)c.mats=matEdRead(mm)},
     save:async()=>{if(c.upd.length&&!c.urDone&&!c.reading&&!c.num)await c.readNow();/* номер не вписан — сначала читаем документ */if(c.reading)throw new Error("Подождите — УПД ещё читается.");const nn=document.querySelector("#tun #tu");if(nn&&!c.num)c.num=nn.value.trim()},skip:false},
    {t:"Поставщик и машина",html:()=>`<label class="f">Поставщик</label><input id="ts" data-sug="supplier" data-chips value="${esc(c.sup||"")}">
@@ -3216,8 +3271,10 @@ async function tunRecv(pre){await sugFresh(["supplier","sender","vehicle","ship_
       (req.length?`<div class="banner yellow">Не отмечены обязательные пункты чек-листа: ${req.map(i=>esc(i.title)).join("; ")}<small>Вернитесь назад или завершите позже в карточке приёмки.</small></div>`:"")+(c.r.status!=="in_progress"?`<div class="banner yellow">Статус приёмки: ${esc((T.rst[c.r.status]||[c.r.status])[0])} — завершить можно после решения.</div>`:"")},
     check:()=>c.r.status!=="in_progress"?"Приёмку пока нельзя завершить — откройте её карточку.":(c.items||[]).some(i=>i.required&&!i.done)?"Сначала отметьте обязательные пункты чек-листа.":""}],
    done:async()=>{await api("POST","/api/vs/receipt/complete",{receipt:c.rid});await load(["receipts"]);
-     toast("Приёмка завершена"+(!c.flag||!c.cargoN?" · 🔔 не забудьте: "+[!c.cargoN?"фото груза":"",!c.flag?"место выгрузки":""].filter(Boolean).join(", "):""),"ok");location.hash="#/receipt/"+c.rid},
-   onExit:()=>{if(c.rid)location.hash="#/receipt/"+c.rid}})}
+     toast("Приёмка завершена"+(!c.flag||!c.cargoN?" · 🔔 не забудьте: "+[!c.cargoN?"фото груза":"",!c.flag?"место выгрузки":""].filter(Boolean).join(", "):""),"ok");
+     if(RCPQ.length){const g=RCPQ.shift();toast("Следующий УПД № "+g.upd+(RCPQ.length?" (ещё "+RCPQ.length+")":""),"ok");setTimeout(()=>tunRecv({ur:{id:"",number:g.upd,supplier:g.sup,date:dsDate(g.date),items:g.items,ds:1}}),300);return}
+     location.hash="#/receipt/"+c.rid},
+   onExit:()=>{if(RCPQ.length){toast("Очередь УПД из таблицы сброшена ("+RCPQ.length+")");RCPQ=[]}if(c.rid)location.hash="#/receipt/"+c.rid}})}
 
 /* ----- 4) Утро: таблицы за сегодня → незавершённое → напоминания ----- */
 const mornKey=()=>"vs_morning_"+(S.user&&S.user.id)+"_"+new Date().toLocaleDateString("ru-RU");
