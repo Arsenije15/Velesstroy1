@@ -55,6 +55,7 @@ function saveConfig(app, b) {
 function run(app, what) {
   if (["files", "check", "daily", "restoretest", "push", "all"].indexOf(what) < 0) throw new BadRequestError("Неизвестная команда.");
   const P = paths(app);
-  $os.cmd("sh", "-c", 'VS_DATA="$1" VS_STATE="$2" nohup bash "$3" "$4" >/dev/null 2>&1 &', "sh", P.data, P.state, P.script, what).run();
+  const w = what === "files" ? "filesfull" : what;   // 1.9.88: кнопка «Файлы сейчас» — полная сверка (по таймеру каждые 10 мин — только новые)
+  $os.cmd("sh", "-c", 'VS_DATA="$1" VS_STATE="$2" nohup bash "$3" "$4" >/dev/null 2>&1 &', "sh", P.data, P.state, P.script, w).run();
 }
 module.exports = { paths, status, saveConfig, run, readEnv };

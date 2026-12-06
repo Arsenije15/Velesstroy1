@@ -3,7 +3,10 @@
 #   База:   копию делает САМ сервер (VACUUM INTO) 3 раза в день (12:00, 16:00, 21:00 МСК) и по кнопке; этот скрипт только отправляет
 #           готовые файлы. К рабочей базе скрипт НЕ прикасается (чужое соединение может повредить служебные файлы базы).
 #           Хранится: папка snap — 48 часов, hourly — 14 дней, по дню — 30 дней.
-#   Файлы:  фото, PDF, сканы (pb_data/storage) — каждые 10 минут; из копии ничего не удаляется.
+#   Файлы:  фото, PDF, сканы (pb_data/storage) — каждые 10 минут только НОВЫЕ (за последние часы), ночью — полная сверка; из копии ничего не удаляется.
+#   1.9.88: облако берёт деньги за каждый запрос. Раньше каждые 10 минут на КАЖДЫЙ файл шёл отдельный запрос (время изменения) и
+#           на каждую старую копию базы — тоже; теперь: новые файлы без списка облака, сверка по размеру (файлы в программе не меняются),
+#           уборка старых копий и полная сверка — раз в ночь, одним списком (время загрузки с сервера, без запроса на каждый файл).
 #   Ночью:  копия дня в облако (30 дней) и на Яндекс Диск (14 дней) + файлы на Яндекс Диск.
 # Команды: push | files | daily | check | restoretest | all
 set -uo pipefail
@@ -71,40 +74,47 @@ cmd_push(){   # отправить готовые копии базы, сдел�
       if [ -z "$(rc lsf "s3:$S3_BUCKET/hourly" --include "data-$h*.db.gz" 2>/dev/null)" ]; then
         rc copyto "$f.gz" "s3:$S3_BUCKET/hourly/$b.gz" && rc copyto "$f.json" "s3:$S3_BUCKET/hourly/$b.json" || ok=0
       fi
-      rm -f "$f" "$f.gz" "$f.json"; last=$b; n=$((n+1))
+      rm -f "$f" "$f.gz" "$f.json"; last=$b; n=$((n+1)); echo "snap/$b.gz" > "$STATE/last_push"   # 1.9.88: проверке не нужно спрашивать облако
     else ok=0; log push "ERR не отправлено $b — повторю"; fi
   done
-  rc delete "s3:$S3_BUCKET/snap" --min-age 48h >/dev/null 2>&1 || true
-  rc delete "s3:$S3_BUCKET/hourly" --min-age 14d >/dev/null 2>&1 || true
   if [ "$ok" = 1 ]; then [ -n "$last" ] && { setst db ok "Последняя копия базы: $last" "{\"newest\": \"$last\", \"pending\": 0}"; log push "ok $n → $last"; }
   else setst db err "Копии базы не уходят в облако (ждут отправки: $(ls "$SNAP"/data-*.db 2>/dev/null | wc -l))"; return 1; fi
 }
 
-cmd_files(){
+cmd_files(){   # $1 = full — полная сверка (ночью); без аргумента — только новые файлы
   need_s3 || { setst files err "Ключи облака не заданы"; return 1; }
   [ -d "$DATA/storage" ] || mkdir -p "$DATA/storage"
-  local n out; n=$(find "$DATA/storage" -type f 2>/dev/null | wc -l)
-  if out=$(rc copy "$DATA/storage" "s3:$S3_BUCKET/files" --transfers 4 2>&1); then
+  local n out fl; n=$(find "$DATA/storage" -type f 2>/dev/null | wc -l)
+  if [ "${1:-}" = "full" ]; then fl=(--fast-list --size-only)                                   # один список облака на 1000 файлов
+  else fl=(--max-age "${FILES_WINDOW:-6h}" --no-traverse --size-only); fi                      # только файлы последних часов
+  if out=$(rc copy "$DATA/storage" "s3:$S3_BUCKET/files" "${fl[@]}" --transfers 4 2>&1); then
     setst files ok "Файлов: $n" "{\"count\": $n}"; log files "ok $n"
   else setst files err "$(echo "$out" | tail -n 2 | tr '\n"' ' _' | cut -c1-300)"; log files "ERR $out"; return 1; fi
+}
+
+cmd_clean(){   # 1.9.88: уборка старых копий раз в ночь, по времени загрузки (без запроса на каждый файл)
+  need_s3 || return 1
+  rc delete "s3:$S3_BUCKET/snap" --min-age 48h --use-server-modtime --fast-list >/dev/null 2>&1 || true
+  rc delete "s3:$S3_BUCKET/hourly" --min-age 14d --use-server-modtime --fast-list >/dev/null 2>&1 || true
+  rc delete "s3:$S3_BUCKET/daily" --min-age 30d --use-server-modtime --fast-list >/dev/null 2>&1 || true
 }
 
 cmd_daily(){   # копия дня = самая новая копия базы (не трогая рабочую базу)
   need_s3 || { setst daily err "Ключи облака не заданы"; return 1; }
   local nw name T out sz; nw=$(newest)
   [ -n "$nw" ] || { setst daily err "В облаке ещё нет ни одной копии базы"; return 1; }
+  echo "$nw" > "$STATE/last_push"   # раз в ночь сверяем запись с облаком
   name="${nw#*/}"; T=$(mktemp -d)   # имя = момент базы в копии (без изменений — та же копия обновляется)
   if ! out=$(rc copyto "s3:$S3_BUCKET/$nw" "$T/$name" 2>&1); then setst daily err "Не скачалась копия: $(echo "$out" | tail -n1 | cut -c1-200)"; rm -rf "$T"; return 1; fi
   sz=$(stat -c %s "$T/$name")
   rc copyto "s3:$S3_BUCKET/${nw%.gz}.json" "$T/$name.json" >/dev/null 2>&1 || true
   if out=$(rc copyto "$T/$name" "s3:$S3_BUCKET/daily/$name" 2>&1); then
     [ -f "$T/$name.json" ] && rc copyto "$T/$name.json" "s3:$S3_BUCKET/daily/${name%.gz}.json" >/dev/null 2>&1
-    rc delete "s3:$S3_BUCKET/daily" --min-age 30d >/dev/null 2>&1 || true
     setst daily ok "$name (из ${nw#*/})" "{\"size\": $sz}"; log daily "ok $name ← $nw"
   else setst daily err "Не удалось отправить копию дня"; log daily "ERR $out"; fi
   if [ -n "$YD_USER" ]; then
     local o1 o2
-    if o1=$(rc copyto "$T/$name" "yd:VELESSTROY-backup/daily/$name" 2>&1) && o2=$(rc copy "$DATA/storage" "yd:VELESSTROY-backup/files" --transfers 2 2>&1); then
+    if o1=$(rc copyto "$T/$name" "yd:VELESSTROY-backup/daily/$name" 2>&1) && o2=$(rc copy "$DATA/storage" "yd:VELESSTROY-backup/files" --size-only --transfers 2 2>&1); then
       rc delete "yd:VELESSTROY-backup/daily" --min-age 14d >/dev/null 2>&1 || true
       setst ydisk ok "Яндекс Диск: база $name + файлы" "{\"size\": $sz}"
     else setst ydisk err "Яндекс Диск: $(echo "${o1:-} ${o2:-}" | tail -n 2 | tr '\n"' ' _' | cut -c1-300)"; log daily "ERR yd ${o1:-} ${o2:-}"; fi
@@ -114,7 +124,9 @@ cmd_daily(){   # копия дня = самая новая копия базы (
 
 cmd_check(){   # успевают ли копии за изменениями базы (только время файлов — базу не открываем)
   need_s3 || { setst db err "Ключи облака не заданы"; return 1; }
-  local nw res; nw=$(newest)
+  # 1.9.88: самая новая отправленная копия — из записи на сервере (раньше каждые 10 минут — список облака); облако спрашиваем, только если записи нет
+  local nw res; nw=$(cat "$STATE/last_push" 2>/dev/null)
+  if [ -z "$nw" ]; then nw=$(newest); [ -n "$nw" ] && echo "$nw" > "$STATE/last_push"; fi
   res=$(python3 - "$DATA/data.db" "${nw#*/}" "$(ls "$SNAP"/data-*.db 2>/dev/null | wc -l)" <<'PY'
 import os, sys, json, calendar, time
 db, nw, pend = sys.argv[1], sys.argv[2], int(sys.argv[3])
@@ -161,10 +173,11 @@ PY
 case "${1:-all}" in
   push) cmd_push ;;
   files) cmd_files; cmd_push; cmd_check ;;
-  daily) cmd_daily ;;
+  daily) cmd_daily; cmd_clean; cmd_files full ;;   # 1.9.88: ночью — уборка старых копий и полная сверка файлов
+  filesfull) cmd_files full; cmd_push; cmd_check ;;
   check) cmd_check ;;
   restoretest) cmd_restoretest ;;
   conf) exit 0 ;;   # 1.9.46 (Litestream) — больше не нужно
-  all) cmd_files; cmd_push; cmd_check; cmd_daily; cmd_restoretest ;;
+  all) cmd_files full; cmd_push; cmd_check; cmd_daily; cmd_restoretest ;;
   *) echo "backup.sh push|files|daily|check|restoretest|all"; exit 2 ;;
 esac
