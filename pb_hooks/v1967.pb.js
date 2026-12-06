@@ -20,6 +20,7 @@ routerAdd("POST", "/api/vs/mz/zay/create", (e) => {
   const L = require(`${__hooks}/lib.js`); const a = require(`${__hooks}/lib1967.js`).vmAuth(e);
   const out = require(`${__hooks}/lib1967.js`).create($app, a, L, e.requestInfo().body || {});
   try { const d = require(`${__hooks}/lib1975.js`).mzToOmts($app, a, out.request); if (d) out.omts = d; } catch (err) { console.log("mz→omts: " + err); }   // 1.9.75: сразу в барабан ОМТС
+  try { require(`${__hooks}/lib1989.js`).orderSms($app, e, a, out.request); } catch (err) { console.log("sms order: " + err); }   // 1.9.89
   return e.json(200, out);
 }, $apis.requireAuth("users"));
 routerAdd("GET", "/api/vs/mz/zay/list", (e) => {

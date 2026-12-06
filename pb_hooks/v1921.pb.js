@@ -82,6 +82,7 @@ routerAdd("POST", "/api/vs/request/contact", (e) => {
     c.set("phone", ph); $app.save(c);
   }
   L.log($app, a, "request_contact", "requests", r.id, "Заявка № " + r.getString("number") + ": телефон " + (ph || "—") + (until ? ", забрать до " + until.split("-").reverse().join(".") : ""));
+  if (ph) { try { require(`${__hooks}/lib1989.js`).orderSms($app, e, a, r.id); } catch (err) { console.log("sms order: " + err); } }   // 1.9.89: впервые вписали телефон — SMS заказчику (один раз)
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 

@@ -70,6 +70,7 @@ routerAdd("POST", "/api/vs/request/create", (e) => {
     X.ovrSave(L, tx, g, r, "requests", r.id, "заявка № " + number + " создана");
     out = { request: r.id };
   });
+  try { require(`${__hooks}/lib1989.js`).orderSms($app, e, a, out.request); } catch (err) { console.log("sms order: " + err); }   // 1.9.89: SMS заказчику (если включено)
   return e.json(200, out);
 }, $apis.requireAuth("users"));
 
@@ -270,6 +271,8 @@ routerAdd("POST", "/api/vs/request/shipment/action", (e) => {
   const g = X.guard(L, a, b);
   const act = L.str(b.action);
   let out = { ok: true };
+  const P9 = require(`${__hooks}/lib1989.js`);
+  const codeMsg = act === "deliver" ? P9.verify($app, L.str(b.shipment), b.code) : "";   // 1.9.89: код получателя (запрет с обходом руководителя)
   $app.runInTransaction((tx) => {
     const s = tx.findRecordById("request_shipments", L.str(b.shipment));
     const reqIds = X.shipRequests(s);
@@ -299,8 +302,9 @@ routerAdd("POST", "/api/vs/request/shipment/action", (e) => {
       });
       s.set("status", "sent"); s.set("sent_at", L.fmt(now)); s.set("reservation_ids", resv);
       if (L.authId(a)) s.set("sent_by", a.id);
+      if (P9.cfg($app).code_on) { s.set("pickup_code", P9.newCode()); s.set("pickup_tries", 0); s.set("pickup_on", true); }   // 1.9.89: код получателя — знает только получатель
       tx.save(s);
-      L.log(tx, a, "shipment_send", "requests", r.id, head + "ОТПРАВЛЕНО" + (names.length ? "; заняты: " + names.join(", ") : ""), { shipment: s.id, requests: reqIds });
+      L.log(tx, a, "shipment_send", "requests", r.id, head + "ОТПРАВЛЕНО" + (names.length ? "; заняты: " + names.join(", ") : "") + (s.getBool("pickup_on") ? "; 🔑 выдан код получателя" : ""), { shipment: s.id, requests: reqIds });
       X.ovrSave(L, tx, g, s, "requests", r.id, "отгрузка " + s.getString("vehicle") + " отправлена");
     } else if (act === "deliver" || act === "cancel") {
       if (act === "deliver" && st !== "sent") throw new BadRequestError("Доставку можно отметить только у отправленной отгрузки.");
@@ -322,6 +326,7 @@ routerAdd("POST", "/api/vs/request/shipment/action", (e) => {
         if (nv > it.getFloat("qty_ordered") + 1e-9) X.deny(g, "Заявка № " + rq.getString("number") + ", «" + it.getString("material") + "»: будет выдано " + String(nv).replace(".", ",") + " при заказе " + String(it.getFloat("qty_ordered")).replace(".", ",") + " " + it.getString("unit"));
         todo.push({ it: it, rq: rq, q: q, nv: nv });
       });
+      if (act === "deliver" && codeMsg) X.deny(g, codeMsg);   // 1.9.89
       X.check(g);
       todo.forEach((t) => {
         const old = t.it.getFloat("qty_issued");
@@ -340,12 +345,15 @@ routerAdd("POST", "/api/vs/request/shipment/action", (e) => {
       });
       s.set("status", act === "deliver" ? "delivered" : "cancelled");
       if (act === "deliver") { s.set("delivered_at", L.fmt(new Date())); if (L.authId(a)) s.set("delivered_by", a.id); if (todo.length) s.set("issue_done", true); }
+      const rcv = L.str(b.received_name).trim().slice(0, 200);
+      if (act === "deliver" && s.getBool("pickup_on")) { s.set("received_via", codeMsg ? "override" : "code"); s.set("received_name", rcv); }   // 1.9.89
       tx.save(s);
-      L.log(tx, a, "shipment_" + act, "requests", r.id, head + (act === "deliver" ? "ДОСТАВЛЕНО, техника и люди освобождены" + (todo.length ? "; выдача записана по " + todo.length + " поз." : "") : "отгрузка отменена"), { shipment: s.id, requests: reqIds });
+      L.log(tx, a, "shipment_" + act, "requests", r.id, head + (act === "deliver" ? "ДОСТАВЛЕНО" + (s.getBool("pickup_on") ? (codeMsg ? " без кода получателя (обход)" : " по коду получателя") : "") + (rcv ? ", принял «" + rcv + "»" : "") + ", техника и люди освобождены" + (todo.length ? "; выдача записана по " + todo.length + " поз." : "") : "отгрузка отменена"), { shipment: s.id, requests: reqIds });
       X.ovrSave(L, tx, g, s, "requests", r.id, "отгрузка " + s.getString("vehicle") + " доставлена, выдача сверх заказа");
       out = { ok: true, issued: todo.length };
     } else throw new BadRequestError("Неизвестное действие.");
   });
+  if (act === "send") { try { out.sms = P9.codeSms($app, a, L.str(b.shipment)).map((x) => ({ phone: x.phone, ok: x.ok, error: x.error })); } catch (err) { console.log("sms code: " + err); } }   // 1.9.89
   return e.json(200, out);
 }, $apis.requireAuth("users"));
 

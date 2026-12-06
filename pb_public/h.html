@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Ваши заявки — ВЕЛЕССТРОЙ</title>
+<style>
+/* 1.9.89: история заявок заказчика по ссылке из SMS — без входа */
+:root{--bg:#eef1f4;--card:#fff;--ink:#14181f;--mut:#5b6472;--line:#d9dee5;--acc:#f2b705;--g:#15803d;--gbg:#dcfce7;--b:#1d4ed8;--bbg:#dbeafe;--y:#a16207;--ybg:#fef3c7;--r:#b91c1c;--rbg:#fee2e2}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#181e26;--ink:#e8edf3;--mut:#9aa5b4;--line:#2a3340;--gbg:#123321;--bbg:#132544;--ybg:#3a2c0b;--rbg:#3b1414}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#14181f;color:#fff;padding:14px 16px;border-bottom:4px solid var(--acc)}header b{letter-spacing:.06em}header div{color:#c9d1db;font-size:13px}
+main{max-width:760px;margin:0 auto;padding:14px 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px}
+h1{font-size:22px;margin:2px 0 6px}h2{font-size:18px;margin:0 0 4px}
+.mut{color:var(--mut);font-size:14px}.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:800;font-size:13px}
+.p-open{background:var(--bbg);color:var(--b)}.p-closed{background:var(--gbg);color:var(--g)}.p-x{background:var(--line);color:var(--mut)}
+.kpi{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}.kpi div{flex:1;min-width:120px;background:var(--bg);border-radius:10px;padding:10px}.kpi b{display:block;font-size:26px}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px}th{text-align:left;font-size:12px;text-transform:uppercase;color:var(--mut);padding:6px 4px}
+td{padding:7px 4px;border-top:1px solid var(--line);vertical-align:top}td.q{text-align:right;white-space:nowrap}
+.left{background:var(--ybg);color:var(--y);font-weight:700}.done{color:var(--g);font-weight:700}
+.sh{margin-top:8px;font-size:14px}.sh div{padding:4px 0;border-top:1px dashed var(--line)}
+input{width:100%;font-size:17px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+.err{text-align:center;padding:40px 10px}.err b{font-size:20px;display:block;margin-bottom:8px}
+footer{font-size:12px;color:var(--mut);text-align:center;margin-top:16px}
+</style></head><body>
+<header><b>ВЕЛЕССТРОЙ</b><div>Ваши заявки на материал — что заказано и что уже выдано</div></header>
+<main id="m"><div class="card mut">Загрузка…</div></main>
+<script>
+const T=(new URLSearchParams(location.search).get("t")||location.hash.slice(1)||"").replace(/[^A-Za-z0-9]/g,"");
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const q=v=>String(Math.round((+v||0)*1000)/1000).replace(".",",");
+const D=s=>{if(!s)return null;const d=new Date(String(s).replace(" ","T"));return isNaN(d)?null:d};
+const dmy=s=>{const d=D(s);return d?d.toLocaleDateString("ru-RU"):""};
+const dt=s=>{const d=D(s);return d?d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):""};
+const RS={open:["В РАБОТЕ","p-open"],closed:["ЗАКРЫТА","p-closed"]};
+const SS={preparing:"готовится",sent:"в пути",delivered:"доставлено"};
+let DATA=null;
+async function load(){
+  if(!T){document.getElementById("m").innerHTML='<div class="card err"><b>Нет ссылки</b>Откройте ссылку из SMS полностью.</div>';return}
+  try{const r=await fetch("/api/vs/pub/hist/"+encodeURIComponent(T),{cache:"no-store"});
+    if(r.status===404){document.getElementById("m").innerHTML='<div class="card err"><b>Ссылка не найдена</b>Обратитесь к складу.</div>';return}
+    if(!r.ok)throw new Error("Сервер ответил "+r.status);DATA=await r.json();paint()}
+  catch(e){document.getElementById("m").innerHTML=`<div class="card err"><b>Нет связи с сервером</b>${esc(e.message)}</div>`}}
+function paint(){const d=DATA,f=(document.getElementById("hq")||{}).value||"";const fl=f.trim().toLowerCase();
+  const R=d.requests.filter(r=>!fl||(r.number+" "+r.object+" "+r.items.map(i=>i.material).join(" ")).toLowerCase().includes(fl));
+  const pos=d.requests.reduce((s,r)=>s+r.items.length,0),wait=d.requests.reduce((s,r)=>s+r.items.filter(i=>r.status==="open"&&i.issued<i.ordered-1e-9).length,0);
+  const html=`<div class="card"><h1>Ваши заявки</h1><div class="mut">${esc(d.who)}${d.who?" · ":""}телефон ${esc(d.phone)}</div>
+    <div class="kpi"><div><b>${d.requests.length}</b>заявок</div><div><b>${pos}</b>позиций</div><div><b>${wait}</b>ещё не выдано</div></div>
+    <div style="margin-top:10px"><input id="hq" placeholder="Найти: № заявки или материал" value="${esc(f)}" autocomplete="off"></div></div>
+   ${R.map(r=>{const s=RS[r.status]||[String(r.status||"").toUpperCase(),"p-x"];
+     return `<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><h2>Заявка № ${esc(r.number)}</h2><div class="mut">${dmy(r.date)}${r.object?" · "+esc(r.object):""}${r.recipient?" · "+esc(r.recipient):""}</div></div><span class="pill ${s[1]}">${esc(s[0])}</span></div>
+      <table><tr><th>Материал</th><th style="text-align:right">Заказано</th><th style="text-align:right">Выдано</th><th style="text-align:right">Осталось</th></tr>
+      ${r.items.map(i=>{const left=Math.max(0,Math.round((i.ordered-i.issued)*1000)/1000);return `<tr><td>${esc(i.material)}</td><td class="q">${q(i.ordered)} ${esc(i.unit)}</td><td class="q">${q(i.issued)}</td><td class="q ${left>0&&r.status==="open"?"left":"done"}">${left>0?q(left):"✓"}</td></tr>`}).join("")}</table>
+      ${r.ships.length?`<div class="sh">${r.ships.map(x=>`<div>🚚 ${esc(x.vehicle)} — ${esc(SS[x.status]||x.status)}${x.delivered_at?" "+dt(x.delivered_at):x.sent_at?" с "+dt(x.sent_at):""}${x.received_name?" · принял "+esc(x.received_name):""}</div>`).join("")}</div>`:""}</div>`}).join("")||'<div class="card mut">Ничего не найдено.</div>'}
+   <footer>Обновлено ${dt(d.now)}</footer>`;
+  const a=document.activeElement&&document.activeElement.id;document.getElementById("m").innerHTML=html;
+  const i=document.getElementById("hq");i.oninput=()=>{clearTimeout(i._t);i._t=setTimeout(paint,250)};if(a==="hq"){i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
+load();
+</script></body></html>

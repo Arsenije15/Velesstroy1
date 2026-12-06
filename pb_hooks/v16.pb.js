@@ -18,11 +18,12 @@ routerAdd("POST", "/api/vs/share/create", (e) => {
     const exp = new Date(Date.now() + hours * 3600000);
     rec.set("token", token); rec.set("shipment", s.id); rec.set("expires_at", L.fmt(exp)); rec.set("revoked", false);
     rec.set("note", L.str(b.note).slice(0, 300)); rec.set("views", 0);
+    const kind = L.str(b.kind) === "driver" ? "driver" : ""; rec.set("kind", kind);   // 1.9.89: ссылка водителю — приёмка по коду получателя
     if (L.authId(a)) rec.set("created_by", a.id);
     tx.save(rec);
-    L.log(tx, a, "share_create", "requests", r.id, "Ссылка для получателя: отгрузка " + s.getString("vehicle") + " (заявка № " + r.getString("number") + "), действует до " + L.fmt(exp).slice(0, 16) +
+    L.log(tx, a, "share_create", "requests", r.id, (kind === "driver" ? "🚚 Ссылка для водителя" : "Ссылка для получателя") + ": отгрузка " + s.getString("vehicle") + " (заявка № " + r.getString("number") + "), действует до " + L.fmt(exp).slice(0, 16) +
       (L.str(b.note) ? " — " + L.str(b.note) : ""), { link: rec.id });
-    out = { id: rec.id, token: token, expires_at: L.fmt(exp) };
+    out = { id: rec.id, token: token, expires_at: L.fmt(exp), kind: kind };
   });
   return e.json(200, out);
 }, $apis.requireAuth("users"));
@@ -62,8 +63,13 @@ routerAdd("GET", "/api/vs/pub/ship/{token}", (e) => {
     lines: X.jsonArr(s, "lines").map((l) => ({ number: l.number, material: l.material, qty: l.qty, unit: l.unit })),
     steps: X.jsonArr(s, "steps").map((x) => ({ name: x.name, at: x.at })),
     resources: res, photos: photos, note: s.getString("note"),
-    link: { expires_at: link.getString("expires_at"), note: link.getString("note") },
+    link: { expires_at: link.getString("expires_at"), note: link.getString("note"), kind: link.getString("kind") },
     now: L.fmt(new Date()),
+    // 1.9.89: получатель видит код (пока груз в пути); водитель — только поле для кода
+    pickup: s.getBool("pickup_on") ? (link.getString("kind") === "driver"
+      ? { need: s.getString("status") === "sent", locked: s.getInt("pickup_tries") >= require(`${__hooks}/lib1989.js`).TRIES }
+      : { code: s.getString("status") === "sent" ? s.getString("pickup_code") : "" }) : null,
+    received_name: s.getString("received_name"), received_via: s.getString("received_via"),
   });
 });
 routerAdd("GET", "/api/vs/pub/ship/{token}/photo/{id}", (e) => {

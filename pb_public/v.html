@@ -20,6 +20,11 @@ table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-top:1px soli
 #big{position:fixed;inset:0;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;z-index:9}#big img{max-width:100%;max-height:100%}
 .err{text-align:center;padding:40px 10px}.err b{font-size:20px;display:block;margin-bottom:8px}
 footer{font-size:12px;color:var(--mut);text-align:center;margin-top:16px}
+/* 1.9.89: код получателя */
+.code{font-size:44px;font-weight:800;letter-spacing:10px;margin:6px 0}.pick{border:2px solid var(--acc)}
+.pick input{width:100%;font-size:22px;padding:12px;border:1px solid var(--line);border-radius:10px;margin:4px 0 10px;background:var(--card);color:var(--ink)}
+.pick button{width:100%;font-size:19px;font-weight:800;padding:14px;border:0;border-radius:10px;background:var(--g);color:#fff}.pick button:disabled{opacity:.6}
+.msg{padding:10px;border-radius:8px;margin-top:8px;font-weight:600}.msg.bad{background:var(--rbg);color:var(--r)}.msg.ok{background:var(--gbg);color:var(--g)}
 </style></head><body>
 <header><b>ВЕЛЕССТРОЙ</b><div>Отгрузка материала — обновляется автоматически</div></header>
 <main id="m"><div class="card mut">Загрузка…</div></main>
@@ -40,7 +45,19 @@ async function load(){
     if(!r.ok)throw new Error("Сервер ответил "+r.status);
     render(await r.json())}catch(e){const f=document.getElementById("upd");if(f)f.textContent="Нет связи — повтор через 15 с ("+e.message+")";else show(`<div class="card err"><b>Нет связи с сервером</b>Повтор через 15 секунд…</div>`)}
 }
-function show(h){document.getElementById("m").innerHTML=h}
+function show(h){const c=document.getElementById("rcc"),n=document.getElementById("rcn"),a=document.activeElement&&document.activeElement.id;const keep=c?{c:c.value,n:n.value,a}:null;
+  document.getElementById("m").innerHTML=h;
+  if(keep){const c2=document.getElementById("rcc"),n2=document.getElementById("rcn");if(c2){c2.value=keep.c;n2.value=keep.n;if(keep.a==="rcc")c2.focus();if(keep.a==="rcn")n2.focus()}}   // автообновление не стирает набранный код
+  const f=document.getElementById("rcf");if(f)f.onsubmit=receive}
+// 1.9.89: приёмка по коду получателя на телефоне водителя
+async function receive(ev){ev.preventDefault();const b=document.getElementById("rcb"),m=document.getElementById("rcm");
+  const code=document.getElementById("rcc").value.trim(),name=document.getElementById("rcn").value.trim();
+  if(!code){m.className="msg bad";m.textContent="Введите код получателя.";return}if(name.length<2){m.className="msg bad";m.textContent="Напишите, кто принял груз (фамилия).";return}
+  b.disabled=true;m.className="msg";m.textContent="Проверяю…";
+  try{const r=await fetch("/api/vs/pub/ship/"+encodeURIComponent(T)+"/receive",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code,name})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||("Ошибка "+r.status));
+    document.getElementById("rcc").value="";m.className="msg ok";m.textContent="✓ Груз принят — склад уже видит «Доставлено».";setTimeout(load,800)}
+  catch(e){m.className="msg bad";m.textContent=e.message;b.disabled=false}}
 function render(d){
   const nums=d.requests.map(r=>r.number).join(", "),obj=[...new Set(d.requests.map(r=>r.object).filter(Boolean))].join(", ");
   const eta=d.status==="sent"&&d.sent_at?new Date(D(d.sent_at).getTime()+(+d.hours||0)*3600000):null;
@@ -53,7 +70,14 @@ function render(d){
      ${eta?`<b>Ожидается</b><span>около ${tm(eta.toISOString())}</span>`:""}
      ${d.delivered_at?`<b>Доставлено</b><span>${dt(d.delivered_at)}</span>`:""}
      ${d.resources.length?`<b>С собой</b><span>${d.resources.map(x=>esc(x.name)).join(", ")}</span>`:""}</div>
-    ${d.note?`<div class="mut" style="margin-top:8px">${esc(d.note)}</div>`:""}</div>
+    ${d.note?`<div class="mut" style="margin-top:8px">${esc(d.note)}</div>`:""}
+    ${d.received_name?`<div style="margin-top:8px"><b>Принял:</b> ${esc(d.received_name)}${d.received_via==="code"?" (по коду получателя)":""}</div>`:""}</div>
+   ${d.pickup&&d.pickup.code?`<div class="card pick" id="rcode"><b>🔑 Код получения груза</b><div class="code">${esc(d.pickup.code)}</div><div class="mut">Назовите или введите этот код, когда будете принимать груз. <b>Водителю заранее не сообщайте и эту ссылку ему не пересылайте.</b></div></div>`:""}
+   ${d.link&&d.link.kind==="driver"&&d.pickup&&d.pickup.need?(d.pickup.locked?`<div class="card pick"><b>🔑 Код заблокирован</b><div class="mut">5 раз введён неверный код. Позвоните на склад — доставку подтвердит руководитель.</div></div>`:
+     `<form class="card pick" id="rcf"><b>🔑 Приёмка груза по коду получателя</b><div class="mut" style="margin:4px 0 8px">Дайте телефон человеку, который принимает груз: он вводит свой код. Водитель кода не знает.</div>
+      <label for="rcc">Код получателя</label><input id="rcc" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="4 цифры">
+      <label for="rcn">Кто принял (фамилия)</label><input id="rcn" autocomplete="name">
+      <button id="rcb" type="submit">ПРИНЯТЬ ГРУЗ</button><div id="rcm" aria-live="polite"></div></form>`):""}
    ${d.steps.length?`<h2>Этапы</h2><div class="card">${d.steps.map(s=>`<div class="step ${s.at?"done":""}"><span class="dot">${s.at?"✓":""}</span><span class="n" style="flex:1">${esc(s.name)}</span><span class="mut">${s.at?tm(s.at):""}</span></div>`).join("")}</div>`:""}
    ${d.lines.length?`<h2>На машине</h2><div class="card"><table>${d.lines.map(l=>`<tr><td>${esc(l.material)}<div class="mut">заявка № ${esc(l.number)}</div></td><td class="q">${q(l.qty)} ${esc(l.unit)}</td></tr>`).join("")}</table></div>`:""}
    ${d.photos.length?`<h2>Фото погрузки (${d.photos.length})</h2><div class="card"><div class="ph">${d.photos.map(p=>`<img loading="lazy" alt="Фото ${dt(p.at)}" src="/api/vs/pub/ship/${encodeURIComponent(T)}/photo/${p.id}">`).join("")}</div></div>`:""}

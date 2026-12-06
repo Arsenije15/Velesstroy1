@@ -1896,6 +1896,8 @@ function shipCard(sh,curId,files,ft,WS){const ss=SHS[sh.status];const rs=jarr(sh
     ${rs.length?`<div style="margin-top:6px"><b>С собой:</b> ${rs.map(x=>esc(resName(x))).join(", ")}</div>`:""}
     ${ln.length?`<div style="margin-top:6px"><b>На машине (${ln.length} поз.)</b>${ln.map(l=>`<div class="line ${l.request===curId?"mine":""}"><span class="grow" style="flex:1">№ ${esc(l.number)} · ${esc(l.material)}</span><b>${fmtQ(l.qty)} ${esc(l.unit)}</b></div>`).join("")}</div>`:""}
     ${sh.issue_done?`<div class="pill g" style="margin-top:6px">ВЫДАЧА ЗАПИСАНА В ЗАЯВКИ</div>`:""}
+    ${sh.pickup_on?`<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap;align-items:center" data-pkc="${sh.id}"><span class="pill ${sh.status==="sent"?"y":sh.received_via==="override"?"o":"g"}">🔑 ${sh.status==="sent"?"ПРИЁМКА ПО КОДУ ПОЛУЧАТЕЛЯ":sh.received_via==="override"?"ПРИНЯТО БЕЗ КОДА (ОБХОД)":sh.status==="delivered"?"ПРИНЯТО ПО КОДУ":"КОД ПОЛУЧАТЕЛЯ"}</span>${sh.received_name?`<span class="muted">принял: ${esc(sh.received_name)}</span>`:""}
+      ${WS&&sh.status==="sent"&&can.manage()&&!S.user.scope?`<button class="btn sm noprint" data-shcode="${sh.id}">🔑 Показать код</button><button class="btn sm noprint" data-shsms="${sh.id}">📱 Код по SMS</button>`:""}</div>`:""}
     ${st.length?`<div class="steps"><b>Этапы</b>${st.map((x,i)=>`<label class="step ${x.at?"done":""}"><input type="checkbox" data-stp="${sh.id}" data-i="${i}" ${x.at?"checked":""} ${WS&&live?"":"disabled"} aria-label="${esc(x.name)}">
       <span class="t" style="flex:1">${esc(x.name)}</span><span class="muted">${x.at?tm(x.at)+" · "+esc(x.by_name||""):""}</span></label>`).join("")}</div>`:""}
     ${WS&&live?`<button class="btn sm noprint" data-sta="${sh.id}" style="margin-top:6px">＋ Этап</button>`:""}
@@ -1906,7 +1908,7 @@ function shipCard(sh,curId,files,ft,WS){const ss=SHS[sh.status];const rs=jarr(sh
     ${IPs.length?`<div class="muted" style="font-size:13px;margin-top:6px">📷 Фото позиций на этой машине (${IPs.length})</div>`+itemPhStrip(IPs,ft,f=>{const l=ln.find(x=>x.item===f.item)||{};return "№ "+(l.number||"")+" · "+String(l.material||"").slice(0,40)}):""}
     ${ln.length&&sh.status!=="cancelled"?`<div class="row noprint" style="margin-top:8px"><button class="btn sm acc" data-shplan="${sh.id}">🗺 План погрузки${ln.some(l=>l.place||l.load)?"":" — заполнить"}</button></div>`:""}
     ${WS&&sh.status!=="cancelled"?`<div class="row noprint" style="margin-top:8px"><button class="btn sm" data-shx="pass" data-sh="${sh.id}">🛡 Пропуск для охраны</button>
-      ${live?`<button class="btn sm" data-shx="share" data-sh="${sh.id}">🔗 Ссылка получателю</button>`:""}<button class="btn sm" data-shx="strop" data-sh="${sh.id}">📋 Задача</button>${live||(sh.status==="delivered"&&can.manage())?`<button class="btn sm" data-shx="edit" data-sh="${sh.id}">✏ Изменить</button>`:""}</div>`:""}
+      ${live?`<button class="btn sm" data-shx="share" data-sh="${sh.id}">🔗 Ссылка получателю</button><button class="btn sm" data-shx="drv" data-sh="${sh.id}">🚚 Ссылка водителю</button>`:""}<button class="btn sm" data-shx="strop" data-sh="${sh.id}">📋 Задача</button>${live||(sh.status==="delivered"&&can.manage())?`<button class="btn sm" data-shx="edit" data-sh="${sh.id}">✏ Изменить</button>`:""}</div>`:""}
     ${WS&&sh.status!=="cancelled"&&others.length?`<div class="muted noprint" style="margin-top:8px" data-shpto="${sh.id}">📷 Фото этой машины попадёт в каждую заявку: № ${shipNums(sh).map(esc).join(", ")} — у каждой в «фото груза»</div>`:""}
     ${WS&&sh.status!=="cancelled"?`<div class="row noprint" style="margin-top:10px">
       <label class="btn acc sm">📷 Фото${live?" погрузки":""}<input type="file" accept="image/*" capture="environment" data-shp="${sh.id}" hidden></label>
@@ -1925,8 +1927,13 @@ function bindShip(curId,refresh){
       await api("POST","/api/vs/shipment/step",{shipment:b.dataset.sta,add:v});closeModal();await refresh()},"Этап добавлен")}));
   document.querySelectorAll("[data-shplan]").forEach(b=>b.onclick=()=>{const sh=shOf(b.dataset.shplan);if(sh)shipPlan(sh,refresh)});
   document.querySelectorAll("[data-shx]").forEach(b=>b.onclick=()=>{const sh=shOf(b.dataset.sh);if(!sh)return;const a=b.dataset.shx;
-    if(a==="pass")passForm(sh);else if(a==="share")shareForm(sh);else if(a==="edit")shipEditForm(sh,refresh);else stNew(sh)});
+    if(a==="pass")passForm(sh);else if(a==="share")shareForm(sh);else if(a==="drv")shareForm(sh,"driver");else if(a==="edit")shipEditForm(sh,refresh);else stNew(sh)});
   document.querySelectorAll("[data-shdel]").forEach(b=>b.onclick=()=>{const sh=shOf(b.dataset.shdel);if(sh)shipDelete(sh,refresh)});
+  // 1.9.89: 🔑 код получателя — показать (руководитель, запись в журнале) / отправить по SMS ещё раз
+  document.querySelectorAll("[data-shcode]").forEach(b=>b.onclick=()=>act(b,async()=>{const j=await api("GET","/api/vs/shipment/code?id="+encodeURIComponent(b.dataset.shcode));
+    modal(`<h3>🔑 Код получателя</h3><div style="font-size:44px;font-weight:800;letter-spacing:8px;margin:10px 0" id="pcv">${esc(j.code)}</div><div class="muted">Скажите его только получателю. Водителю — нет.${j.locked?" <b style='color:var(--r)'>Код заблокирован (5 неверных попыток) — «Доставлено» только с обходом.</b>":j.tries?" Неверных попыток: "+j.tries+".":""}</div><div class="muted" style="font-size:13px;margin-top:6px">Просмотр кода записан в журнал.</div><div class="row" style="margin-top:12px"><button class="btn" data-close>Закрыть</button></div>`)}));
+  document.querySelectorAll("[data-shsms]").forEach(b=>b.onclick=()=>{if(!confirm("Отправить код получателю по SMS ещё раз? Это платно (≈8 ₽)."))return;
+    act(b,async()=>{const j=await api("POST","/api/vs/shipment/code/sms",{shipment:b.dataset.shsms});if(!j.sent)throw new Error("Не отправлено: "+j.results.map(x=>x.phone+" — "+x.error).join("; "));return j},"Код отправлен по SMS")});
   document.querySelectorAll("[data-sha]").forEach(b=>b.onclick=()=>{const a=b.dataset.sha,sh=shOf(b.dataset.sh);
     if(a==="deliver")return deliverForm(sh,refresh);
     if(a==="cancel"&&!confirm("Отменить отгрузку?"))return;
@@ -1979,11 +1986,14 @@ async function deliverForm(sh,done){
   modal(`<h3>Доставлено — ${esc(sh.vehicle)}</h3><div class="muted">Техника и люди освободятся.</div>
    ${done1?`<div class="banner green" style="font-size:14px;margin-top:8px">Выдача по этой машине уже записана в заявки при погрузке — второй раз не прибавится.</div>`:ln.length?`<label class="row" style="margin-top:10px;font-weight:700"><input type="checkbox" id="dlAll" checked> Записать выдачу в заявки</label><div id="dlRows">${rows}</div>
     <div class="muted">Количество прибавится к уже выданному. Больше заказанного — только с обходом руководителя.</div>`:`<div class="muted" style="margin-top:8px">В отгрузке нет позиций — выдачу вносите в заявке.</div>`}
+   ${sh.pickup_on?`<div class="card" style="margin-top:10px;border:2px solid var(--acc)"><b>🔑 Код получателя</b><div class="muted">Код знает только получатель (SMS или его ссылка). Попросите человека, который принимает груз, назвать код. Водитель кода не знает.</div>
+    <div class="g2x"><div><label class="f" for="dlc">Код *</label><input id="dlc" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="4 цифры"></div><div><label class="f" for="dln">Кто принял</label><input id="dln" placeholder="фамилия"></div></div></div>`:""}
    <div class="row" style="margin-top:14px"><button class="btn g grow" id="mok">ДОСТАВЛЕНО</button><button class="btn" data-close>Отмена</button></div>`,
   box=>{const all_=$("#dlAll",box);if(all_)all_.onchange=()=>{$("#dlRows",box).style.opacity=all_.checked?1:.4};
     $("#mok",box).onclick=e=>act(e.target,async()=>{const issue=[];
       if(all_&&all_.checked)ln.forEach((l,i)=>{const c=$(`[data-dl="${i}"]`,box);if(c&&c.checked&&!c.disabled){const q=num($(`[data-dq="${i}"]`,box).value);if(q>0)issue.push({item:l.item,qty:q})}});
-      const j=await api("POST","/api/vs/request/shipment/action",{shipment:sh.id,action:"deliver",issue});closeModal();await done();return j},"Доставлено")});
+      const pc=$("#dlc",box),pn=$("#dln",box);
+      const j=await api("POST","/api/vs/request/shipment/action",Object.assign({shipment:sh.id,action:"deliver",issue},pc?{code:pc.value.trim(),received_name:pn.value.trim()}:{}));closeModal();await done();return j},"Доставлено")});
 }
 // Подготовить отгрузку: позиции из одной или нескольких заявок, свои этапы, техника и люди
 async function shipmentForm(reqId,done,pre){
@@ -2876,8 +2886,8 @@ function langBind(root){const R=()=>{const b=$("#langbox");if(b){b.innerHTML=lan
   const go=root.querySelector("#lgo");if(go)go.onclick=()=>{const v=root.querySelector("#lfree").value.trim();if(!v)return;const tl=LANG.l;
     window.open(`https://translate.yandex.ru/?source_lang=${to()?"ru":tl}&target_lang=${to()?tl:"ru"}&text=${encodeURIComponent(v)}`,"_blank","noopener")}}
 /* --- страницы: «Инструменты» (калькулятор + переводчик) в основном складе, «Переводчик» у Монтажа --- */
-async function vTools(id,changed){if(role()===""||S.user.scope)return vHome();if(changed&&($("#calcbox")||$("#langbox")))return;setTimeout(()=>{const b=$("#tlAi");if(b)b.onclick=()=>aiSettings()},0);const tab=id==="lang"?"lang":"calc";
-  $("#main").innerHTML=`<h1>🧰 Инструменты</h1><div class="tabs" style="margin-bottom:10px"><button class="${tab==="calc"?"on":""}" data-tt="calc">🧮 Калькулятор металлопроката</button><button class="${tab==="lang"?"on":""}" data-tt="lang">🗣 Переводчик</button><button class="btn" id="tlSpd" style="margin-left:6px">⏱ Скорость</button>${can.admin()?'<button class="btn cmdb" id="tlAi" style="margin-left:6px">🤖 AI-помощник (Yandex)</button>':""}</div>
+async function vTools(id,changed){if(role()===""||S.user.scope)return vHome();if(changed&&($("#calcbox")||$("#langbox")))return;setTimeout(()=>{const b=$("#tlAi");if(b)b.onclick=()=>aiSettings();const b2=$("#tlSms");if(b2)b2.onclick=()=>smsSettings()},0);const tab=id==="lang"?"lang":"calc";
+  $("#main").innerHTML=`<h1>🧰 Инструменты</h1><div class="tabs" style="margin-bottom:10px"><button class="${tab==="calc"?"on":""}" data-tt="calc">🧮 Калькулятор металлопроката</button><button class="${tab==="lang"?"on":""}" data-tt="lang">🗣 Переводчик</button><button class="btn" id="tlSpd" style="margin-left:6px">⏱ Скорость</button>${can.admin()?'<button class="btn cmdb" id="tlAi" style="margin-left:6px">🤖 AI-помощник (Yandex)</button><button class="btn" id="tlSms" style="margin-left:6px">📱 SMS и код получателя</button>':""}</div>
    <div class="card" id="${tab==="calc"?"calcbox":"langbox"}">${tab==="calc"?calcHtml():langHtml()}</div>`;
   document.querySelectorAll("[data-tt]").forEach(b=>b.onclick=()=>{location.hash="#/tools/"+b.dataset.tt});
   {const sp=$("#tlSpd");if(sp)sp.onclick=spdShow}
@@ -3708,28 +3718,28 @@ function printPass(p){
 
 // Ссылка для получателя: видит только эту отгрузку, ссылка истекает
 const shareUrl=t=>location.origin+"/v.html?t="+t;
-async function shareForm(sh){
+async function shareForm(sh,kind){kind=kind==="driver"?"driver":"";const DR=kind==="driver";   // 1.9.89: 🚚 ссылка водителю — приёмка по коду получателя
   let links=[];try{links=await all("share_links",`shipment="${sh.id}"`,"-created")}catch(_){}
   const now=new Date();const o=shipObj(sh);
   const st=l=>l.revoked?["ОТКЛЮЧЕНА","r"]:pd(l.expires_at)<now?["ИСТЕКЛА","gr"]:["ДЕЙСТВУЕТ","g"];
-  modal(`<h3>🔗 Ссылка для получателя</h3><div class="muted">Человек по ссылке видит <b>только эту отгрузку</b> (${esc(sh.vehicle)}): этапы, позиции, фото. Без входа. После срока ссылка не открывается.</div>
+  modal(`<h3>${DR?"🚚 Ссылка для водителя":"🔗 Ссылка для получателя"}</h3><div class="muted">${DR?`Водитель видит <b>только эту машину</b> (${esc(sh.vehicle)}): позиции и этапы. <b>Кода он не видит.</b> На месте человек получателя вводит код на телефоне водителя — груз сразу «Доставлено», выдача записывается в заявки.`:`Человек по ссылке видит <b>только эту отгрузку</b> (${esc(sh.vehicle)}): этапы, позиции, фото. Без входа. После срока ссылка не открывается.${sh.pickup_on||sh.status==="preparing"?" <b>Если включён код получателя — по этой ссылке виден код: водителю её не пересылайте.</b>":""}`}</div>
    <label class="f">Сколько действует</label><div class="row" id="shh">${[[2,"2 часа"],[24,"24 часа"],[72,"3 дня"]].map((x,i)=>`<label class="btn sm"><input type="radio" name="shh" value="${x[0]}" ${i===1?"checked":""}> ${x[1]}</label>`).join("")}</div>
    <label class="f">Для кого (необязательно)</label><input id="shn" data-sug="share_note" placeholder="например: прораб Марина">
    <div class="row" style="margin-top:12px"><button class="btn p grow" id="mok">СОЗДАТЬ ССЫЛКУ</button><button class="btn" data-close>Закрыть</button></div>
    <div id="shout"></div>
-   ${links.length?`<h3 style="margin-top:16px">Ссылки этой отгрузки</h3>${links.map(l=>{const s=st(l);return `<div class="line"><div style="flex:1;min-width:0"><span class="pill ${s[1]}">${s[0]}</span> до ${dt(l.expires_at)}${l.note?" · "+esc(l.note):""}
+   ${links.length?`<h3 style="margin-top:16px">Ссылки этой отгрузки</h3>${links.map(l=>{const s=st(l);return `<div class="line"><div style="flex:1;min-width:0"><span class="pill ${s[1]}">${s[0]}</span> ${l.kind==="driver"?"🚚 водителю":"получателю"} · до ${dt(l.expires_at)}${l.note?" · "+esc(l.note):""}
      <div class="muted">открыли ${l.views||0} раз${l.last_view?" · последний "+dt(l.last_view):""}</div></div>${s[0]==="ДЕЙСТВУЕТ"?`<button class="btn sm" data-shc="${esc(l.token)}">Копия</button><button class="btn sm" data-shr="${l.id}">Отключить</button>`:""}</div>`}).join("")}`:""}`,
   box=>{sugAttach(box);
-    const out=(url,exp)=>{const msg=`Отгрузка ${sh.vehicle}${o.nums.length?" (заявка № "+o.nums.join(", ")+")":""} — смотреть вживую: ${url}`;
+    const out=(url,exp)=>{const msg=`Отгрузка ${sh.vehicle}${o.nums.length?" (заявка № "+o.nums.join(", ")+")":""} — ${DR?"ссылка для водителя (приёмка по коду получателя)":"смотреть вживую"}: ${url}`;
       $("#shout",box).innerHTML=`<div class="banner" style="margin-top:10px;word-break:break-all"><b>Ссылка готова</b> (до ${dt(exp)})<div style="margin:6px 0"><input id="shu" readonly value="${esc(url)}"></div>
        <div class="row"><button class="btn acc sm" id="shcp">📋 Копировать</button><a class="btn sm" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent("Отгрузка "+sh.vehicle+" — смотреть вживую")}">Telegram</a>
        <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">WhatsApp</a>${navigator.share?`<button class="btn sm" id="shsh">📤 Ещё…</button>`:""}<a class="btn sm" target="_blank" rel="noopener" href="${esc(url)}">Открыть</a></div></div>`;
       $("#shcp",box).onclick=()=>copyText(url);const ss=$("#shsh",box);if(ss)ss.onclick=()=>navigator.share({title:"Отгрузка",text:msg}).catch(()=>{})};
     $("#mok",box).onclick=e=>act(e.target,async()=>{const h=+box.querySelector("[name=shh]:checked").value;
-      const j=await api("POST","/api/vs/share/create",{shipment:sh.id,hours:h,note:$("#shn",box).value.trim()});out(shareUrl(j.token),j.expires_at);e.target.textContent="СОЗДАТЬ ЕЩЁ ОДНУ"},"Ссылка создана");
+      const j=await api("POST","/api/vs/share/create",{shipment:sh.id,hours:h,note:$("#shn",box).value.trim(),kind});out(shareUrl(j.token),j.expires_at);e.target.textContent="СОЗДАТЬ ЕЩЁ ОДНУ"},"Ссылка создана");
     box.querySelectorAll("[data-shc]").forEach(b=>b.onclick=()=>copyText(shareUrl(b.dataset.shc)));
     box.querySelectorAll("[data-shr]").forEach(b=>b.onclick=()=>{if(!confirm("Отключить ссылку? Получатель больше не сможет её открыть."))return;
-      act(b,async()=>{await api("POST","/api/vs/share/revoke",{link:b.dataset.shr});shareForm(sh)},"Ссылка отключена")});
+      act(b,async()=>{await api("POST","/api/vs/share/revoke",{link:b.dataset.shr});shareForm(sh,kind)},"Ссылка отключена")});
   });
 }
 async function copyText(t){try{await navigator.clipboard.writeText(t)}catch(_){const a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity=0;document.body.appendChild(a);a.select();try{document.execCommand("copy")}catch(_){}a.remove()}toast("Скопировано","ok")}
@@ -4481,14 +4491,16 @@ async function reqMsg(r,items){let ph=r.phone||"";
   modal(`<h3>✉ Сообщение заявителю — заявка № ${esc(r.number)}</h3><div class="muted">Сколько осталось по позициям и до какого числа забрать. Отправьте через MAX, WhatsApp, Telegram или SMS.</div>
    <div class="g2x"><div><label class="f" for="mph">Телефон получателя${r.recipient?` (${esc(r.recipient)})`:""}</label><input id="mph" type="tel" value="${esc(ph)}" placeholder="+7 900 123-45-67"></div><div><label class="f" for="mun">Забрать до</label><input id="mun" type="date" value="${def}"></div></div>
    <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" id="mlk" style="width:22px;height:22px"> добавить ссылку с фото позиций (без входа, 30 дней)</label>
+   <label class="row" style="gap:8px;margin-top:4px"><input type="checkbox" id="mhl" style="width:22px;height:22px"> добавить ссылку «все ваши заявки» — история заказов этого телефона (без входа)</label>
    <label class="f" for="mtx">Текст (можно поправить)</label><textarea id="mtx" rows="10"></textarea>
    <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap">${MOB&&navigator.share?`<button class="btn p" id="msh">📤 Отправить (MAX и др.)</button>`:`<button class="btn p" id="mmx" title="Текст скопируется, откроется MAX Web — выберите чат и вставьте (Ctrl+V)">💬 MAX</button>`}<button class="btn" id="mcp">📋 Скопировать</button><a class="btn" id="mwa" target="_blank" rel="noopener">💬 WhatsApp</a><a class="btn" id="mtg" target="_blank" rel="noopener">✈ Telegram</a><a class="btn" id="msm">✉ SMS</a><button class="btn" data-close>Закрыть</button></div>
    <div class="muted" id="mst" style="margin-top:6px"></div>`,box=>{let link="";const tx=$("#mtx",box);let edited=false;tx.oninput=()=>{edited=true;links()};
-    const build=()=>{if(edited)return;tx.value=reqMsgText(r,items,$("#mun",box).value,link).text;links()};
+    let hlink="";const build=()=>{if(edited)return;tx.value=reqMsgText(r,items,$("#mun",box).value,link).text+(hlink?"\nВсе ваши заявки и что выдано: "+hlink:"");links()};
     const links=()=>{const d=phDigits($("#mph",box).value),t=encodeURIComponent(tx.value);$("#mwa",box).href=d?`https://wa.me/${d}?text=${t}`:`https://wa.me/?text=${t}`;$("#mtg",box).href=`https://t.me/share/url?url=${encodeURIComponent(link||" ")}&text=${t}`;$("#msm",box).href=`sms:${d?"+"+d:""}?body=${t}`};
     const save=async()=>{const p=$("#mph",box).value.trim(),u=$("#mun",box).value;if(p===(r.phone||"")&&u===(r.pickup_until||""))return;await api("POST","/api/vs/request/contact",{request:r.id,phone:p,pickup_until:u});r.phone=p;r.pickup_until=u;$("#mst",box).textContent="✔ Телефон и срок сохранены в заявке"};
     $("#mun",box).onchange=()=>{build()};$("#mph",box).oninput=links;
     $("#mlk",box).onchange=e=>act(null,async()=>{if(e.target.checked&&!link){const j=await api("POST","/api/vs/req/share",{requests:[r.id],title:"Заявка № "+r.number});link=location.origin+j.url}if(!e.target.checked)link="";build()});
+    $("#mhl",box).onchange=e=>act(null,async()=>{if(e.target.checked&&!hlink){const j=await api("POST","/api/vs/hist/link",{request:r.id,phone:$("#mph",box).value.trim()});hlink=location.origin+j.path}if(!e.target.checked)hlink="";edited=false;build()});   // 1.9.89
     const sent=async()=>{try{await save()}catch(er){toast(er.message,"err")}};
     $("#mcp",box).onclick=async()=>{try{await navigator.clipboard.writeText(tx.value)}catch(_){tx.select();document.execCommand("copy")}toast("Текст скопирован","ok");sent()};
     const sh=$("#msh",box);if(sh)sh.onclick=()=>{sent();navigator.share({title:"Заявка № "+r.number,text:tx.value}).catch(()=>{})};
@@ -6860,6 +6872,38 @@ async function aiSettings(){let st={};try{st=await api("GET","/api/vs/ai/status"
      box.querySelectorAll("[data-aimm]").forEach(a=>a.onclick=ev=>{ev.preventDefault();$("#aim",box).value=a.dataset.aimm})});
    {const l=$("#ailes",box);if(l)l.onclick=e=>act(e.target,()=>aiLessons())}
    const off=$("#aioff",box);if(off)off.onclick=()=>{if(!confirm("Отключить помощника и удалить ключ с сервера?"))return;act(off,async()=>{await api("POST","/api/vs/ai/config",{off:true});S.ai=null;closeModal()},"Помощник отключён")}})}
+// 1.9.89: 📱 SMS (SMS.ru) и 🔑 код получателя — настройки (администратор); ключ только на сервере, сюда не возвращается
+const SMS_RUB=8;   // ≈ одна SMS с бесплатным именем отправителя: МТС 6 ₽, Мегафон 8 ₽, Билайн 8,80 ₽ (SMS.ru, декабрь 2026)
+const smsParts=t=>{t=String(t||"");const n=t.length;if(!n)return 0;if(/^[\x20-\x7E\n\r]*$/.test(t))return n<=160?1:Math.ceil(n/153);return n<=70?1:Math.ceil(n/67)};
+async function smsSettings(){let st={};try{st=await api("GET","/api/vs/sms/status")}catch(e){toast(e.message,"err");return}
+  const ex=(tpl,v)=>String(tpl||"").replace(/\{([^{}]{1,20})\}/g,(m,k)=>v[k]!==undefined?v[k]:m).replace(/\s+/g," ").trim();
+  const exO=t=>ex(t,{"номер":"7112","позиций":"3","материалы":"Арматура А500С Ø12; Сетка 50×50","ссылка":String(st.base||location.origin).replace(/\/+$/,"")+"/h/aB3dE5gH7k","объект":"Корпус 2"});
+  const exC=t=>ex(t,{"номер":"7112","код":"4821","машина":"КАМАЗ А123ВС","объект":"Корпус 2"});
+  const cnt=t=>{const p=smsParts(t);return t.length+" знаков · "+p+" SMS · ≈"+p*SMS_RUB+" ₽ за отправку"};
+  modal(`<h3>📱 SMS и 🔑 код получателя</h3>
+   <div class="muted">SMS платные: ≈6–9 ₽ за каждые 70 русских букв (SMS.ru, бесплатное имя отправителя). Своё имя отправителя — 2000–3000 ₽ в месяц у каждого оператора: оставьте поле пустым. Бесплатно: код виден по ссылке получателя и руководителю («🔑 Показать код»).</div>
+   <div class="banner ${st.on?"green":"yellow"}" style="margin-top:8px" id="smst">${st.on?`SMS подключены · ключ ${esc(st.key)}${st.from?" · имя "+esc(st.from):" · бесплатное имя"}`:"SMS не подключены — код получателя работает и без них"}<br>В этом месяце: ${st.month.count} SMS (${st.month.parts} шт. по 70 букв)${st.cap?" · лимит "+st.cap:" · без лимита"}</div>
+   <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="smc" ${st.code_on?"checked":""} style="width:22px;height:22px"> <b>🔑 Код получателя при отправке машины</b></label>
+   <div class="muted" style="font-size:13px">«Доставлено» — только с кодом: человек получателя вводит его на телефоне водителя («🚚 Ссылка водителю») или называет кладовщику. Без кода — обход руководителя с объяснением. После ${st.tries||5} неверных попыток код блокируется.</div>
+   <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" id="sms1" ${st.sms_code?"checked":""} style="width:22px;height:22px"> 📱 Отправлять код получателю по SMS (телефон из заявки)</label>
+   <label class="f" for="smt1">Текст SMS с кодом</label><textarea id="smt1" rows="2">${esc(st.tpl_code)}</textarea><div class="muted" style="font-size:13px" id="smn1"></div>
+   <label class="row" style="gap:8px;margin-top:8px"><input type="checkbox" id="sms2" ${st.sms_order?"checked":""} style="width:22px;height:22px"> 📱 SMS заказчику при новой заявке — ссылка на все его заявки и что выдано</label>
+   <label class="f" for="smt2">Текст SMS заказчику</label><textarea id="smt2" rows="2">${esc(st.tpl_order)}</textarea><div class="muted" style="font-size:13px" id="smn2"></div>
+   <div class="muted" style="font-size:13px">Можно вставлять: {номер} {код} {машина} {объект} {позиций} {материалы} {ссылка}. Каждые 70 букв — ещё одна платная SMS.</div>
+   <div class="g2x"><div><label class="f" for="smcap">Лимит SMS в месяц (0 — без лимита)</label><input id="smcap" inputmode="numeric" value="${esc(st.cap)}"></div><div><label class="f" for="smb">Адрес программы для ссылок</label><input id="smb" value="${esc(st.base||location.origin)}"></div></div>
+   <label class="f" for="smk">Ключ api_id SMS.ru</label><input id="smk" type="password" autocomplete="new-password" placeholder="${st.key?"сохранён "+esc(st.key)+" — оставьте пустым, чтобы не менять":"вставьте api_id из кабинета SMS.ru"}">
+   <label class="f" for="smf">Имя отправителя (необязательно, платно)</label><input id="smf" value="${esc(st.from||"")}" placeholder="пусто — бесплатное имя">
+   ${st.on?`<div class="row" style="margin-top:8px;gap:6px"><input id="smtp" type="tel" placeholder="+7 900 … — проверочная SMS (≈${SMS_RUB} ₽)" style="flex:1"><button class="btn" id="smtst">✉ Проверить</button></div>`:""}
+   <div id="smres" style="margin-top:8px"></div>
+   <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn p grow" id="smsv">💾 Сохранить</button>${st.on?`<button class="btn" id="smbal">💰 Баланс</button><button class="btn" id="smoff">Отключить SMS</button>`:""}<button class="btn" data-close>Закрыть</button></div>
+   ${st.log&&st.log.length?`<h3 style="margin-top:14px">Последние SMS</h3><div style="max-height:240px;overflow:auto"><table class="tbl" id="smlog"><tr><th>Когда</th><th>Кому</th><th>Текст</th><th>Итог</th></tr>${st.log.map(x=>`<tr><td style="white-space:nowrap">${dt(x.at)}</td><td>${esc(x.phone)}</td><td>${esc(x.text)}</td><td>${x.status==="sent"?"✓ "+x.parts+" SMS":`<span style="color:var(--r)">${esc(x.error||x.status)}</span>`}</td></tr>`).join("")}</table></div>`:""}`,box=>{
+   const upd=()=>{const c=exC($("#smt1",box).value),o=exO($("#smt2",box).value);$("#smn1",box).textContent="Пример: «"+c+"» — "+cnt(c);$("#smn2",box).textContent="Пример: «"+o+"» — "+cnt(o)};
+   $("#smt1",box).oninput=upd;$("#smt2",box).oninput=upd;upd();
+   $("#smsv",box).onclick=e=>act(e.target,async()=>{const r=await api("POST","/api/vs/sms/config",{key:$("#smk",box).value.trim(),from:$("#smf",box).value.trim(),code_on:$("#smc",box).checked,sms_code:$("#sms1",box).checked,sms_order:$("#sms2",box).checked,cap:$("#smcap",box).value.trim(),base:$("#smb",box).value.trim(),tpl_code:$("#smt1",box).value,tpl_order:$("#smt2",box).value});
+     $("#smk",box).value="";$("#smres",box).innerHTML=`<div class="banner green">Сохранено${r.on?" · ключ "+esc(r.key):""} · код получателя ${r.code_on?"включён":"выключен"}</div>`},"Сохранено");
+   const bl=$("#smbal",box);if(bl)bl.onclick=e=>act(e.target,async()=>{const r=await api("GET","/api/vs/sms/balance");$("#smres",box).innerHTML=`<div class="banner">💰 Баланс SMS.ru: <b>${fmtQ(r.balance)} ₽</b> — примерно на ${Math.floor(r.balance/SMS_RUB)} SMS</div>`});
+   const ts=$("#smtst",box);if(ts)ts.onclick=e=>act(e.target,async()=>{const r=await api("POST","/api/vs/sms/test",{phone:$("#smtp",box).value.trim()});$("#smres",box).innerHTML=`<div class="banner green">✓ Отправлено на ${esc(r.phone)} — в этом месяце ${r.month.count} SMS</div>`});
+   const of=$("#smoff",box);if(of)of.onclick=()=>{if(!confirm("Отключить SMS и удалить ключ с сервера?"))return;act(of,async()=>{await api("POST","/api/vs/sms/config",{off:true});closeModal()},"SMS отключены")}})}
 // «📦 Сколько пришло» — приёмка + УПД СКК за период, итог по единицам, Excel
 async function arrShow(q,days){const j=await api("GET",`/api/vs/arrivals?q=${encodeURIComponent(q)}&days=${days||90}`);
   modal(`<h3>📦 Пришло «${esc(j.query)}» за ${j.days} дн.</h3>
