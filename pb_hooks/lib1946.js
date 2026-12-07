@@ -19,7 +19,9 @@ function status(app) {
   const conf = !!(E.S3_KEY && E.S3_SECRET && E.S3_BUCKET);
   const now = Date.now(), age = (k) => { const x = S[k]; return x && x.last_ok ? (now - Date.parse(x.last_ok)) / 60000 : Infinity; };
   const alarm = [];
-  if (!conf) alarm.push("Копия в облако не настроена — при поломке сервера данные можно потерять.");
+  let off = false; try { $os.stat(P.state + "/cloud.off"); off = true; } catch (_) {}   // 1.9.91: выключено в программе — не тревога
+  if (off) {}
+  else if (!conf) alarm.push("Копия в облако не настроена — при поломке сервера данные можно потерять.");
   else {
     // 1.9.54: копия базы 3 раза в день (12, 16, 21 МСК) — самый длинный перерыв 21:00 → 12:00 = 15 ч
     if (age("db") > 16 * 60) alarm.push("Копия базы не подтверждена " + (isFinite(age("db")) ? (age("db") >= 120 ? Math.round(age("db") / 60) + " ч" : Math.round(age("db")) + " мин") : "ни разу") + (S.db && !S.db.ok ? ": " + S.db.msg : ""));
@@ -29,7 +31,7 @@ function status(app) {
     if (S.restore && !S.restore.ok) alarm.push("Проверка восстановления не прошла: " + S.restore.msg);
   }
   let log = ""; try { log = toString($os.readFile(P.state + "/backup.log")).split("\n").slice(-30).join("\n"); } catch (_) {}
-  return { configured: conf, bucket: E.S3_BUCKET || "", endpoint: E.S3_ENDPOINT || "", key: mask(E.S3_KEY), has_secret: !!E.S3_SECRET, yd_user: E.YD_USER || "", has_yd_pass: !!E.YD_PASS,
+  return { off, configured: conf, bucket: E.S3_BUCKET || "", endpoint: E.S3_ENDPOINT || "", key: mask(E.S3_KEY), has_secret: !!E.S3_SECRET, yd_user: E.YD_USER || "", has_yd_pass: !!E.YD_PASS,
     status: S, alarm, log };
 }
 function saveConfig(app, b) {

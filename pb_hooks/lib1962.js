@@ -14,6 +14,7 @@ function status(app) { const c = readCfg(app); return { on: !!(c.YC_KEY && c.YC_
 // один запрос к модели (OpenAI-совместимый API Yandex AI Studio)
 function call(app, body, path) {
   const c = readCfg(app); if (!c.YC_KEY || !c.YC_FOLDER) throw new BadRequestError("🤖 Помощник не подключён: «Инструменты» → «AI-помощник (Yandex)».");
+  const C = require(`${__hooks}/lib1991.js`); if (body) C.check(app);   // 1.9.91: дневной лимит в рублях
   const bases = c.YC_BASE ? [c.YC_BASE] : BASES; let last = "";
   for (let i = 0; i < bases.length; i++) {
     for (const auth of ["Bearer " + c.YC_KEY, "Api-Key " + c.YC_KEY]) {
@@ -26,7 +27,8 @@ function call(app, body, path) {
       if (r.statusCode === 404) { last = "адрес не найден: " + bases[i]; break; }
       if (r.statusCode >= 400) throw new BadRequestError("🤖 Yandex ответил ошибкой " + r.statusCode + ": " + ((j && j.error && (j.error.message || JSON.stringify(j.error))) || toString(r.body)).toString().slice(0, 300));
       if (!c.YC_BASE || c.YC_AUTH !== auth.split(" ")[0]) { c.YC_BASE = bases[i]; c.YC_AUTH = auth.split(" ")[0]; try { writeCfg(app, c); } catch (_) {} }
-      return j || {};
+      j = j || {}; if (body) { try { const x = C.account(app, body, j); j._rub = x.rub; j._tok = x.tok; } catch (_) {} }   // 1.9.91: цена запроса
+      return j;
     }
   }
   throw new BadRequestError("🤖 Не получилось связаться с Yandex: " + last);
@@ -221,9 +223,10 @@ const SYS = "Ты — помощник склада ВЕЛЕССТРОЙ (стр
   "3 месяца = 90 дней, полгода = 180, неделя = 7. Отвечай коротко и по делу, на языке пользователя; числа с единицами; для списков — короткие строки. Если данных нет — так и скажи.";
 function ask(app, auth, L, history, text) {
   const st = status(app);
-  let les = ""; try { les = require(`${__hooks}/lib1973.js`).lessonsText(app); } catch (_) {}   // 1.9.73: уроки из 👍/👎
+  let les = ""; try { les = String(require(`${__hooks}/lib1973.js`).lessonsText(app) || "").slice(0, 1500); } catch (_) {}   // 1.9.73: уроки из 👍/👎 (1.9.91: ≤1500 знаков)
   const msgs = [{ role: "system", content: SYS + les + " Сегодня " + require(`${__hooks}/lib.js`).todayLocal() + "." }];
-  (Array.isArray(history) ? history : []).slice(-6).forEach((m) => { if (m && (m.role === "user" || m.role === "assistant") && m.content) msgs.push({ role: m.role, content: String(m.content).slice(0, 2000) }); });
+  // 1.9.91: в каждый запрос уходит вся переписка — берём 4 последних сообщения по 800 знаков (было 6 по 2000): дешевле в 2–3 раза
+  (Array.isArray(history) ? history : []).slice(-4).forEach((m) => { if (m && (m.role === "user" || m.role === "assistant") && m.content) msgs.push({ role: m.role, content: String(m.content).slice(0, 800) }); });
   // 1.9.64: вопрос о выдаче — подсказка модели (иначе путает с «открытыми заявками»); короткий уточняющий — материал из прошлого вопроса
   let ut = String(text || "").slice(0, 1000);
   // 1.9.69: вопрос о человеке («все заявки Константин», «что получил Кравченко») — person_requests, а не список открытых / поиск материала
@@ -234,20 +237,22 @@ function ask(app, auth, L, history, text) {
     ut += "\n\n[подсказка программы: это вопрос о выдаче материала — вызови material_issues" + (ut.split(/\s+/).length <= 4 && pu ? "; материал — из прошлого вопроса: «" + pu.slice(0, 200) + "»" : "") + "]";
   }
   msgs.push({ role: "user", content: ut });
-  const acts = [], used = [], ev = [], tb = [];
+  const acts = [], used = [], ev = [], tb = []; const cost = { rub: 0, tok: 0, calls: 0 };
+  const fin = (o) => Object.assign(o, { rub: Math.round(cost.rub * 100) / 100, tok: cost.tok, calls: cost.calls });
   for (let step = 0; step < 4; step++) {
-    const j = call(app, { model: "gpt://" + readCfg(app).YC_FOLDER + "/" + st.model, messages: msgs, tools: toolsSpec(), tool_choice: "auto", temperature: 0.1, max_tokens: 1200 });
+    const j = call(app, { model: "gpt://" + readCfg(app).YC_FOLDER + "/" + st.model, messages: msgs, tools: toolsSpec(), tool_choice: "auto", temperature: 0.1, max_tokens: 800 });
+    cost.rub += +j._rub || 0; cost.tok += +j._tok || 0; cost.calls++;
     const m = (j.choices && j.choices[0] && j.choices[0].message) || {};
     const tc = Array.isArray(m.tool_calls) ? m.tool_calls.slice(0, 4) : [];
-    if (!tc.length) return { answer: String(m.content || "").trim() || "Не понял — скажите иначе.", actions: acts, used, ev, tables: tb.slice(-3) };
+    if (!tc.length) return fin({ answer: String(m.content || "").trim() || "Не понял — скажите иначе.", actions: acts, used, ev, tables: tb.slice(-3) });
     msgs.push({ role: "assistant", content: m.content || "", tool_calls: tc });
     tc.forEach((c) => {
       const fn = (c.function && c.function.name) || ""; let args = (c.function && c.function.arguments) || {};
       if (typeof args === "string") { try { args = JSON.parse(args || "{}"); } catch (_) { args = {}; } }
       let res; try { res = runTool(app, auth, L, fn, args, acts, ev, tb); } catch (err) { res = { error: String((err && err.message) || err).slice(0, 300) }; }
-      used.push(fn); msgs.push({ role: "tool", tool_call_id: c.id || fn, name: fn, content: JSON.stringify(res).slice(0, 7000) });
+      used.push(fn); msgs.push({ role: "tool", tool_call_id: c.id || fn, name: fn, content: JSON.stringify(res).slice(0, 3500) });   // 1.9.91: было 7000
     });
   }
-  return { answer: "Готово.", actions: acts, used, ev, tables: tb.slice(-3) };
+  return fin({ answer: "Готово.", actions: acts, used, ev, tables: tb.slice(-3) });
 }
 module.exports = { readCfg, writeCfg, status, call, ask, arrivals, searchMaterial, requestDetails, TOOLS };

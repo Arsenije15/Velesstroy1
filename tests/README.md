@@ -1,0 +1,31 @@
+# Testovi VELESSTROY (regresioni lanac)
+
+Ovo je ceo paket testova koji se pušta pre svake objave (vidi `CLAUDE.md` i `.claude/skills/objava-verzije/SKILL.md`).
+Testovi rade nad lokalnim test serverom PocketBase (port 8099) koji svaki put počinje od prazne baze.
+
+## Šta je unutra
+- `restart.sh` — briše test bazu, pušta migracije, pravi superusera `root@t.local` i pokreće PocketBase sa hookovima iz repoa (`R=…`).
+- `regress.py` — osnovni test; pravi korisnike i upisuje njihove tokene u `ctx.json` (ne ide u repo).
+- `ui*.py` — po jedan test za svaku verziju (Playwright + API). `ui1991.py`, `ui1992.py` — 1.9.91–1.9.93.
+- `chain.sh` — ceo lanac, test po test (~80 min), rezultati u `chain.out`; `chk_chain.py` — sažetak (koji test nije prošao sve).
+- `FIXTURES.txt` — fajlovi koje neki testovi čitaju (prave zajavke, UPD, slike) a **nisu** u repou.
+
+## Priprema (jednom, u radnom prostoru u oblaku)
+```
+mkdir -p /home/claude/pbtest /home/claude/bk && cp tests/* /home/claude/pbtest/
+cd /home/claude/pbtest && curl -fsSLo pb.zip https://github.com/pocketbase/pocketbase/releases/download/v0.39.10/pocketbase_0.39.10_linux_amd64.zip && unzip -o pb.zip pocketbase && chmod +x pocketbase
+pip install --break-system-packages playwright openpyxl xlrd requests "moto[server]" && python3 -m playwright install --with-deps chromium
+```
+- `rclone` (isti kao na serveru, v1.68.2) u `/home/claude/bk/rclone` — lanac pravi lažni S3 (moto, port 5000) i lažni Yandex Disk (WebDAV, port 5001) za testove kopije.
+- Čitači PDF / skenova traže `tesseract-ocr` (rus+eng), `poppler-utils`, `opencv-python`, `pdfplumber` — isto što `install.sh` stavlja na server.
+
+## Pokretanje
+```
+cd /home/claude/pbtest && rm -rf /home/claude/vs_snap && cp -r <repo> /home/claude/vs_snap && rm -rf chain.out backup_state o_*.txt && R=/home/claude/vs_snap bash chain.sh; python3 chk_chain.py
+```
+Lanac uvek nad **snimkom** koda (`vs_snap`), da se fajlovi ne menjaju dok traje. Jedan test: `bash restart.sh && python3 regress.py && python3 ui1992.py`.
+
+## Pravila
+- Nikad ključevi ni tokeni u testovima: Yandex / SMS / S3 su lažni serveri na 127.0.0.1.
+- `ctx.json`, `pb_data/`, `backup_state/`, `o_*.txt`, `chain.out` se ne čuvaju u repou.
+- Nova verzija → nov `uiNNNN.py` + dodati ga na kraj spiska u `chain.sh`.

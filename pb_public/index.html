@@ -1590,13 +1590,13 @@ async function requestForm(ed,pre){await sugFresh(["object","recipient","materia
    return `<div class="card" data-row ${it.id?`data-id="${it.id}"`:""} style="background:var(--bg);margin-bottom:8px;padding:10px">
    <div class="row"><b class="grow">Позиция ${i}</b>${it.id&&num(it.qty_issued)>0?`<span class="pill y">выдано ${fmtQ(it.qty_issued)}</span>`:""}<button type="button" class="btn sm" data-del>Удалить</button></div>
    <label class="f">Материал *</label><input data-k="material" data-sug="material" placeholder="например: Минераловатная плита" value="${v("material")}"><div data-mhint></div>
+   <div class="row"><div class="grow"><label class="f">Проектное наименование МТР</label><input data-k="project_name" value="${v("project_name")}"></div>
+    <div class="grow"><label class="f">Наименование в 1С (складское)</label><input data-k="name1c" value="${v("name1c")}"></div></div>
    <label class="f">Поставщик</label><input data-k="supplier" data-sug="supplier" value="${v("supplier")}">
    <div class="row"><div class="grow"><label class="f">Заказано *</label><input data-k="qty_ordered" inputmode="decimal" placeholder="0" value="${it.id?fmtQ(it.qty_ordered):""}"></div>
    <div class="grow"><label class="f">Ед. изм.</label><input data-k="unit" data-sug="unit" placeholder="м3, шт, т" value="${v("unit")}"></div></div>
    <div class="row"><div class="grow"><label class="f">РД / № позиции</label><input data-k="rd" data-sug="rd" value="${v("rd")}"></div><div class="grow"><label class="f">Док. поставки (УПД)</label><input data-k="supply_doc" placeholder="№ УПД от дата" value="${v("supply_doc")}"></div></div>
-   <details class="noprint" style="margin-top:6px" ${it.project_name||it.name1c||it.objcode||it.stock_note?"open":""}><summary class="muted" style="cursor:pointer">Ещё поля (для печатной формы)</summary>
-    <label class="f">Проектное наименование МТР</label><input data-k="project_name" value="${v("project_name")}">
-    <label class="f">Наименование в 1С (складское)</label><input data-k="name1c" value="${v("name1c")}">
+   <details class="noprint" style="margin-top:6px" ${it.objcode||it.stock_note?"open":""}><summary class="muted" style="cursor:pointer">Ещё поля (для печатной формы)</summary>
     <div class="row"><div class="grow"><label class="f">Объект / код подобъекта</label><input data-k="objcode" value="${v("objcode")}"></div>
     <div class="grow"><label class="f">Наличие остатков, готовность к выдаче</label><input data-k="stock_note" value="${v("stock_note")}"></div></div></details>
    ${xfBlock("request_item",it.extra)}<div data-alt class="muted"></div><div data-hint></div><div data-whint></div></div>`};
@@ -1606,7 +1606,11 @@ async function requestForm(ed,pre){await sugFresh(["object","recipient","materia
    ${E?"":`<div class="ocrbox noprint"><b>Много позиций? Заполнить со скана</b><div class="muted">PDF (все страницы) или фото бумажной заявки — сервер прочитает таблицу, вы проверите и сохраните.</div>
     <div class="row" style="margin-top:8px"><label class="btn acc grow">📷 Сфотографировать<input type="file" id="ocrc" accept="image/*" capture="environment" hidden></label>
      <label class="btn grow">📄 PDF / из галереи<input type="file" id="ocrf" accept="application/pdf,image/*" hidden></label></div>
-    <div id="ocrs" style="margin-top:6px"></div></div>`}
+    <div id="ocrs" style="margin-top:6px"></div>
+    <div style="margin-top:10px;padding:8px 10px;border:2px solid #6366f1;border-radius:10px" id="ztbox"><b>📋 Заявка текстом (DeepSeek / Алиса)</b> <span class="muted" style="font-size:13px">— программа не прочитала скан? Нейросеть делает таблицу: № | PID | Проектное | 1С | Подобъект | Ед. | Кол-во | Поставщик | № УПД | Дата</span>
+     <textarea id="ztx" rows="3" placeholder="Вставьте ответ DeepSeek / Алисы — таблицу с «|» (первая строка «Заявка № …»)" style="margin-top:6px"></textarea>
+     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn p" id="ztgo">Разобрать</button><button type="button" class="btn" id="ztcp">📋 Скопировать запрос для DeepSeek</button><button type="button" class="btn" id="ztpe">✎ Изменить запрос</button></div>
+     <div id="ztpb"></div><div id="ztn" style="margin-top:6px"></div></div></div>`}
    <label class="f">№ заявки *</label><input id="rn" inputmode="text" value="${hv("number")}">
    <div class="row"><div class="grow"><label class="f">Дата заявки</label><input id="rd" type="date" value="${E?(R.req_date||"").slice(0,10):tday()}"></div></div>
    <label class="f">Объект / подразделение</label><input id="ro" placeholder="например: ОП «Геленджик Марина»" data-sug="object" data-chips value="${hv("object")}">
@@ -1685,6 +1689,15 @@ async function requestForm(ed,pre){await sugFresh(["object","recipient","materia
       xfApply(box,"request_item");
       $("#ocrs",box).innerHTML=`<div class="banner ${nw?"yellow":"green"}" style="font-size:15px;margin:0">Прочитано позиций: ${res.items.length}${res.pages>1?" со страниц: "+res.pages:""} за ${Math.round((res.ms||0)/1000)} с${res.items.some(x=>x.src==="text")?" · из текста PDF — без ошибок распознавания":""}${res.pid_hits?` · по PID из оперативки: ${res.pid_hits} (синие поля)`:""}
         <small>${nw?"Жёлтые поля — проверьте по бумаге ("+nw+").":"Сомнительных полей нет."} Сверьте количество и УПД перед сохранением. Скан приложится к заявке.</small></div>`};
+    // 1.9.92: заявка текстом (DeepSeek / Алиса) — та же форма, та же проверка PID по оперативке
+    {const zg=$("#ztgo",box);if(zg)zg.onclick=()=>act(zg,async()=>{const t=$("#ztx",box).value;if(!t.trim())throw new Error("Вставьте таблицу от DeepSeek / Алисы.");
+      const res=await api("POST","/api/vs/request/text",{text:t});ocrFill(res);const nq=res.items.filter(x=>x.qty!=null).length;
+      $("#ztn",box).innerHTML=`<div class="banner green" style="margin:0">Заявка${res.header&&res.header.number?" №"+esc(res.header.number):""} · прочитано позиций: ${res.items.length} · с количеством ${nq}</div>${(res.notes||[]).length?`<div class="banner yellow" style="margin:4px 0 0">${res.notes.map(esc).join(" · ")}</div>`:""}`});
+     const zc=$("#ztcp",box);if(zc)zc.onclick=()=>act(zc,async()=>{const p=(await api("GET","/api/vs/zprompt")).prompt;try{await navigator.clipboard.writeText(p);toast("Запрос скопирован — вставьте его в DeepSeek вместе с фото / PDF заявки","ok")}catch(_){$("#ztpb",box).innerHTML=`<textarea rows="6" readonly style="margin-top:6px">${esc(p)}</textarea><div class="muted">Скопируйте текст выше</div>`}});
+     const ze=$("#ztpe",box);if(ze)ze.onclick=()=>act(ze,async()=>{const r=await api("GET","/api/vs/zprompt");const pb=$("#ztpb",box);
+       pb.innerHTML=`<label class="f">Текст запроса для DeepSeek / Алисы (общий для всех)</label><textarea id="ztpt" rows="7">${esc(r.prompt)}</textarea><div class="row" style="gap:6px;margin-top:6px"><button type="button" class="btn p" id="ztps">💾 Сохранить запрос</button><button type="button" class="btn" id="ztpd">Как было</button></div>`;
+       $("#ztps",box).onclick=e=>act(e.target,async()=>{await api("POST","/api/vs/zprompt",{prompt:$("#ztpt",box).value.trim()});pb.innerHTML=""},"Запрос сохранён");
+       $("#ztpd",box).onclick=()=>{$("#ztpt",box).value=r.def}})}
     ["#ocrc","#ocrf"].forEach(sel=>{const inp=$(sel,box);if(!inp)return;inp.onchange=()=>{const f=inp.files[0];inp.value="";
       act(null,()=>ocrRun(f)).then(()=>{const st=$("#ocrs",box);if(st&&/Читаю|Загружаю/.test(st.textContent))st.innerHTML=`<div class="muted" style="color:var(--r)">Не получилось прочитать — заполните вручную или попробуйте другое фото.</div>`})}});
     $("#radd",box).onclick=()=>{$("#rrows",box).insertAdjacentHTML("beforeend",row(box.querySelectorAll("[data-row]").length+1));bindDel();bindHint();sugAttach(box);xfApply(box,"request_item");
@@ -1767,7 +1780,7 @@ async function vRequest(id,changedCols){
   const full=items.filter(i=>itemState(i)==="full").length,s=rqPill(r),sig=sigsOf(r);
   const missing=SIGNS.filter(x=>!sig[x[0]]);
   $("#main").innerHTML=`<div class="row noprint" style="margin-bottom:8px"><a class="btn sm" href="#/requests">← К заявкам</a><div class="grow"></div>
-   ${W?`<button class="btn sm" id="rqedit">✏ Изменить</button>`:""}<button class="btn sm" id="rqprint">🖨 Печать / PDF</button><button class="btn sm" id="rqxl">⬇ Excel</button>${dshOk()?`<button class="btn sm" id="rqmz" title="Номенклатурные номера из ведомости МПЗ">🔢 Ном. № МПЗ</button>`:""}${!can.zay()?`<button class="btn sm acc" id="rqsh" title="Позиции с фото и видео — распечатать или отправить стропальщикам на телефон">🖼 Отчёт с фото для стропальщиков</button>`:""}${W&&!can.zay()?`<button class="btn sm" id="rqmsg" title="Сообщение получателю: сколько осталось и до какого числа забрать">✉ Сообщение заявителю</button>`:""}</div>
+   ${W?`<button class="btn sm" id="rqedit">✏ Изменить</button>`:""}<button class="btn sm" id="rqprint">🖨 Печать / PDF</button><button class="btn sm" id="rqxl">⬇ Excel</button>${dshOk()?`<button class="btn sm" id="rqmz" title="Номенклатурные номера из ведомости МПЗ">🔢 Ном. № МПЗ</button>`:""}${can.write()&&!can.zay()&&!S.user.scope&&r.status!=="open"&&r.status!=="cancelled"?`<button class="btn sm" id="rqci" title="Ном. № МПЗ и из какого прихода взят материал">📦 Ном. № и откуда взято</button>`:""}${!can.zay()?`<button class="btn sm acc" id="rqsh" title="Позиции с фото и видео — распечатать или отправить стропальщикам на телефон">🖼 Отчёт с фото для стропальщиков</button>`:""}${W&&!can.zay()?`<button class="btn sm" id="rqmsg" title="Сообщение получателю: сколько осталось и до какого числа забрать">✉ Сообщение заявителю</button>`:""}</div>
   <h1>Заявка № ${esc(r.number)} <span class="pill ${s[1]}" style="vertical-align:middle">${s[0]}</span> ${uchetPill(r)}</h1><div id="oldrem"></div>
   ${rqMail(r)?`<div class="banner orange noprint" id="rqmb">📬 ЗАЯВКА НА ПОЧТЕ — заявитель ещё не передал её на склад<small>Прочитана с PDF, но пока не считается: нет в «Открытых», в счётчиках и в 7-дневном сроке. Неделя пойдёт с даты «Принято».</small>
     ${W&&!can.zay()?`<div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center"><input id="rqhd" type="date" value="${new Date(Date.now()+180*60000).toISOString().slice(0,10)}" style="max-width:180px"><button class="btn p" id="rqhb">✔ ПРИНЯТО — заявитель передал заявку</button></div>`:""}</div>`:""}
@@ -1787,7 +1800,7 @@ async function vRequest(id,changedCols){
    <div class="top"><div style="min-width:0"><div class="muted">Позиция ${i+1}${it.rd?" · РД "+esc(it.rd):""}</div><div class="name">${esc(it.material)}</div>
     <div class="muted">${it.supplier?"Поставщик: "+esc(it.supplier):"Поставщик не указан"}${it.supply_doc?" · "+esc(it.supply_doc):""}</div>
     ${it.mpz_code?`<div class="mpzl">🔢 Ном. № <b>${esc(it.mpz_code)}</b>${it.mpz_name?` — взят для «${esc(it.mpz_name)}»`:""}</div>`:""}
-    ${it.project_name&&it.project_name!==it.material?`<div class="muted">Проектное: ${esc(it.project_name)}</div>`:""}${it.name1c&&it.name1c!==it.material?`<div class="muted">В 1С: ${esc(it.name1c)}</div>`:""}${it.objcode?`<div class="muted">Объект/код: ${esc(it.objcode)}</div>`:""}${it.stock_note?`<div class="muted">Наличие: ${esc(it.stock_note)}</div>`:""}
+    ${it.project_name?`<div class="muted" data-pn>Проектное: ${esc(it.project_name)}</div>`:""}${it.name1c?`<div class="muted" data-n1c>В 1С (склад): ${esc(it.name1c)}</div>`:""}${it.objcode?`<div class="muted">Объект/код: ${esc(it.objcode)}</div>`:""}${it.stock_note?`<div class="muted">Наличие: ${esc(it.stock_note)}</div>`:""}${it.mpz_code?`<div class="muted" data-mzv>🔢 Ном. № ${esc(it.mpz_code)}${it.mpz_name?" — "+esc(it.mpz_name):""}</div>`:""}${it.src_text?`<div data-srcv style="color:#4338ca;font-size:14px">📦 Взято: ${esc(it.src_text)}</div>`:""}
     ${xfLine("request_item",it.extra)?`<div class="muted">${xfLine("request_item",it.extra)}</div>`:""}${acts.length?`<div style="color:var(--v);font-weight:700;margin-top:4px">⚠ Неустранённый акт № ${acts.map(a=>esc(a.act_no)).filter((v,k,a)=>a.indexOf(v)===k).join(", ")} — служебная записка</div>`:""}<div data-acn="${it.id}"></div>
     ${it.pick_place||it.pick_tool?`<div class="pickl">📍 Взяли: <b>${esc(it.pick_place||"—")}</b>${it.pick_tool?` · чем: <b>${esc(it.pick_tool)}</b>`:""} <span class="muted">(${esc(it.pick_by_name||"")}, ${dt(it.pick_at)})</span></div>`:""}
     ${imedStrip(files.filter(f=>f.item===it.id),ft,WS)}${shThumbs(shPhItem(SP,it.id),ft,"🚚 Фото погрузки этой позиции")}${shThumbs(gnItem(GP,it.id),ft,"📦 Общее фото заявки")}${WS?`<label class="btn sm acc noprint" style="margin-top:4px">📷 Фото / 🎬 видео<input type="file" data-imup="${it.id}" accept="image/*,video/*" multiple hidden></label> `:""}
@@ -1853,6 +1866,9 @@ async function vRequest(id,changedCols){
    const pn=$("#rqpsNew");if(pn)pn.onclick=e=>act(e.target,()=>cmdPass({request:id}))}
   $("#rqxl").onclick=e=>act(e.target,()=>exportRequest(r,items,ships));
   {const mz=$("#rqmz");if(mz)mz.onclick=e=>act(e.target,()=>mpzCodes(id,refresh))}
+  {const ci=$("#rqci");if(ci)ci.onclick=e=>act(e.target,()=>closeInfo(id,refresh,false))}
+  // 1.9.93: заявка закрыта (своя или чужая) → сразу окно «Ном. № и откуда взято» (не обязательно — «Пропустить»)
+  const refreshCI=async(noCI)=>{await refresh();if(noCI===true)return;try{const r2=await api("GET","/api/collections/requests/records/"+id);if(r2.status!=="open"&&r2.status!=="cancelled"&&can.write()&&!can.zay()&&!S.user.scope)setTimeout(()=>{if(location.hash==="#/request/"+id)act(null,()=>closeInfo(id,refresh,true))},300)}catch(_){}};
   const cl=$("#rqclose");const oldClose=()=>{const short=items.filter(i=>itemState(i)!=="full");const hasPh=files.some(f=>f.kind==="close"&&f.request===id);
     const transit=ships.filter(x=>x.status==="preparing"||(x.status==="sent"&&!x.issue_done));const over=items.filter(i=>overQ(i)>0);
     modal(`<h3>Закрыть заявку № ${esc(r.number)}</h3>
@@ -1878,10 +1894,10 @@ async function vRequest(id,changedCols){
         if(picked.length){await uploadReqFiles(id,picked,"close");picked=[];upd()}
         const cm=$("#ccm",box).value;const lo=$("#cclo",box);const lit=[...box.querySelectorAll("[data-lo]:checked")].map(c=>c.dataset.lo);
         const qty=[...box.querySelectorAll("[data-cqo]")].map(x=>{const i=short.find(y=>y.id===x.dataset.cqo);return {item:i.id,qty_ordered:x.value.trim()===""?num(i.qty_ordered):num(x.value),was:num(i.qty_ordered)}}).filter(x=>Math.abs(x.qty_ordered-x.was)>1e-9);
-        await api("POST","/api/vs/request/status",{request:id,action:"close",comment:cm,leftover:!!(lo&&lo.checked&&lit.length),leftover_items:lit,qty});closeModal();await refresh()},"Заявка закрыта");
+        await api("POST","/api/vs/request/status",{request:id,action:"close",comment:cm,leftover:!!(lo&&lo.checked&&lit.length),leftover_items:lit,qty});closeModal();await refreshCI()},"Заявка закрыта");
       box.querySelectorAll("[data-cqo]").forEach(inp=>inp.oninput=()=>{const i=short.find(y=>y.id===inp.dataset.cqo);box.querySelector(`[data-cql="${i.id}"]`).textContent=fmtQ(Math.max(0,Math.round((num(inp.value)-num(i.qty_issued))*1000)/1000))+" "+i.unit});
       const lo=$("#cclo",box);if(lo)lo.onchange=()=>{$("#ccli",box).style.opacity=lo.checked?1:.4}})};
-  if(cl)cl.onclick=()=>tunCloseReq(Object.assign({},r,{signs:sigsOf(r)}),items,files,ships,refresh,oldClose);   // 1.9.36: закрытие по шагам
+  if(cl)cl.onclick=()=>tunCloseReq(Object.assign({},r,{signs:sigsOf(r)}),items,files,ships,refreshCI,oldClose);   // 1.9.36: закрытие по шагам
   const reason=(title,action,cls,okMsg)=>modal(`<h3>${title}</h3><label class="f">Причина *</label><textarea id="ccm"></textarea>
     <div class="row" style="margin-top:14px"><button class="btn ${cls} grow" id="mok">${title.toUpperCase()}</button><button class="btn" data-close>Отмена</button></div>`,
     box=>{$("#mok",box).onclick=e=>act(e.target,async()=>{await api("POST","/api/vs/request/status",{request:id,action,comment:$("#ccm",box).value});closeModal();await refresh()},okMsg)});
@@ -3106,10 +3122,12 @@ function tunCloseReq(r,items,files,ships,refresh,oldForm){const M=can.manage();c
      for(const k of Object.keys(c.sig))await api("POST","/api/vs/request/sign",{request:id,key:k,value:true,who:c.sig[k].who||""});
      if(c.photos.length)await uploadReqFiles(id,c.photos,"close");
      await api("POST","/api/vs/request/status",{request:id,action:"close",comment:c.cm,leftover:!!(short.length&&c.lo&&c.lit.length),leftover_items:short.length?c.lit:[],qty:Object.keys(c.qo).map(k=>({item:k,qty_ordered:c.qo[k]}))});
-     toast("Заявка закрыта","ok");await refresh();
-     modal(`<h3>✅ Заявка № ${esc(r.number)} закрыта</h3><div class="muted">Для папки: форма заявки и страница с фото всех позиций и подписанной заявки.</div>
+     toast("Заявка закрыта","ok");await refresh(true);
+     const pr=()=>modal(`<h3>✅ Заявка № ${esc(r.number)} закрыта</h3><div class="muted">Для папки: форма заявки и страница с фото всех позиций и подписанной заявки.</div>
       <div class="row" style="margin-top:14px"><button class="btn p grow" id="mok">🖨 Подготовить к печати / PDF</button><button class="btn" data-close>Позже</button></div>`,
-      mb=>{$("#mok",mb).onclick=e=>act(e.target,async()=>{closeModal();await printClosed([id])})})}})}
+      mb=>{$("#mok",mb).onclick=e=>act(e.target,async()=>{closeModal();await printClosed([id])})});
+     // 1.9.93: сначала «📦 Ном. № и откуда взято» (можно пропустить), потом окно печати
+     if(can.write()&&!can.zay()&&!S.user.scope){try{await closeInfo(id,refresh,true,pr)}catch(_){pr()}}else pr()}})}
 
 /* ----- 3) Приёмка материала: УПД → поставщик и машина → проверка → фото груза → количество → где выгрузили (карта) → чек-лист → завершить ----- */
 /* 1.9.55: прочитать УПД при приёмке — как скан заявки: PDF или несколько фото (фото склеиваются в один PDF, по листу на фото) */
@@ -4726,8 +4744,9 @@ async function cloudBk(tries){const box=$("#cloudbk");if(!box){if((tries||0)<20&
   const S2=s.status||{};const row=([k,t,d])=>{const x=S2[k];const st=!x?`<span class="pill">ещё не было</span>`:x.ok?`<span class="pill g">✔ ${dt(x.at)}</span>`:`<span class="pill r">✖ ${dt(x.at)}</span>`;
     const extra=x&&x.ok&&k==="restore"&&x.rows!=null?` · таблиц ${x.tables}, строк ${x.rows}`:x&&x.ok&&k==="db"&&x.newest?` · ${esc(x.newest)}`:x&&(k==="daily"||k==="ydisk")&&x.size?` · ${Math.round(x.size/1024)} КБ`:"";
     return `<tr data-cb="${k}"><td><b>${t}</b><div class="muted">${d}</div></td><td>${st}<div class="muted">${x?esc(x.msg||""):""}${extra}</div>${x&&!x.ok&&x.last_ok?`<div class="muted">последний успех: ${dt(x.last_ok)}</div>`:""}</td></tr>`};
-  box.innerHTML=`${s.alarm.length?`<div class="banner ${s.configured?"red":"yellow"}" style="font-size:15px">☁ ${s.alarm.map(esc).join("<br>")}</div>`:`<div class="banner green" style="font-size:15px">☁ Копия в облако работает — при поломке сервера данные не теряются.</div>`}
+  box.innerHTML=`${s.off?`<div class="banner yellow" style="font-size:15px">☁ Копия в облако <b>выключена</b> — в облако ничего не отправляется (не платите Object Storage). Данные только на сервере: делайте «💾 Сохранить бэкап сейчас» на компьютер (ниже).</div>`:s.alarm.length?`<div class="banner ${s.configured?"red":"yellow"}" style="font-size:15px">☁ ${s.alarm.map(esc).join("<br>")}</div>`:`<div class="banner green" style="font-size:15px">☁ Копия в облако работает — при поломке сервера данные не теряются.</div>`}
    <div class="card"><b>☁ Копия в облако (план Б)</b>${s.configured?` <span class="muted">· хранилище ${esc(s.bucket)}</span>`:""}
+    ${s.configured||s.off?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn ${s.off?"p":""}" id="cbsw" data-on="${s.off?1:0}">${s.off?"▶ Включить копию в облако":"⏸ Выключить копию в облако"}</button><span class="muted" style="font-size:13px">${s.off?"Включится сразу: файлы и копия базы уйдут в облако.":"Выключить — бесплатно, но при поломке сервера останется только ваш бэкап на компьютере. Уже лежащее в облаке хранится (и оплачивается), пока его не удалить в Яндекс Облаке."}</span></div>`:""}
     <div class="tw" style="margin-top:8px"><table>${CBK.filter(r=>r[0]!=="ydisk"||s.yd_user).map(row).join("")}</table></div>
     ${s.configured?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="cbsnap">💾 Копию базы сейчас</button><button class="btn" data-cbr="files">⟳ Файлы и проверка сейчас</button><button class="btn" data-cbr="daily">📅 Копию дня сейчас</button><button class="btn p" data-cbr="restoretest">🧪 Проверить восстановление</button></div>`:""}
     <details ${s.configured?"":"open"} style="margin-top:12px"><summary style="cursor:pointer"><b>🔑 Ключи хранилища</b></summary>
@@ -4743,6 +4762,8 @@ async function cloudBk(tries){const box=$("#cloudbk");if(!box){if((tries||0)<20&
     ${s.log?`<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Журнал копирования</summary><pre style="white-space:pre-wrap;font-size:12px">${esc(s.log)}</pre></details>`:""}</div>`;
   const sv=$("#cbsave");if(sv)sv.onclick=()=>act(sv,async()=>{CB.st=await api("POST","/api/vs/backup/cloud/config",{s3_key:$("#cbk").value,s3_secret:$("#cbs").value,s3_bucket:$("#cbb").value,s3_endpoint:$("#cbe").value,yd_user:$("#cbu").value,yd_pass:$("#cbp").value});CB.at=Date.now();cloudBk();cloudPoll()},"Ключи сохранены — копирование началось");
   document.querySelectorAll("[data-cbr]").forEach(b=>b.onclick=()=>act(b,async()=>{await api("POST","/api/vs/backup/cloud/run",{what:b.dataset.cbr});cloudPoll()},"Запущено — результат появится здесь"));
+  const sw=$("#cbsw");if(sw)sw.onclick=()=>{const on=sw.dataset.on==="1";if(!on&&!confirm("Выключить копию в облако? В облако ничего не будет отправляться, пока не включите снова."))return;
+    act(sw,async()=>{CB.st=await api("POST","/api/vs/backup/cloud/switch",{on});CB.at=Date.now();cloudBk()},on?"Копия в облако включена":"Копия в облако выключена")};
   const sn=$("#cbsnap");if(sn)sn.onclick=()=>act(sn,async()=>{const r=await api("POST","/api/vs/backup/cloud/snapnow",{force:true});toast("Копия базы "+(r.name||"")+" — отправляется в облако","ok");cloudPoll()})}
 function cloudPoll(){let n=0;const t=setInterval(async()=>{n++;if(!$("#cloudbk")||n>40){clearInterval(t);return}try{await cloudSt(true);cloudBk()}catch(_){}},4000)}
 async function vBackup(){if(!can.admin()||S.user.scope)return vHome();
@@ -5952,15 +5973,15 @@ async function exportRequestList(){
     r1.push([{v:r.number,s:XS.txt},{v:r.req_date?dt(r.req_date).slice(0,10):dt(r.created).slice(0,10),s:XS.txt},{v:r.object,s:XS.txt},{v:r.recipient,s:XS.txt},{v:its.length,s:XS.num},
       {v:full,s:full===its.length?XS.full:full?XS.part:XS.none},{v:rqPill(r)[0],s:rqXStyle(r)},{v:n+" из "+SIGNS.length,s:n===SIGNS.length?XS.sG:XS.sV},
       {v:r.status!=="open"?uname(r.closed_by)+", "+dt(r.closed_at):"",s:XS.txt},{v:r.close_comment,s:XS.txt}].concat(XH.map(d=>({v:xfCell(d,r.extra),s:d.type==="number"?XS.num:XS.txt}))))});
-  const H2=["№ заявки","Статус заявки","Объект","Заявитель (получатель)","РД","Материал","Поставщик","Ед. изм.","Заказано","Выдано","Осталось","Статус позиции","Дата закрытия","Закрыл","Ном. № МПЗ","Наименование в МПЗ"].concat(XI.map(d=>d.label));
+  const H2=["№ заявки","Статус заявки","Объект","Заявитель (получатель)","РД","Материал","Проектное наименование","Наименование в 1С (склад)","Поставщик","Ед. изм.","Заказано","Выдано","Осталось","Статус позиции","Дата закрытия","Закрыл","Откуда взято (приход)","Ном. № МПЗ","Наименование в МПЗ"].concat(XI.map(d=>d.label));
   const r2=[{h:30,c:H2.map(h=>({v:h,s:XS.head}))}];
   reqs.forEach(r=>items.filter(i=>i.request===r.id).forEach(it=>{const st=itemState(it);
     const clo=r.status!=="open"&&r.closed_at;
-    r2.push([{v:r.number,s:XS.txt},{v:rqPill(r)[0],s:XS.txt},{v:r.object,s:XS.txt},{v:r.recipient,s:XS.txt},{v:it.rd,s:XS.txt},{v:it.material,s:XS.txt},{v:it.supplier,s:XS.txt},{v:it.unit,s:XS.txt},
-      {v:num(it.qty_ordered),s:XS.lock},{v:num(it.qty_issued),s:overQ(it)>0?XS.over:qStyle[st]},{v:overQ(it)>0?-overQ(it):Math.max(0,Math.round((num(it.qty_ordered)-num(it.qty_issued))*1000)/1000),s:overQ(it)>0?XS.over:XS.num},{v:istOf(it)[0],s:overQ(it)>0?XS.sO:stStyle[st]},clo?{v:xDate(r.closed_at),s:XS.dt}:{v:"",s:XS.txt},{v:clo?uname(r.closed_by):"",s:XS.txt},{v:it.mpz_code||"",s:XS.txt},{v:it.mpz_name||"",s:XS.txt}].concat(XI.map(d=>({v:xfCell(d,it.extra),s:d.type==="number"?XS.num:XS.txt}))))}));
+    r2.push([{v:r.number,s:XS.txt},{v:rqPill(r)[0],s:XS.txt},{v:r.object,s:XS.txt},{v:r.recipient,s:XS.txt},{v:it.rd,s:XS.txt},{v:it.material,s:XS.txt},{v:it.project_name||"",s:XS.txt},{v:it.name1c||"",s:XS.txt},{v:it.supplier,s:XS.txt},{v:it.unit,s:XS.txt},
+      {v:num(it.qty_ordered),s:XS.lock},{v:num(it.qty_issued),s:overQ(it)>0?XS.over:qStyle[st]},{v:overQ(it)>0?-overQ(it):Math.max(0,Math.round((num(it.qty_ordered)-num(it.qty_issued))*1000)/1000),s:overQ(it)>0?XS.over:XS.num},{v:istOf(it)[0],s:overQ(it)>0?XS.sO:stStyle[st]},clo?{v:xDate(r.closed_at),s:XS.dt}:{v:"",s:XS.txt},{v:clo?uname(r.closed_by):"",s:XS.txt},{v:it.src_text||"",s:XS.txt},{v:it.mpz_code||"",s:XS.txt},{v:it.mpz_name||"",s:XS.txt}].concat(XI.map(d=>({v:xfCell(d,it.extra),s:d.type==="number"?XS.num:XS.txt}))))}));
   const cl=n=>{let x="";n++;while(n>0){const m=(n-1)%26;x=String.fromCharCode(65+m)+x;n=Math.floor((n-1)/26)}return x};
   saveBlob(xlsxBlob([{name:"Заявки",cols:[14,12,28,24,10,16,22,12,30,30].concat(XH.map(()=>18)),rows:r1,freeze:4,merges:["A1:J1"],filter:"A4:"+cl(H1.length-1)+(r1.length)},
-    {name:"Позиции",cols:[14,22,24,24,12,36,24,8,11,11,11,14,17,20,14,36].concat(XI.map(()=>18)),rows:r2,freeze:1,filter:"A1:"+cl(H2.length-1)+r2.length}]),"Zayavki_"+tday()+".xlsx");
+    {name:"Позиции",cols:[14,22,24,24,12,36,36,36,24,8,11,11,11,14,17,20,44,14,36].concat(XI.map(()=>18)),rows:r2,freeze:1,filter:"A1:"+cl(H2.length-1)+r2.length}]),"Zayavki_"+tday()+".xlsx");
 }
 
 /* ---------- АКТЫ НЕСООТВЕТСТВИЯ ---------- */
@@ -6873,7 +6894,7 @@ async function aiAsk(o,text){const inp=$("#cmdki",o),h=$("#cmdkh",o);if(!text.tr
   AIH.push({role:"user",content:text});inp.value="";aiPaint(o);h.textContent="🤖 Думаю…";inp.disabled=true;
   try{const j=await api("POST","/api/vs/ai/ask",{text,history:AIH.slice(0,-1).map(m=>({role:m.role,content:m.content}))});
     if((j.ev||[]).some(c=>(c.ph||[]).length))try{await fileToken()}catch(_){}
-    AIH.push({role:"assistant",content:j.answer||"",acts:j.actions||[],ev:j.ev||[],used:j.used||[],tables:j.tables||[]});h.textContent=j.used&&j.used.length?"🤖 Смотрел: "+j.used.join(", ")+" · "+Math.round((j.ms||0)/100)/10+" с":"";
+    AIH.push({role:"assistant",content:j.answer||"",acts:j.actions||[],ev:j.ev||[],used:j.used||[],tables:j.tables||[]});h.textContent=(j.used&&j.used.length?"🤖 Смотрел: "+j.used.join(", ")+" · "+Math.round((j.ms||0)/100)/10+" с":"🤖")+(j.rub!=null?" · ответ ≈"+String(j.rub).replace(".",",")+" ₽"+(j.today?" · сегодня ≈"+String(j.today.rub).replace(".",",")+" ₽":""):"");
     const auto=(j.actions||[]).find(a=>a.auto);if(auto){if(j.answer)toast(String(j.answer).slice(0,300),"ok");aiAct(auto,o);return}
     const ps=(j.actions||[]).find(a=>a.type==="pass");if(ps&&(j.actions||[]).length===1){aiPaint(o);setTimeout(()=>aiAct(ps,o),600);return}}
   catch(e){AIH.push({role:"assistant",content:"⚠ "+e.message,acts:[]});h.textContent=""}
@@ -6886,6 +6907,7 @@ async function aiSettings(){let st={};try{st=await api("GET","/api/vs/ai/status"
    <label class="f" for="aik">Секретный ключ (API-ключ)</label><input id="aik" type="password" autocomplete="new-password" placeholder="${st.key?"сохранён "+esc(st.key)+" — оставьте пустым, чтобы не менять":"вставьте секретный ключ"}">
    <label class="f" for="aim">Модель</label><input id="aim" list="aiml" value="${esc(st.model||"yandexgpt/latest")}"><datalist id="aiml"><option value="yandexgpt/latest">YandexGPT Pro</option><option value="aliceai-llm/latest">Alice AI</option><option value="yandexgpt-lite/latest">YandexGPT Lite</option></datalist>
    <div class="muted" style="font-size:13px;margin-top:4px">Ключ хранится только на сервере (файл с закрытым доступом), в браузер и в копии базы не попадает.</div>
+   <div id="aicost" style="margin-top:10px"></div>
    <div id="aires" style="margin-top:8px"></div><div class="row" style="margin-top:8px"><button class="btn" id="ailes" type="button">🧠 Уроки помощника (👍/👎)</button><a class="btn" href="#/aidocs" data-close>📚 Документы и справочник</a></div>
    <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn p grow" id="aisv">💾 Сохранить</button><button class="btn" id="aits">🔌 Проверить связь</button>${st.on?'<button class="btn" id="aioff">Отключить</button>':""}<button class="btn" data-close>Закрыть</button></div>`,box=>{
    $("#aisv",box).onclick=e=>act(e.target,async()=>{const r=await api("POST","/api/vs/ai/config",{folder:$("#aif",box).value.trim(),key:$("#aik",box).value.trim(),model:$("#aim",box).value.trim()});S.ai=null;$("#aik",box).value="";
@@ -6894,7 +6916,24 @@ async function aiSettings(){let st={};try{st=await api("GET","/api/vs/ai/status"
      $("#aires",box).innerHTML=`<div class="banner green">✓ Связь есть. Модель ответила: «${esc(r.reply)}»</div>${r.models&&r.models.length?`<div class="muted" style="font-size:13px;margin-top:4px">Доступные модели: ${r.models.map(m=>`<a href="#" data-aimm="${esc(m.replace(/^gpt:\/\/[^/]+\//,""))}">${esc(m.replace(/^gpt:\/\/[^/]+\//,""))}</a>`).join(" · ")}</div>`:""}`;
      box.querySelectorAll("[data-aimm]").forEach(a=>a.onclick=ev=>{ev.preventDefault();$("#aim",box).value=a.dataset.aimm})});
    {const l=$("#ailes",box);if(l)l.onclick=e=>act(e.target,()=>aiLessons())}
+   aiCostBox(box);
    const off=$("#aioff",box);if(off)off.onclick=()=>{if(!confirm("Отключить помощника и удалить ключ с сервера?"))return;act(off,async()=>{await api("POST","/api/vs/ai/config",{off:true});S.ai=null;closeModal()},"Помощник отключён")}})}
+// 1.9.91: 💰 расход помощника — сегодня / месяц / по дням, дневной лимит в ₽ и цены (меняются здесь)
+async function aiCostBox(box){const el=$("#aicost",box);if(!el)return;let c;try{c=await api("GET","/api/vs/ai/cost")}catch(e){el.innerHTML="";return}
+  const rb=v=>String(Math.round((+v||0)*100)/100).replace(".",",");const ov=c.limit&&c.today.rub>=c.limit;
+  const pr=Object.keys(c.prices||{});
+  el.innerHTML=`<div class="card" style="margin:0"><b>💰 Расход помощника</b>
+   <div class="banner ${ov?"red":c.limit&&c.today.rub>=c.limit*0.7?"yellow":"green"}" style="margin-top:6px">Сегодня ≈${rb(c.today.rub)} ₽${c.limit?" из "+rb(c.limit)+" ₽":""} · запросов к модели ${c.today.calls}${c.today.ocr?" · снимков "+c.today.ocr:""} · за месяц ≈${rb(c.month)} ₽${ov?"<br>Лимит исчерпан: помощник и переводчик ждут до завтра, снимки читаются бесплатным распознаванием.":""}</div>
+   <div class="muted" style="font-size:13px;margin-top:4px">Цена считается по токенам из ответа Yandex (оценка — точная сумма в «Биллинг → Детализация»). Каждый вопрос — 1–4 запроса к модели. Дешевле всего модель <b>yandexgpt-lite/latest</b> (в 6 раз дешевле Pro).</div>
+   <div class="grid2" style="margin-top:6px"><div><label class="f" for="aclim">Дневной лимит, ₽ (0 — без лимита)</label><input id="aclim" inputmode="decimal" value="${rb(c.limit)}"></div>
+    <div><label class="f" for="acoth">Другая модель, ₽ за 1000 токенов</label><input id="acoth" inputmode="decimal" value="${rb(c.other)}"></div>
+    ${pr.map((m,i)=>`<div><label class="f" for="acp${i}">${esc(m)}, ₽ за 1000 токенов</label><input id="acp${i}" data-acm="${esc(m)}" inputmode="decimal" value="${rb(c.prices[m])}"></div>`).join("")}
+    <div><label class="f" for="acop">Снимок (печатный), ₽ за страницу</label><input id="acop" inputmode="decimal" value="${rb(c.ocr_page)}"></div>
+    <div><label class="f" for="acoh">Снимок (рукопись), ₽ за страницу</label><input id="acoh" inputmode="decimal" value="${rb(c.ocr_hand)}"></div></div>
+   <button class="btn p" id="acsv" style="margin-top:8px">💾 Сохранить лимит и цены</button>
+   ${c.days&&c.days.length?`<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">По дням (14 дней)</summary><div class="tw"><table><tr><th>День</th><th>≈ ₽</th><th>Запросов</th><th>Снимков</th></tr>${c.days.map(d=>`<tr><td>${dmy(d.day)}</td><td>${rb(d.rub)}</td><td>${d.calls}</td><td>${d.ocr||""}</td></tr>`).join("")}</table></div></details>`:""}</div>`;
+  $("#acsv",el).onclick=e=>act(e.target,async()=>{const prices={};el.querySelectorAll("[data-acm]").forEach(i=>prices[i.dataset.acm]=i.value);
+    await api("POST","/api/vs/ai/cost",{limit:$("#aclim",el).value,other:$("#acoth",el).value,ocr_page:$("#acop",el).value,ocr_hand:$("#acoh",el).value,prices});aiCostBox(box)},"Сохранено")}
 // 1.9.89: 📱 SMS (SMS.ru) и 🔑 код получателя — настройки (администратор); ключ только на сервере, сюда не возвращается
 const SMS_RUB=8;   // ≈ одна SMS с бесплатным именем отправителя: МТС 6 ₽, Мегафон 8 ₽, Билайн 8,80 ₽ (SMS.ru, декабрь 2026)
 const smsParts=t=>{t=String(t||"");const n=t.length;if(!n)return 0;if(/^[\x20-\x7E\n\r]*$/.test(t))return n<=160?1:Math.ceil(n/153);return n<=70?1:Math.ceil(n/67)};
@@ -7655,6 +7694,33 @@ async function mpzCodes(rid,after){const L=(await api("GET","/api/vs/mpz/codes/"
       const items=[...mb.querySelectorAll("[data-mzi]")].map(c=>({id:L[+c.dataset.mzi].id,code:c.querySelector("[data-mzk]").value.trim(),name:c.querySelector("[data-mzn]").value.trim(),remember:rem}));
       const r=await api("POST","/api/vs/mpz/codes",{items});closeModal();toast("Сохранено: "+r.saved+" поз.","ok");if(after)await after()})})}
 
+// 1.9.93: закрытие заявки (своей и чужой) — по каждой позиции ном. № из МПЗ и из какого прихода (партии) взят материал; можно несколько приходов с количеством
+async function closeInfo(rid,after,justClosed,next){const L=(await api("GET","/api/vs/close/info/"+encodeURIComponent(rid))).items||[];if(!L.length){if(next)next();return}
+  const opt=(x,s)=>`<option value="">— откуда взято —</option>${x.sources.map((h,j)=>`<option value="${j}" ${s&&s.flag&&s.flag===h.flag?"selected":""}>${h.first?"⬅ ":""}${esc(h.label)}</option>`).join("")}<option value="other" ${s&&!s.flag&&s.label?"selected":""}>другое — вписать…</option>`;
+  const srow=(x,s)=>`<div class="row" data-srow style="gap:6px;margin-top:4px;flex-wrap:wrap"><select data-ssel style="flex:1;min-width:200px">${opt(x,s)}</select><input data-stxt placeholder="приход / УПД / место" value="${esc(s&&!s.flag?s.label:"")}" style="flex:1;min-width:160px;${s&&!s.flag&&s.label?"":"display:none"}"><input data-sq inputmode="decimal" placeholder="кол-во" value="${s&&s.qty!=null?fmtQ(s.qty):""}" style="width:90px"></div>`;
+  modal(`<h3>📦 ${justClosed?"Заявка закрыта — ":""}Ном. № и откуда взято</h3><div class="muted">Не обязательно: можно пропустить и заполнить потом (кнопка «📦 Ном. № и откуда взято» на заявке). Ном. №: 🟢 уверенно / запомнен, 🟡 выберите из похожих, ⚪ впишите. Приходы — партии на карте склада по поставщику, УПД и названию.</div>
+   <div style="max-height:62vh;overflow:auto;margin-top:8px">${L.map((x,i)=>{const cur=x.mpz_code?{code:x.mpz_code,name:x.mpz_name}:x.sug;const S0=x.src.length?x.src:[{flag:"",label:"",qty:x.issued||null}];
+     return `<div class="card" style="margin-top:8px;padding:10px" data-cii="${i}"><div class="row" style="justify-content:space-between;gap:8px"><b>${i+1}. ${esc(x.material)}</b><span class="pill ${MZC[x.state][1]}">${MZC[x.state][0]}</span></div>
+      ${x.project_name||x.name1c?`<div class="muted" style="font-size:13px">${x.project_name?"Проектное: "+esc(x.project_name):""}${x.project_name&&x.name1c?" · ":""}${x.name1c?"В 1С: "+esc(x.name1c):""}</div>`:""}
+      <div class="muted" style="font-size:13px">выдано ${fmtQ(x.issued)} ${esc(x.unit||"")}</div>
+      ${x.cands.length?`<select data-mzc style="margin-top:6px"><option value="">— ном. № из МПЗ (${x.cands.length}) —</option>${x.cands.map((c,j)=>`<option value="${j}" ${c.code===cur.code&&c.name===cur.name?"selected":""}>${esc(c.code)} — ${esc(c.name)}${c.qty?" · ост. "+fmtQ(c.qty)+" "+esc(c.unit):""}</option>`).join("")}</select>`:""}
+      <div class="g2x"><div><label class="f">Ном. №</label><input data-mzk value="${esc(cur.code||"")}"></div><div><label class="f">Наименование в МПЗ</label><input data-mzn value="${esc(cur.name||"")}"></div></div>
+      <label class="f">Взято из прихода</label><div data-srcs>${S0.map(s=>srow(x,s)).join("")}</div><a href="#" data-sadd style="font-size:14px">＋ ещё приход</a></div>`}).join("")}</div>
+   <div class="row" style="margin-top:12px;gap:6px;flex-wrap:wrap"><label class="btn sm"><input type="checkbox" id="cirem" checked> запомнить ном. №</label><button class="btn p grow" id="ciok">💾 Сохранить</button><button class="btn" id="cisk">Пропустить</button></div>`,
+  mb=>{// ушли со страницы заявки — окно закрывается само (заполнить потом: кнопка «📦 Ном. № и откуда взято»)
+    const hc=()=>{window.removeEventListener("hashchange",hc);if($("#ciok"))closeModal()};window.addEventListener("hashchange",hc);
+    $("#cisk",mb).onclick=()=>{window.removeEventListener("hashchange",hc);closeModal();if(next)next()};
+    const bind=c=>{c.querySelectorAll("[data-ssel]").forEach(sel=>sel.onchange=()=>{const t=sel.parentNode.querySelector("[data-stxt]");t.style.display=sel.value==="other"?"":"none";if(sel.value==="other")t.focus()})};
+    mb.querySelectorAll("[data-cii]").forEach(c=>{const x=L[+c.dataset.cii];bind(c);
+      const sel=c.querySelector("[data-mzc]");if(sel)sel.onchange=()=>{const k=x.cands[+sel.value];if(!k)return;c.querySelector("[data-mzk]").value=k.code;c.querySelector("[data-mzn]").value=k.name};
+      c.querySelector("[data-sadd]").onclick=ev=>{ev.preventDefault();const box=c.querySelector("[data-srcs]");if(box.querySelectorAll("[data-srow]").length>=6)return;box.insertAdjacentHTML("beforeend",srow(x,null));bind(c)}});
+    $("#ciok",mb).onclick=e=>act(e.target,async()=>{const rem=$("#cirem",mb).checked;
+      const items=[...mb.querySelectorAll("[data-cii]")].map(c=>{const x=L[+c.dataset.cii];
+        const src=[...c.querySelectorAll("[data-srow]")].map(rw=>{const v=rw.querySelector("[data-ssel]").value,q=rw.querySelector("[data-sq]").value.trim();
+          if(v==="other"){const t=rw.querySelector("[data-stxt]").value.trim();return t?{flag:"",label:t,qty:q}:null}
+          const h=x.sources[+v];return v!==""&&h?{flag:h.flag,label:h.label,qty:q}:null}).filter(Boolean);
+        return {id:x.id,code:c.querySelector("[data-mzk]").value.trim(),name:c.querySelector("[data-mzn]").value.trim(),remember:rem,src}});
+      const r=await api("POST","/api/vs/close/info",{items});window.removeEventListener("hashchange",hc);closeModal();toast("Сохранено: ном. № — "+r.saved+", откуда взято — "+r.src+" поз.","ok");if(after)await after();if(next)next()})})}
 /* ---------- 1.9.72: 📥 ОМТС — «барабан» PDF заявок Монтажа: проверка по PID, вписать поставщика / УПД / дату, № заявки вверху, подпись ОМТС ---------- */
 const OPS={ok:["✅ можно выдавать","g"],wait:["⏳ УПД ещё нет","y"],no:["⛔ выдавать нельзя","r"],none:["⛔ нет в оперативке","r"]};
 OMT.need=false;
@@ -8110,17 +8176,19 @@ async function fgOpen(){const box=$("#fgo");if(!box)return;let R=[];try{R=await 
     return `<a class="line" href="#/request/${r.id}" style="color:inherit;text-decoration:none;gap:8px"><div style="flex:1;min-width:0"><b>№ ${esc(r.number)}</b> <span class="pill b">🤝 ${esc(r.keeper)}</span><div class="muted">${esc(r.object||"")}${r.recipient?" · "+esc(r.recipient):""}</div></div>
       <div style="text-align:right;white-space:nowrap"><b>${full} из ${I.length}</b><div class="muted" style="font-size:12px">выдано полностью</div></div></a>`}).join(""):`<div class="muted">Нет. Чужую заявку добавьте кнопкой «＋ Чужая заявка» — укажите кладовщика.</div>`}
 async function fgExcel(){const L=await all("foreign_issues",fgFilter(),"date,created");if(!L.length)throw new Error("Нечего выгружать — журнал по этому фильтру пуст.");
-  const H=["Дата","Кладовщик","№ заявки","Объект","Получатель","Поз.","Материал","Ед.","Заказано","Выдано (эта запись)","Выдано всего","Остаток","Больше заявки","Фото груза","Фото заявки","Примечание","Внёс","Записано"];
+  // 1.9.92: оба наименования из позиции заявки (проектное и в 1С)
+  const ids=[...new Set(L.map(x=>x.item).filter(Boolean))];let IT={};for(let i=0;i<ids.length;i+=40){try{(await all("request_items",ids.slice(i,i+40).map(id=>`id="${id}"`).join("||"),"sort")).forEach(it=>IT[it.id]=it)}catch(_){}}
+  const H=["Дата","Кладовщик","№ заявки","Объект","Получатель","Поз.","Материал","Проектное наименование","Наименование в 1С (склад)","Ед.","Заказано","Выдано (эта запись)","Выдано всего","Остаток","Больше заявки","Фото груза","Фото заявки","Примечание","Внёс","Записано"];
   const per=[FG.from?"с "+dmy(FG.from):"",FG.to?"по "+dmy(FG.to):""].filter(Boolean).join(" ")||"всё время";
   const r1=[[{v:"ВЫДАЧА ПО ЧУЖИМ ЗАЯВКАМ",s:XS.title}],[{v:"Период: "+per+(FG.keeper?" · кладовщик: "+FG.keeper:"")+(FG.q?" · поиск: "+FG.q:"")+" · выгружено "+new Date().toLocaleString("ru-RU"),s:XS.sub}],[],{h:32,c:H.map(h=>({v:h,s:XS.head}))}];
   L.forEach(x=>{const ord=num(x.ordered),aft=num(x.issued_after),ov=aft>ord+1e-9?Math.round((aft-ord)*1000)/1000:0,left=aft<ord?Math.round((ord-aft)*1000)/1000:0;
-    r1.push([{v:dmy(x.date),s:XS.txt},{v:x.keeper,s:XS.txt},{v:x.number,s:XS.txt},{v:x.object,s:XS.txt},{v:x.recipient,s:XS.txt},{v:num(x.pos),s:XS.num},{v:x.material,s:XS.txt},{v:x.unit,s:XS.txt},
+    r1.push([{v:dmy(x.date),s:XS.txt},{v:x.keeper,s:XS.txt},{v:x.number,s:XS.txt},{v:x.object,s:XS.txt},{v:x.recipient,s:XS.txt},{v:num(x.pos),s:XS.num},{v:x.material,s:XS.txt},{v:(IT[x.item]||{}).project_name||"",s:XS.txt},{v:(IT[x.item]||{}).name1c||"",s:XS.txt},{v:x.unit,s:XS.txt},
       {v:ord,s:XS.lock},{v:num(x.qty),s:XS.num},{v:aft,s:ov?XS.over:left?XS.part:XS.full},{v:left,s:left?XS.part:XS.full},{v:ov||"",s:ov?XS.sO:XS.txt},{v:num(x.ph_cargo)||"",s:XS.num},{v:num(x.ph_doc)||"",s:XS.num},{v:x.note,s:XS.txt},{v:x.by_name,s:XS.txt},{v:xDate(x.created),s:XS.dt}])});
   const K={};L.forEach(x=>{const k=x.keeper||"— не указан";const o=K[k]=K[k]||{req:new Set(),n:0,last:""};o.req.add(x.request);o.n++;if(x.date>o.last)o.last=x.date});
   const r2=[[{v:"ПО КЛАДОВЩИКАМ",s:XS.title}],[{v:"Период: "+per,s:XS.sub}],[],{h:28,c:["Кладовщик","Заявок","Строк выдачи","Последняя выдача"].map(h=>({v:h,s:XS.head}))}]
     .concat(Object.keys(K).sort((a,b)=>K[b].n-K[a].n).map(k=>[{v:k,s:XS.txt},{v:K[k].req.size,s:XS.num},{v:K[k].n,s:XS.num},{v:dmy(K[k].last),s:XS.txt}]));
   const cl=n=>{let x="";n++;while(n>0){const m=(n-1)%26;x=String.fromCharCode(65+m)+x;n=Math.floor((n-1)/26)}return x};
-  saveBlob(xlsxBlob([{name:"Выдача",cols:[16,22,14,24,22,6,40,8,11,13,12,11,12,10,10,24,20,16],rows:r1,freeze:4,merges:["A1:R1","A2:R2"],filter:"A4:"+cl(H.length-1)+r1.length},
+  saveBlob(xlsxBlob([{name:"Выдача",cols:[16,22,14,24,22,6,40,36,36,8,11,13,12,11,12,10,10,24,20,16],rows:r1,freeze:4,merges:["A1:T1","A2:T2"],filter:"A4:"+cl(H.length-1)+r1.length},
     {name:"По кладовщикам",cols:[28,10,14,18],rows:r2,freeze:4,merges:["A1:D1"]}]),"Chuzhie_zayavki_"+tday()+".xlsx")}
 </script>
 </body>

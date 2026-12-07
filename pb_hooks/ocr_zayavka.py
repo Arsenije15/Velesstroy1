@@ -128,20 +128,37 @@ def words(s): return re.findall(r"[A-Za-zА-Яа-яЁё]{3,}", s or "")
 def quality(s):  # сколько «настоящих» слов — шум со скана даёт обрывки
     w = words(s); return sum(len(x) for x in w) - 3 * len(re.findall(r"[=_|~“”‘’`^<>]", s or ""))
 
-def find_table(g):
+def vrun(ver, x):   # самый длинный непрерывный отрезок вертикальной линии около x
+    col = ver[:, max(0, x - 3):x + 4].max(1) > 0
+    best = cur = 0; s0 = b0 = 0
+    for y, v in enumerate(col):
+        if v:
+            if cur == 0: s0 = y
+            cur += 1
+            if cur > best: best, b0 = cur, s0
+        else: cur = 0
+    return best, b0
+
+def find_table(g, strict=False):
     hor, ver = masks(g)
     H, W = g.shape
     xs = [x for x in peaks(ver.sum(0) / 255, H * 0.10) if 12 < x < W - 12]   # края кадра — не линии
+    if strict and len(xs) >= 6:
+        # 1.9.91 (PDF от Алисы): над таблицей рамка «Номер заявки / Начальник участка / Склад» — её короткие вертикали не колонки
+        runs = {x: vrun(ver, x) for x in xs}; mx = max(r[0] for r in runs.values())
+        xs = [x for x in xs if runs[x][0] >= 0.4 * mx]
     if len(xs) < 6: return None
     x0, x1 = xs[0], xs[-1]
     # горизонтальные линии внутри ширины таблицы
     band = hor[:, x0:x1]
     ys = peaks(band.sum(1) / 255, (x1 - x0) * 0.25)
+    if len(ys) < 4: ys = peaks(band.sum(1) / 255, (x1 - x0) * 0.12)   # 1.9.91 (7227, стр. 2): бледный скан — линии строк рвутся на куски
     # вертикальные линии: где по высоте они есть (граница таблицы)
     vv = ver[:, x0:x1].sum(1) / 255
     rows_with_v = np.where(vv > 255 * 0 + 3)[0]
     if not len(rows_with_v) or len(ys) < 4: return None
     top, bot = int(rows_with_v.min()), int(rows_with_v.max())
+    if strict: top = max(top, min(runs[x][1] for x in xs) - 5)   # 1.9.91: верх таблицы — по длинным вертикалям (без рамки над ней)
     ys = [y for y in ys if top - 15 <= y <= bot + 15]
     return {"xs": xs, "ys": ys, "top": top, "bot": bot, "hor": hor, "ver": ver}
 
@@ -275,7 +292,7 @@ def header_fields(text):
 
 def page_rows(img, first, prev=None):
     g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
-    tb = find_table(g)
+    tb = find_table(g, WORDS is not None)
     if not tb: return None, [], {}
     hor, ver = tb["hor"], tb["ver"]
     lines = cv2.dilate(cv2.bitwise_or(hor, ver), np.ones((5, 5), np.uint8))
@@ -300,6 +317,11 @@ def page_rows(img, first, prev=None):
         head_to = bands[start - 2][0]; break
     col, heads = map_columns(clean, xs, head_from, head_to)
     found = sum(1 for k in ("project", "unit", "qty", "supplier") if any(w in " ".join(heads) for w in dict(KEYS)[k]))
+    if found < 2 and start == 0 and len(bands) > 1:
+        # 1.9.91 (PDF от Алисы): шапка колонок — первая полоса таблицы, данные — со второй
+        col0, heads0 = map_columns(clean, xs, bands[0][0], bands[0][1])
+        f0 = sum(1 for k in ("project", "unit", "qty", "supplier") if any(w in " ".join(heads0) for w in dict(KEYS)[k]))
+        if f0 >= 2: col, heads, found, start = col0, heads0, f0, 1
     x0, x1 = xs[0], xs[-1]
     centers = [((xs[j] + xs[j + 1]) / 2 - x0) / max(1, x1 - x0) for j in range(len(xs) - 1)]
     cont = False
@@ -378,6 +400,14 @@ def page_rows(img, first, prev=None):
         if WORDS is not None and it["qty"] is None and not it["rd"] and len(words(it["material"])) < 2: continue   # обрывок текста под таблицей
         if re.search(r"пто|оот|подпис|должност", lc(it["material"])) and it["qty"] is None: continue
         if it["qty"] is None and not it["rd"] and not it["unit"] and not it["supplier"] and not it["objcode"]: continue   # 1.9.84: хвост подписи «…выдаче СИЗ)» под таблицей
+        # 1.9.91 (7227, стр. 5): блок «ПОДТВЕРЖДЕНИЕ ВЫДАЧИ / ПОЛУЧЕНИЯ», «Вед. специалист …», подписи — не позиции
+        if not it["rd"] and (len(it["material"]) < 3 or re.search(r"выдач|получени|о?дпис|специалист|\bсиз\b|ф\.\s?и\.\s?о|должност|^в?\s*работу$", lc(" ".join([it["material"], it["project"], it["name1c"], it["supplier"]])))): continue
+        # 1.9.91: продолжение ячейки предыдущей строки («(ГПП, отрезок 13 м.)») — дописываем к материалу выше
+        if items and it["qty"] is None and not it["rd"] and re.match(r"[(а-яёa-z]", it["material"]) and not it["supplier"]:
+            pv = items[-1]; pv["material"] = (pv["material"] + " " + it["material"]).strip()
+            if pv.get("name1c") and it["name1c"]: pv["name1c"] = (pv["name1c"] + " " + it["name1c"]).strip()
+            if pv.get("project") and it["project"]: pv["project"] = (pv["project"] + " " + it["project"]).strip()
+            continue
         warn = []
         if it["qty"] is None: warn.append("qty")
         if len(it["material"]) < 5: warn.append("material")
@@ -408,6 +438,18 @@ def check_doc(it):
         if not (1 <= int(m.group(1)) <= 31 and 1 <= int(m.group(2)) <= 12): it["warn"].append("supply_doc")
     it["supplier"] = re.sub(r"(\s+\S{1,2})+$", lambda m: m.group(0) if re.fullmatch(r"\s+(ООО|АО|ИП)", m.group(0)) else "", it["supplier"]).strip(" +-=")
 
+def big_images(path):
+    # 1.9.91: страницы-сканы (картинка почти во всю страницу) — если по тексту PDF на них ничего не нашлось, читаем как скан
+    # (скан, на который ОМТС напечатал поставщика / УПД: в тексте PDF только эти надписи, материалов там нет)
+    pg = set()
+    try:
+        r = subprocess.run(["pdfimages", "-list", path], capture_output=True, text=True, timeout=60)
+        for l in r.stdout.splitlines()[2:]:
+            f = l.split()
+            if len(f) > 4 and f[2] == "image" and int(f[3]) >= 1500 and int(f[4]) >= 1500: pg.add(int(f[0]))
+    except Exception: pass
+    return pg
+
 def main(path):
     t0 = time.time()
     tmp = tempfile.mkdtemp(prefix="vsocr")
@@ -416,8 +458,10 @@ def main(path):
         low = path.lower()
         with open(path, "rb") as f: magic = f.read(5)
         textpdf = False
+        scans = set()
         if magic.startswith(b"%PDF"):
             textpdf = pdf_text_chars(path) > 200
+            if textpdf: scans = big_images(path)
             subprocess.run(["pdftoppm", "-r", "300", "-png", "-l", "6", path, os.path.join(tmp, "p")], check=True, timeout=120)
             pages = sorted(os.path.join(tmp, x) for x in os.listdir(tmp) if x.endswith(".png"))
         else:
@@ -433,7 +477,7 @@ def main(path):
                 WORDS = pdf_words(path, i + 1, img.shape[1], img.shape[0])
                 if len(WORDS) > 20:
                     h, its, d = page_rows(img, not header, prev)
-                    if d.get("cols"):
+                    if d.get("cols") and (its or (i + 1) not in scans):
                         if not d.get("cont"): prev = {"n": d["n"], "ratios": d["ratios"]}
                         for it in its: it["page"] = i + 1; it["src"] = "text"
                         if h: header = h

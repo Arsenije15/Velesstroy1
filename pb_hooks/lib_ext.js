@@ -88,7 +88,7 @@ function findActs(app, upd, supplier) {
 // Текст для поиска без учёта регистра
 const SEARCH = {
   requests: ["number", "object", "recipient", "note"],
-  request_items: ["material", "supplier", "rd", "supply_doc"],
+  request_items: ["material", "supplier", "rd", "supply_doc", "project_name", "name1c", "mpz_code", "mpz_name"],   // 1.9.92: оба наименования и ном. № МПЗ тоже ищутся
   acts: ["act_no", "supplier", "torg", "material", "reason", "project", "note"],
   receipts: ["upd_number", "supplier", "sender", "vehicle"],
   activity_log: ["summary", "user_name"],

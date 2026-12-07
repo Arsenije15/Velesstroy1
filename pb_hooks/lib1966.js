@@ -179,12 +179,16 @@ function proposal(app, texts, src) {
 }
 // снимок → текст (python: Yandex Vision OCR, иначе tesseract в нескольких вариантах)
 function ocr(app, path, hand) {
-  const envp = require(`${__hooks}/lib1946.js`).paths(app).state + "/ai.env";
+  // 1.9.91: дневной лимит помощника исчерпан — снимок читаем бесплатным распознаванием на сервере (без Yandex)
+  const C = require(`${__hooks}/lib1991.js`); const lim = C.over(app);
+  const envp = lim ? "/nonexistent/ai.env" : require(`${__hooks}/lib1946.js`).paths(app).state + "/ai.env";
   let txt = "";
   try { txt = toString($os.cmd("timeout", "180", "nice", "-n", "10", "python3", `${__hooks}/ocr_issue.py`, path, envp, hand ? "hand" : "page").output()); }
   catch (err) { throw new BadRequestError("Распознавание не запустилось на сервере: " + String(err).slice(0, 200)); }
   let j = null; try { j = JSON.parse(txt); } catch (_) { throw new BadRequestError("Не удалось прочитать снимок."); }
   if (j.error) throw new BadRequestError(j.error);
+  if (j.src === "yandex") { try { j.rub = C.accountOcr(app, j.model); } catch (_) {} }   // 1.9.91: цена распознанных страниц
+  if (lim) j.warning = ((j.warning ? j.warning + " " : "") + "Дневной лимит помощника исчерпан (≈" + lim.spent + " ₽ из " + lim.limit + " ₽) — снимок прочитан бесплатным распознаванием, проверьте строки.").trim();
   return j;
 }
 // 1.9.82: окно проверки — заявка по номеру (добавить вручную / исправить «не найдена») и одна строка заново («на снимке» исправили)

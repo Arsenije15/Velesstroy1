@@ -9,6 +9,7 @@ function sigOf(P) {
 function snapshot(app, force) {
   const B = require(`${__hooks}/lib1946.js`); const P = B.paths(app); const E = B.readEnv(P.state + "/backup.env");
   if (!(E.S3_KEY && E.S3_SECRET && E.S3_BUCKET)) return { skipped: "noconf" };
+  try { $os.stat(P.state + "/cloud.off"); return { skipped: "off" }; } catch (_) {}   // 1.9.91: копия в облако выключена в программе
   const sig = sigOf(P);   // размер и время (нс) файлов базы + отметка «были записи» от сервера
   let last = ""; try { last = toString($os.readFile(P.state + "/snap.sig")); } catch (_) {}
   let dirty = false; try { dirty = !!app.store().get("vs_db_dirty"); } catch (_) {}

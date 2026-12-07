@@ -170,6 +170,8 @@ PY
   rm -rf "$T"
 }
 
+# 1.9.91: «Копия в облако» выключена в программе («💾 Резервные копии») — к облаку не обращаемся вообще (ни операций, ни денег)
+if [ -f "$STATE/cloud.off" ] && [ "${1:-all}" != "conf" ] && [ "${VS_FORCE_CLOUD:-}" != "1" ]; then exit 0; fi
 case "${1:-all}" in
   push) cmd_push ;;
   files) cmd_files; cmd_push; cmd_check ;;

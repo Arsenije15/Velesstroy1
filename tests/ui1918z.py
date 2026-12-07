@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+# VELESSTROY 1.9.18 — будильник в «Заметках» (/zametki/)
+import os, json; os.environ["no_proxy"] = "*"
+from playwright.sync_api import sync_playwright
+B = "http://127.0.0.1:8099"; RES = []
+def ok(n, c, i=""):
+    RES.append((n, bool(c))); print(("PASS " if c else "FAIL ") + n + ("" if c else "  ← " + str(i)[:300]), flush=True)
+with sync_playwright() as p:
+    br = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-proxy-server", "--autoplay-policy=no-user-gesture-required"]); errs = []
+    ctx = br.new_context(viewport={"width": 390, "height": 800}, locale="ru-RU"); ctx.grant_permissions(["notifications"], origin=B)
+    pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script("window.__N=[];const _N=window.Notification;window.Notification=function(t,o){window.__N.push([t,o&&o.body])};window.Notification.permission='granted';window.Notification.requestPermission=()=>Promise.resolve('granted');")
+    pg.goto(B + "/zametki/"); pg.wait_for_timeout(800)
+    ok("Поле ⏰ (дата и время) рядом с новой заметкой", pg.locator("#rmi").count() == 1 and pg.get_attribute("#rmi", "type") == "datetime-local")
+    pg.fill("#tx", "Позвонить поставщику"); pg.fill("#rmi", pg.evaluate("(()=>{const d=new Date(Date.now()+3600e3);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)})()")); pg.click("#ad"); pg.wait_for_timeout(400)
+    ok("Заметка с напоминанием: видно «⏰ дата время»", pg.locator(".rm").count() == 1 and "⏰" in pg.locator(".rm").inner_text())
+    ok("Поле ⏰ очищено после добавления", pg.input_value("#rmi") == "")
+    pg.fill("#tx", "Проверить стропы"); pg.click("#ad"); pg.wait_for_timeout(300)
+    ok("Без напоминания — как раньше", pg.locator(".it").count() == 2 and pg.locator(".rm").count() == 1)
+    # срок пришёл: сдвигаем время напоминания в прошлое
+    pg.evaluate("(()=>{const L=JSON.parse(localStorage.getItem('vs_zametki_v1'));L.find(x=>x.text==='Позвонить поставщику').remind=new Date(Date.now()-1000).toISOString();localStorage.setItem('vs_zametki_v1',JSON.stringify(L))})()")
+    pg.evaluate("tick()"); pg.wait_for_timeout(500)
+    ok("Время пришло: окно «⏰ Напоминание» с текстом", pg.locator("#alarm").count() == 1 and "Позвонить поставщику" in pg.locator("#alarm").inner_text())
+    ok("Системное уведомление отправлено", pg.evaluate("window.__N.length") >= 1 or pg.evaluate("navigator.serviceWorker && !!navigator.serviceWorker.controller"), pg.evaluate("window.__N"))
+    pg.evaluate("tick()"); pg.wait_for_timeout(300)
+    ok("Второй раз не звенит (один раз на напоминание)", pg.locator("#alarm").count() == 1 and pg.evaluate("window.__N.length") <= 1)
+    pg.click("#als"); pg.wait_for_timeout(300)
+    rm = pg.evaluate("JSON.parse(localStorage.getItem('vs_zametki_v1')).find(x=>x.text==='Позвонить поставщику')")
+    ok("«Отложить на 10 мин» — новое время, окно закрыто", pg.locator("#alarm").count() == 0 and not rm["fired"] and 500 < (pg.evaluate("Date.parse(%s)" % json.dumps(rm["remind"])) - pg.evaluate("Date.now()")) / 1000 < 700)
+    pg.evaluate("(()=>{const L=JSON.parse(localStorage.getItem('vs_zametki_v1'));L[0].remind=new Date(Date.now()-1000).toISOString();L[0].fired=false;localStorage.setItem('vs_zametki_v1',JSON.stringify(L))})()")
+    pg.reload(); pg.wait_for_timeout(1500)
+    ok("После перезагрузки страницы просроченное напоминание звенит", pg.locator("#alarm").count() == 1)
+    pg.click("#ald"); pg.wait_for_timeout(300)
+    ok("«✔ Сделано» из окна — заметка в «Сделано»", "Сделано · 1" in pg.locator("#tabs").inner_text())
+    pg.once("dialog", lambda d: d.accept("20.12.2030 09:30")); pg.locator("[data-a]").first.click(); pg.wait_for_timeout(300)
+    ok("⏰ у старой заметки: «20.12.30, 09:30»", "20.12.30" in pg.locator(".rm").first.inner_text() and "09:30" in pg.locator(".rm").first.inner_text(), pg.locator("#ls").inner_text())
+    pg.once("dialog", lambda d: d.accept("")); pg.locator("[data-a]").first.click(); pg.wait_for_timeout(300)
+    ok("Пустое — напоминание убрано", pg.locator(".rm").count() == 0)
+    pg.once("dialog", lambda d: d.accept("завтра")); pg.locator("[data-a]").first.click(); pg.wait_for_timeout(300)
+    ok("Неверный формат — подсказка, ничего не меняется", pg.locator(".rm").count() == 0 and "Формат" in pg.locator("#toast").inner_text())
+    open("/tmp/zm.json", "w").write(json.dumps({"app": "vs-zametki", "items": [{"id": "imp1", "text": "Из копии с будильником", "at": "2026-11-14T05:00:00Z", "remind": "2030-01-01T06:00:00.000Z"}]}))
+    pg.set_input_files("#im", "/tmp/zm.json"); pg.wait_for_timeout(500)
+    ok("Перекрёстно: «Восстановить» из копии сохраняет напоминание", "Из копии с будильником" in pg.locator("#ls").inner_text() and pg.evaluate("JSON.parse(localStorage.getItem('vs_zametki_v1')).find(x=>x.id==='imp1').remind") == "2030-01-01T06:00:00.000Z")
+    ok("Без ошибок JavaScript", not errs, errs)
+    br.close()
+print("\n%d/%d passed" % (sum(1 for _, c in RES if c), len(RES)))

@@ -23,7 +23,7 @@ Odgovaraj na **srpskom latinicom**, kratko, prvo odgovor. Tekst u samoj aplikaci
 3. Kratak pregled izmena.
 4. Eksplicitan red **«Nije testirano»** — šta zavisi od provere sa pravim podacima.
 5. Ako nešto padne — **ne objavljivati**, nego reći.
-Postupak: skill `objava-verzije` (`.claude/skills/objava-verzije/SKILL.md`).
+Postupak: skill `objava-verzije` (`.claude/skills/objava-verzije/SKILL.md`). Testovi i lanac: folder `tests/` (uputstvo u `tests/README.md`).
 
 ## PocketBase JSVM — zamke
 - Konstante na nivou modula u `*.pb.js` **nisu vidljive** u handlerima — pomoćne funkcije u `libNNNN.js`, učitavati sa `require(`${__hooks}/libNNNN.js`)`.

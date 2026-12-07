@@ -45,7 +45,8 @@ routerAdd("POST", "/api/vs/ai/ask", (e) => {
   if (!text) throw new BadRequestError("Напишите, что нужно.");
   const t0 = Date.now(); const r = require(`${__hooks}/lib1962.js`).ask($app, a, L, b.history, text);
   r.ms = Date.now() - t0;
-  try { L.log($app, a, "ai_ask", "", "", "🤖 " + text.slice(0, 200) + (r.used.length ? " → " + r.used.join(", ") : ""), {}); } catch (_) {}
+  try { L.log($app, a, "ai_ask", "", "", "🤖 " + text.slice(0, 200) + (r.used.length ? " → " + r.used.join(", ") : "") + " · ≈" + String(r.rub || 0).replace(".", ",") + " ₽ (" + (r.tok || 0) + " ток.)", { rub: r.rub || 0, tok: r.tok || 0, calls: r.calls || 0 }); } catch (_) {}   // 1.9.91: цена вопроса в журнале
+  try { r.today = require(`${__hooks}/lib1991.js`).today($app); } catch (_) {}
   return e.json(200, r);
 }, $apis.requireAuth("users"));
 // приход материала за период (и без помощника: команда «пришло арматура 3 месяца»)

@@ -1,0 +1,77 @@
+Fajlovi koje testovi čitaju, a nisu u repou (prave zajavke, UPD, slike — poslovni podaci).
+Na novom nalogu: ponovo ih uploaduj u chat (dobiju novo ime u /mnt/user-data/uploads/) i ispravi putanju u testu,
+ili ih stavi u /home/claude/pbtest/ pod istim imenom. Test kome fajl fali — preskočiti ili popraviti putanju.
+
+Iz /mnt/user-data/uploads/ (ime počinje identifikatorom ovog naloga):
+  /mnt/user-data/uploads/
+  /mnt/user-data/uploads/06cf4127-*
+  /mnt/user-data/uploads/084ed8cd-*.xlsx
+  /mnt/user-data/uploads/084ed8cd-415325.____2912____09.11.2026_..________1.7.___-1-1.xlsx
+  /mnt/user-data/uploads/09671399-*.jpg
+  /mnt/user-data/uploads/217069f8-*.pdf
+  /mnt/user-data/uploads/2b75cabb-___________1___6232____02________2026__.pdf
+  /mnt/user-data/uploads/2fab43a0-7262____04.12.2026________1____2___.pdf
+  /mnt/user-data/uploads/3df435ef-455-*.pdf
+  /mnt/user-data/uploads/57ac219e-_____925____22.09.2026______.pdf
+  /mnt/user-data/uploads/787afd72-410003.C____104_____05.10.2026___________1.xlsx
+  /mnt/user-data/uploads/7e5402b4-____________________016-30316____09.11.26.pdf
+  /mnt/user-data/uploads/8e627161-__-4433_12.11.2026.pdf
+  /mnt/user-data/uploads/99253e7d-*.pdf
+  /mnt/user-data/uploads/c11d75e1-*.jpg
+  /mnt/user-data/uploads/ddee71ba-image.jpg
+
+U /home/claude/pbtest/:
+  Petrovich.png
+  aosr_sample.pdf
+  calc35.xlsx
+  cert1.pdf
+  cert2.pdf
+  claim.doc
+  eso.xlsx
+  f52.xlsx
+  g41_bad.jpg
+  g41_big.jpg
+  journal_sample.xlsx
+  m49.xlsx
+  m50.xlsx
+  m58.xlsx
+  map35.xlsx
+  map39.xlsx
+  map47.xlsx
+  mz1.xlsx
+  mz2.xlsx
+  mz33h.xlsx
+  mz33j.xlsx
+  mz33n.xlsx
+  mz33r.xlsx
+  mz33z.xlsx
+  mz34s.xlsx
+  mzt.xlsx
+  n37c.xlsx
+  n37i.xlsx
+  n37t.xlsx
+  norms37.xlsx
+  o_aged.xlsx
+  p40_5.jpg
+  p52.jpg
+  plan.xlsx
+  s55.png
+  sat35.jpg
+  shots/5_z_mobile.png
+  shots/act199.xlsx
+  shots/f1917.png
+  shots/h1917.png
+  shots/journal.xlsx
+  shots/left.xlsx
+  shots/p1317.pdf
+  skk_journal.xlsx
+  t36.jpg
+  u55a.jpg
+  u55b.jpg
+  urk.xlsx
+  urm.xlsx
+  vid.mp4
+  walk.xlsx
+  walk_cmp.xlsx
+  wh60.xlsx
+  zreg.xlsx
