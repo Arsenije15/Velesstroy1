@@ -159,13 +159,13 @@ def main():
                 with open(path, "wb") as f:
                     f.write(data)
                 m["files"].append({"path": path, "name": safe(fn)})
-            if not m["files"]:  # без вложений — заявка текстом в самом письме
-                t = body_text(msg).strip()
-                if t:
-                    path = os.path.join(out, "%d_text.txt" % uid)
-                    with open(path, "w", encoding="utf-8") as f:
-                        f.write(t[:60000])
-                    m["text"] = path
+            # текст письма — всегда (1.9.95): без вложений это «Заявка текстом» / таблица УПД; для «Чужая» — строки выдачи
+            t = body_text(msg).strip()
+            if t:
+                path = os.path.join(out, "%d_text.txt" % uid)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(t[:60000])
+                m["text"] = path
             res["mails"].append(m)
         print(json.dumps(res, ensure_ascii=False))
     finally:

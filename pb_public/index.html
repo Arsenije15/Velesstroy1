@@ -441,7 +441,9 @@ function dt(s){const d=pd(s);return d?d.toLocaleString("ru-RU",{day:"2-digit",mo
 function tm(s){const d=pd(s);if(!d)return"—";const t=new Date();const same=d.toDateString()===t.toDateString();
   return same?d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
 function dLocalInput(d){const z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,16)}
-function toast(msg,cls){const box=$("#toast");while(box.children.length>=2)box.firstChild.remove();const el=document.createElement("div");el.textContent=msg;if(cls)el.className=cls;$("#toast").appendChild(el);setTimeout(()=>el.remove(),cls==="err"?6500:3500)}
+function toast(msg,cls,lnk){const box=$("#toast");while(box.children.length>=2)box.firstChild.remove();const el=document.createElement("div");el.textContent=msg;if(cls)el.className=cls;
+  if(lnk){el.style.pointerEvents="auto";const a=document.createElement("a");a.href=lnk.h;a.textContent=lnk.t;a.className="btn sm";a.style.cssText="margin-left:10px;background:#fff;color:#111827";a.onclick=()=>el.remove();el.appendChild(a)}   // 1.9.95: кнопка в уведомлении
+  $("#toast").appendChild(el);setTimeout(()=>el.remove(),lnk?12000:cls==="err"?6500:3500)}
 const can = {
   write:()=>["admin","manager","storekeeper"].includes(role()),
   manage:()=>["admin","manager"].includes(role()),
@@ -616,6 +618,13 @@ async function ntfLoad(){if(!ntfOk())return;if(can.mz())return mzNtf();
         R.forEach(r=>{const L=g[r.id]||[];if(L.length&&L.every(x=>num(x.qty_issued)>=num(x.qty_ordered)&&num(x.qty_ordered)>0)){const t=L.map(x=>x.updated).sort().pop();ev.push({t,kind:"rqfull",r})}
           if(r.pickup_until&&r.pickup_until<today&&L.some(x=>num(x.qty_issued)<num(x.qty_ordered)))ev.push({t:r.pickup_until+" 21:00:00.000Z",kind:"rqpick",r})})}}catch(_){}
     if(!appOn())try{const d2=new Date(Date.now()-2*86400000).toISOString().replace("T"," ");(await all("upd_docs",`status="new"&&created<="${d2}"`,"created",null,"id,number,date,supplier,status,created")).forEach(u=>ev.push({t:new Date(new Date(String(u.created).replace(" ","T")).getTime()+2*86400000).toISOString().replace("T"," "),kind:"updnew",u}))}catch(_){}NTF.rem=ev.slice(ev0)}else if(NTF.rem)ev.push(...NTF.rem);
+  // 1.9.95: ✉ письма, которые ждут подтверждения (кто видит «Папки»): цифра на 🔔, всплывающее окно с кнопкой, системное уведомление
+  if(cmdOk()&&can.write())try{const j=await api("GET","/api/vs/mail/alerts");const M=j.items||[];NTF.seenMail=NTF.seenMail||new Set();
+    M.forEach(m=>ev.push({t:m.at,kind:"mailin",mi:m}));
+    M.filter(m=>!NTF.seenMail.has(m.id+m.status)).forEach(m=>{NTF.seenMail.add(m.id+m.status);
+      if(!NTF.loaded||!m.known||Date.now()-new Date(String(m.at).replace(" ","T")).getTime()>1800000)return;   // первый вход и чужой отправитель (⚠) — только в списке
+      const t=mailTitle(m),h=mailHref(m);toast(t,"ok",{h,t:m.kind==="fgn"?"Открыть выдачу":"Открыть папку"});
+      try{if(window.Notification&&Notification.permission==="granted"){const n=new Notification("ВЕЛЕССТРОЙ — письмо",{body:t+(m.from?" · от "+m.from:""),tag:"m"+m.id});n.onclick=()=>{window.focus();location.hash=h}}}catch(_){}})}catch(_){}
   // 1.9.21: сообщения / цитаты от администратора
   try{const B=await all("broadcasts",`created>="${d14}"`,"-created");const had=!!BC.last;BC.last=B[0]||null;if(!had&&BC.last&&S.route==="home"&&!$(".mysl"))setTimeout(vHome,0);B.forEach(b=>{if(b.author!==S.user.id)ev.push({t:b.created,kind:"bc",b})})}catch(_){}
   // 1.9.19: бэкап на компьютер — раз в неделю (администратор)
@@ -623,13 +632,16 @@ async function ntfLoad(){if(!ntfOk())return;if(can.mz())return mzNtf();
     let since=l?l+7*864e5:0;if(!since){try{since=+localStorage.getItem("vs_bk_due")||0;if(!since){since=Date.now();localStorage.setItem("vs_bk_due",String(since))}}catch(_){since=Date.now()}}
     ev.push({t:new Date(since).toISOString().replace("T"," "),kind:"bk"})}}
   NTF.loaded=true;
-  {const ACT={reqact:1,reqflag:1,rqfull:1,rqpick:1,updnew:1,req7:1,note:1};let k=0;NTF.items=ev.sort((x,y)=>String(y.t).localeCompare(String(x.t))).filter(e=>ACT[e.kind]||k++<80)}   // 1.9.24: «надо сделать» не вытесняются старыми событиями
+  {const ACT={reqact:1,reqflag:1,rqfull:1,rqpick:1,updnew:1,req7:1,note:1,mailin:1};let k=0;NTF.items=ev.sort((x,y)=>String(y.t).localeCompare(String(x.t))).filter(e=>ACT[e.kind]||k++<80)}   // 1.9.24: «надо сделать» не вытесняются старыми событиями
   if(!ntfSeen()&&NTF.items[0])try{localStorage.setItem(ntfKey(),NTF.items.find(e=>e.kind!=="note"&&e.kind!=="req7")?NTF.items.find(e=>e.kind!=="note"&&e.kind!=="req7").t:"0")}catch(_){}   // первый вход — старые акты не сыпем; напоминания и долгие заявки — показываем
   ntfPaint()}
 function ntfPaint(){const n=$("#ntfn");if(!n)return;const s=ntfSeen();const k=NTF.items.filter(e=>e.t>s&&!(e.kind==="new"&&e.a.created_by===S.user.id)).length;n.hidden=!k;n.textContent=k>99?"99+":k}
-const ntfTitle=e=>({reqact:"⚠ Новый акт № "+(e.x&&e.x.act_no)+" — по вашей заявке № "+(e.x&&e.x.number),reqflag:"📍 Материал по вашей заявке № "+(e.x&&e.x.number)+": "+(e.x&&e.x.material)+" — флажок № "+(e.x&&e.x.flag_no)+(e.x&&e.x.zone?", "+e.x.zone:"")+(e.x&&e.x.upd?" (УПД № "+e.x.upd+(e.x.supplier?", "+e.x.supplier:"")+")":""),new:"📋 Новый акт № "+(e.a&&e.a.number),closed:"✔ Акт закрыт № "+(e.a&&e.a.number),req7:"⏳ Заявка № "+(e.r&&e.r.number)+" в работе больше 7 дней (с передачи "+(e.r&&e.r.handed_at?dmy(String(e.r.handed_at).slice(0,10)):"")+")",note:"⏰ Напоминание",bk:"💾 Пора сделать бэкап на компьютер",bc:"💬 "+(e.b?e.b.text:""),rqfull:"✅ Заявка № "+(e.r&&e.r.number)+" выдана полностью — закройте",rqpick:"📦 Заявка № "+(e.r&&e.r.number)+": прошёл срок «забрать до» "+(e.r&&e.r.pickup_until?dmy(e.r.pickup_until):""),updnew:"📄 УПД № "+(e.u&&e.u.number)+" без приёмки больше 2 дней",mzlow:"⚠ Ниже минимума: "+(e.i&&(MZS[e.i.section][1]+" "+e.i.name+(e.i.size?" "+e.i.size:""))),mztask:"⏰ Задача: "+(e.k&&e.k.title)})[e.kind];
-const ntfHref=e=>e.kind==="reqflag"&&e.x?"#/map/o="+e.x.flag:e.x?"#/request/"+e.x.request:e.i?"#/mzitem/"+e.i.id:e.k?"#/mztasks":e.u?"#/upd/"+e.u.id:e.kind==="bc"?"#/home":e.kind==="bk"?"#/backup":e.a?"#/skkact/"+e.a.id:e.r?"#/request/"+e.r.id:e.n?"#/request/"+e.n.request:"#/";
-const ntfSub=e=>{if(e.kind==="reqflag"&&e.x)return "на флажке: "+esc(e.x.flag_material)+(e.x.qty?" — "+esc(e.x.qty)+" "+esc(e.x.unit||""):"")+" · совпало: "+esc(e.x.why)+" · нажмите — откроется флажок с фото";
+const ntfTitle=e=>({reqact:"⚠ Новый акт № "+(e.x&&e.x.act_no)+" — по вашей заявке № "+(e.x&&e.x.number),reqflag:"📍 Материал по вашей заявке № "+(e.x&&e.x.number)+": "+(e.x&&e.x.material)+" — флажок № "+(e.x&&e.x.flag_no)+(e.x&&e.x.zone?", "+e.x.zone:"")+(e.x&&e.x.upd?" (УПД № "+e.x.upd+(e.x.supplier?", "+e.x.supplier:"")+")":""),new:"📋 Новый акт № "+(e.a&&e.a.number),closed:"✔ Акт закрыт № "+(e.a&&e.a.number),req7:"⏳ Заявка № "+(e.r&&e.r.number)+" в работе больше 7 дней (с передачи "+(e.r&&e.r.handed_at?dmy(String(e.r.handed_at).slice(0,10)):"")+")",note:"⏰ Напоминание",bk:"💾 Пора сделать бэкап на компьютер",bc:"💬 "+(e.b?e.b.text:""),rqfull:"✅ Заявка № "+(e.r&&e.r.number)+" выдана полностью — закройте",rqpick:"📦 Заявка № "+(e.r&&e.r.number)+": прошёл срок «забрать до» "+(e.r&&e.r.pickup_until?dmy(e.r.pickup_until):""),updnew:"📄 УПД № "+(e.u&&e.u.number)+" без приёмки больше 2 дней",mzlow:"⚠ Ниже минимума: "+(e.i&&(MZS[e.i.section][1]+" "+e.i.name+(e.i.size?" "+e.i.size:""))),mztask:"⏰ Задача: "+(e.k&&e.k.title),mailin:e.mi?mailTitle(e.mi):""})[e.kind];
+// 1.9.95: ✉ письмо в 🔔
+const mailTitle=m=>(m.kind==="fgn"?"✉ Чужая по почте: выдача"+(m.number?" по заявке № "+m.number:"")+(m.known?" — ждёт «Записать выдачу»":""):(m.kind==="upd"?"✉ УПД по почте":"✉ Заявка по почте")+(m.number?(m.kind==="upd"?" № ":" З-")+m.number:"")+(m.status==="ready"?" — ждёт подтверждения":""))+(m.known?"":" · ⚠ чужой отправитель — прочитайте кнопкой");
+const mailHref=m=>m.kind==="fgn"?"#/foreign":"#/inbox/"+(m.kind==="upd"?"upd":"zay");
+const ntfHref=e=>e.mi?mailHref(e.mi):e.kind==="reqflag"&&e.x?"#/map/o="+e.x.flag:e.x?"#/request/"+e.x.request:e.i?"#/mzitem/"+e.i.id:e.k?"#/mztasks":e.u?"#/upd/"+e.u.id:e.kind==="bc"?"#/home":e.kind==="bk"?"#/backup":e.a?"#/skkact/"+e.a.id:e.r?"#/request/"+e.r.id:e.n?"#/request/"+e.n.request:"#/";
+const ntfSub=e=>{if(e.mi)return (e.mi.from?"от "+esc(e.mi.from):"")+(e.mi.subject?" · «"+esc(e.mi.subject)+"»":"");if(e.kind==="reqflag"&&e.x)return "на флажке: "+esc(e.x.flag_material)+(e.x.qty?" — "+esc(e.x.qty)+" "+esc(e.x.unit||""):"")+" · совпало: "+esc(e.x.why)+" · нажмите — откроется флажок с фото";
   if(e.x)return esc(e.x.material)+" · акт ("+esc(e.x.act_src)+") от "+dmy(e.x.act_date)+(e.x.supplier?" · "+esc(e.x.supplier):"")+(e.x.reason?" — "+esc(String(e.x.reason).slice(0,80)):"")+" · совпало: "+esc(e.x.why);if(e.i)return "остаток "+fmtQ(e.i.qty)+" "+esc(e.i.unit||"")+" при минимуме "+fmtQ(e.i.min_qty)+(e.i.place?" · 📍 "+esc(e.i.place):"");if(e.k)return (e.k.people?"👷 "+esc(e.k.people)+" · ":"")+"срок "+dmy(e.k.due);
   if(e.u)return esc(e.u.supplier||"")+" · от "+dmy(String(e.u.date||"").slice(0,10))+" · загружен "+dt(e.u.created);
   if(e.r&&(e.kind==="rqfull"||e.kind==="rqpick"))return esc(e.r.object||"")+" · "+esc(e.r.recipient||"")+(e.r.phone?" · 📞 "+esc(e.r.phone):"");
@@ -637,9 +649,9 @@ const ntfSub=e=>{if(e.kind==="reqflag"&&e.x)return "на флажке: "+esc(e.x
   if(e.r){const d=Math.floor((Date.now()-new Date(String(e.r.created).replace(" ","T")).getTime())/86400000);return esc(e.r.object||"")+" · ввели "+dt(e.r.created)+" · открыта "+d+" дн."}
   if(e.b)return "от "+esc(e.b.author_name||"")+" · "+dt(e.b.created);if(e.n)return esc(e.n.text);if(e.kind==="bk"){const l=bkLast();return l?"последний — "+dt(new Date(l).toISOString())+" ("+Math.floor((Date.now()-l)/864e5)+" дн. назад)":"бэкапа на этом компьютере ещё не было"}return ""};
 function ntfOpen(){const s=ntfSeen();
-  modal(`<h3>🔔 Уведомления</h3><div class="muted">${can.mz()?"Позиции ниже минимального остатка, просроченные задачи, сообщения.":"Сообщения, акты СКК за 14 дней, заявки (больше 7 дней, выдано — не закрыто, срок «забрать до»), УПД без приёмки, напоминания из заметок."}</div>
+  modal(`<h3>🔔 Уведомления</h3><div class="muted">${can.mz()?"Позиции ниже минимального остатка, просроченные задачи, сообщения.":"Сообщения, акты СКК за 14 дней, заявки (больше 7 дней, выдано — не закрыто, срок «забрать до»), УПД без приёмки, напоминания из заметок"+(cmdOk()&&can.write()?", письма из ✉ почты, которые ждут подтверждения":"")+"."}</div>
    <div style="max-height:60vh;overflow:auto;margin-top:8px">${NTF.items.map(e=>{const nw=e.t>s;
-     return `<a class="it" href="${ntfHref(e)}" style="display:block;padding:10px;border-left:4px solid ${{new:"var(--r)",closed:"var(--g)",reqflag:"var(--g)",req7:"var(--o)",note:"var(--b)",bk:"var(--v)",bc:"var(--acc,#f59e0b)",rqfull:"var(--g)",rqpick:"var(--r)",updnew:"var(--o)",mzlow:"var(--r)",mztask:"var(--o)"}[e.kind]};margin-bottom:6px;background:${nw?"#eef4ff":"#fff"};border-radius:8px;text-decoration:none;color:inherit">
+     return `<a class="it" href="${ntfHref(e)}" style="display:block;padding:10px;border-left:4px solid ${{new:"var(--r)",closed:"var(--g)",reqflag:"var(--g)",req7:"var(--o)",note:"var(--b)",bk:"var(--v)",bc:"var(--acc,#f59e0b)",rqfull:"var(--g)",rqpick:"var(--r)",updnew:"var(--o)",mzlow:"var(--r)",mztask:"var(--o)",mailin:"var(--b)"}[e.kind]};margin-bottom:6px;background:${nw?"#eef4ff":"#fff"};border-radius:8px;text-decoration:none;color:inherit">
       <div><b>${esc(ntfTitle(e))}</b>${nw?' <span class="pill b">НОВОЕ</span>':""} <span class="muted">${dt(e.t)}</span></div><div class="muted">${ntfSub(e)}</div></a>`}).join("")||'<div class="muted">Уведомлений нет</div>'}</div>
    <div class="row" style="margin-top:10px;gap:6px">${can.admin()&&!S.user.scope&&!appOn()?`<a class="btn" href="#/bc" data-bclink>📣 Сообщение всем</a>`:""}${can.write()&&!S.user.scope&&!appOn()?`<a class="btn" href="#/walk">🚶 Обход склада</a>`:""}<button class="btn grow" data-close>Закрыть</button></div>`,box=>box.querySelectorAll("a[href]").forEach(x=>x.addEventListener("click",()=>setTimeout(closeModal,0))));
   try{if(NTF.items[0])localStorage.setItem(ntfKey(),NTF.items[0].t)}catch(_){}ntfPaint()}
@@ -1458,7 +1470,7 @@ async function vRequests(_id,changed){
   ${W?`<div class="row noprint" style="margin-bottom:14px"><button class="btn acc big grow" id="rqNew" style="width:auto">＋ НОВАЯ ЗАЯВКА</button>${can.zay()?"":`<button class="btn big grow g" id="rqTun" style="width:auto">🚚 Погрузка по шагам</button><button class="btn big grow" id="rqShip" style="width:auto">🚛 Отгрузка из нескольких заявок</button><a class="btn big" href="#/inbox/zay" id="rqInb" style="width:auto">📁 Папка заявок</a><label class="btn big" id="rqIss" style="width:auto" title="Снимок или текст «Заявка 7112: … - 1800 м2» — спишу количества, вы проверите">📷 Выдача по снимку<input type="file" id="rqIssF" accept="image/*,application/pdf" hidden></label>`}</div>`:""}
   ${rqTabs()}
   <div class="card noprint"><div class="row">
-   <div class="grow"><label class="f">№ заявки, объект или получатель</label><input id="rqq" value="${esc(RQ.q)}"></div>
+   <div class="grow"><label class="f">№ заявки, материал, объект или получатель</label><input id="rqq" value="${esc(RQ.q)}"></div>
    <div class="grow"><label class="f">Материал</label><input id="rqm" value="${esc(RQ.mat)}" placeholder="например: арматура"></div></div>
    <div class="row"><div class="grow"><label class="f">С даты</label><input id="rqf" type="date" value="${RQ.from}"></div>
    <div class="grow"><label class="f">По дату</label><input id="rqt" type="date" value="${RQ.to}"></div></div>
@@ -1498,10 +1510,10 @@ async function vRequests(_id,changed){
     if(S.route!=="requests")return;
     const ids=j.items.map(x=>x.id);
     const items=ids.length?await all("request_items",ids.map(i=>`request="${i}"`).join("||"),"sort"):[];
-    const mq=RQ.mat.toLowerCase();
+    const mq=RQ.mat||(rqWordy(RQ.q)?RQ.q:"");   // 1.9.95: найденные позиции — по обоим наименованиям
     // 1.9.74: таблица по-новому — объединённые ячейки (главное крупно, второе мелко), статус только для исключений, «Нужно сделать» — кнопки-действия, прочее — в «⋯»
     const rows=j.items.map(r=>{const its=items.filter(i=>i.request===r.id);const full=its.filter(i=>itemState(i)==="full").length;const left=its.filter(i=>itemState(i)!=="full");
-      const hit=mq?its.filter(i=>i.material.toLowerCase().includes(mq)):[];const todo=rqTodo(r,its,left);const who=r.recipient||uname(r.created_by);
+      const hit=mq?its.filter(i=>wmatch(mq,i.search_lc||i.material)):[];const todo=rqTodo(r,its,left);const who=r.recipient||uname(r.created_by);
       const days=r.status==="open"&&!rqMail(r)?rqDays(r):null;const late=days!=null&&days>=7;
       const sub=r.status==="open"?(rqMail(r)?`<b style="color:var(--y)">на почте, ещё не передали</b>`:`<b style="color:${late?"var(--r)":"inherit"}">${late?"⏰ ":""}в работе ${days} дн.</b>`)
         :r.status==="closed"&&r.closed_at?`<b data-cl="1">закрыта ${dt(r.closed_at)}</b>${RQ.status==="uchet"&&r.uchet_at?` · в учёте с ${dt(r.uchet_at)}`:""}`:r.status==="cancelled"?`<b style="color:var(--muted)">аннулирована</b>`:"";
@@ -1511,7 +1523,7 @@ async function vRequests(_id,changed){
        <div style="min-width:0"><div class="rq2m">${esc(who)}</div><div class="rq2s">${r.req_date?dt(r.req_date).slice(0,10):dt(r.created).slice(0,10)}</div></div>
        <div style="min-width:0"><div class="rq2m">${full} из ${its.length} поз.</div><div class="rq2s">${sub}${exc?` <span class="pill ${exc[1]}">${exc[0]}</span>`:""}${RQ.status==="all"?uchetPill(r):""}</div></div>
        <div class="rq2c">${todo.map(t=>t[0]==="acc"?`<button type="button" class="chip p" data-rqacc="${r.id}">✔ Принято</button>`:`<button type="button" class="chip ${t[2]}" data-rqdo="${t[0]}:${r.id}" title="${esc(t[3]||"")}">${esc(t[1])}</button>`).join("")}
-        ${hit.length?`<div class="rq2s" style="width:100%">🔎 ${hit.map(i=>esc(i.material)+": "+fmtQ(i.qty_issued)+" из "+fmtQ(i.qty_ordered)+" "+esc(i.unit)).join("; ")}</div>`:""}</div>
+        ${hit.length?`<div class="rq2s" style="width:100%">🔎 ${hit.map(i=>esc(i.material)+rqAlt(mq,i)+": "+fmtQ(i.qty_issued)+" из "+fmtQ(i.qty_ordered)+" "+esc(i.unit)).join("; ")}</div>`:""}</div>
        <button type="button" class="rq2x" data-rqm="${r.id}" aria-label="Действия с заявкой № ${esc(r.number)}">⋯</button></a>`}});
     RQ.rows=rows;const need=rows.filter(x=>x.todo.length).length;
     const html=j.items.length?`<div class="rq2bar"><span class="muted">${j.totalItems} заявок${j.totalPages>1?` · стр. ${j.page} из ${j.totalPages}`:""}</span><span class="seg"><button type="button" class="${RQ.need?"":"on"}" data-rqw="all">Все ${j.totalItems}</button><button type="button" class="${RQ.need?"on":""}" data-rqw="me">Ждут тебя ${need}</button></span></div>
@@ -1551,11 +1563,16 @@ const wHit=(T,w)=>{const d=diaW(w);if(d)return diasT(T).includes(d);const R=rngW
 const wmatch=(q,t)=>{const T=lcq(t).replace(/x/g,"х").replace(/(\d),(?=\d)/g,"$1.");return qWords(q).every(w=>wHit(T,w))};
 // поиск по видимым полям строки оперативки / МПЗ (а не по служебным колонкам файла)
 const operText=x=>[x.pid,x.object,x.subobject,x.code,x.name_proj,x.name_supp,x.name_1c,x.supplier,x.torg,x.gost,x.stage].join(" ");
+// 1.9.95: материал в общем поле поиска — если в запросе есть слово (не только номер); позиция найдена по другому наименованию — показать его
+const rqWordy=q=>/[A-Za-zА-Яа-яЁё]{3,}/.test(String(q||""));
+const rqAlt=(q,i)=>{if(wmatch(q,i.material||""))return "";const a=i.name1c&&wmatch(q,i.name1c)?"1С: "+i.name1c:i.project_name&&wmatch(q,i.project_name)?"проект: "+i.project_name:"";return a?` <span class="muted">(${esc(a)})</span>`:""};
 const mpzText=x=>[x.name,x.code,x.warehouse,x.quality].join(" ");
 const rqDateF=()=>RQ.status==="closed"||RQ.status==="debt"?"closed_at":RQ.status==="uchet"?"uchet_at":"created";
 async function rqFilter(){const f=[];const qq=s=>s.replace(/["\\]/g,"");
   if(RQ.status==="mail")f.push(`status="open"&&handed_at=""`);else if(RQ.status==="open")f.push(`status="open"&&handed_at!=""`);else if(RQ.status==="debt")f.push(`status="closed"&&signed_all=false`);else if(RQ.status==="uchet")f.push(`status="closed"&&uchet_status="in_uchet"`);else if(RQ.status!=="all"&&RQ.status!=="open")f.push(`status="${RQ.status}"`);
-  if(RQ.q)f.push("("+wfil(RQ.q)+")");
+  if(RQ.q){let ids=[];   // 1.9.95: в общем поле ищется и материал — по обоим наименованиям (проектное и в 1С)
+    if(rqWordy(RQ.q))try{ids=[...new Set((await all("request_items",wfil(RQ.q),"-created")).filter(i=>wmatch(RQ.q,i.search_lc||i.material)).map(i=>i.request))].slice(0,150)}catch(_){}
+    f.push("("+wfil(RQ.q)+(ids.length?"||"+ids.map(i=>`id="${i}"`).join("||"):"")+")")}
   if(RQ.fg)f.push('keeper!=""');   // 1.9.81: только чужие
   const df=rqDateF();   // 1.9.69: «Закрытые» — по дате закрытия, «В учёте» — по дате передачи в учёт
   if(RQ.from)f.push(`${df}>="${new Date(RQ.from+"T00:00").toISOString().replace("T"," ")}"`);
@@ -3238,6 +3255,7 @@ const dsDate=x=>{const m=/(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(String(x||""));ret
 let RCPQ=[];   // очередь УПД из одной вставленной таблицы — по одной приёмке на УПД
 async function tunRecv(pre){await sugFresh(["supplier","sender","vehicle","ship_place"]);const c={upd:[],cargo:[],flag:null};
   if(pre&&pre.ur){const u=pre.ur;Object.assign(c,{ur:u,urDone:true,updId:u.id,num:u.number,sup:u.supplier,updDate:u.date,mats:u.items.map(x=>({name:x.name,qty:x.qty,unit:x.unit})),upd:pre.file?[pre.file]:[],inbox:pre.inbox})}
+  if(pre&&pre.dsText)Object.assign(c,{dsPre:pre.dsText,inbox:pre.inbox});   // 1.9.95: таблица из письма — вставится в «📋 Таблица от DeepSeek» и разберётся
   const R=async()=>{c.r=await api("GET","/api/collections/receipts/records/"+c.rid);c.items=await all("checklist_items",`receipt="${c.rid}"`,"sort");return c.r};
   const ok=()=>c.r&&["in_progress","pending_approval","nonconformity"].includes(c.r.status);
   tunnel({title:"Приёмка материала",okLast:"ЗАВЕРШИТЬ ПРИЁМКУ",c,exitAsk:"Выйти? Созданная приёмка останется в «Открытых приёмках».",steps:[
@@ -3281,6 +3299,7 @@ async function tunRecv(pre){await sugFresh(["supplier","sender","vehicle","ship_
         RCPQ=G.slice(1);c.dsInfo=`✔ УПД № ${g.upd} · ${g.sup} · ${g.items.length} поз.`+(RCPQ.length?` — ещё ${RCPQ.length} УПД в очереди: ${RCPQ.map(x=>"№ "+x.upd).join(", ")} (после этой приёмки — следующая)`:"");
         const nn=$("#tu",box);if(nn)nn.value=g.upd;const mm=$("#turm",box);if(mm){mm.innerHTML=matEdHtml(c.mats,"turme");matEdBind(mm,()=>c.mats,v=>c.mats=v)}if(o)o.innerHTML=`<b style="color:#047857">${esc(c.dsInfo)}</b>`;rb()};
       $("#tudgo",box).onclick=dsTake;$("#tudt",box).addEventListener("paste",()=>setTimeout(dsTake,50));
+      if(c.dsPre){$("#tudt",box).value=c.dsPre;c.dsPre=null;dsTake()}
       $("#tudcp",box).onclick=async()=>{const t=await dsPrompt();try{await navigator.clipboard.writeText(t);toast("Запрос скопирован — вставьте в DeepSeek вместе с фото УПД","ok")}catch(_){const a=$("#tudpt",box);$("#tudp",box).hidden=false;a.value=t;a.select();toast("Скопируйте запрос из поля","ok")}};
       $("#tuded",box).onclick=async()=>{const p=$("#tudp",box);p.hidden=!p.hidden;if(!p.hidden)$("#tudpt",box).value=await dsPrompt()};
       $("#tudps",box).onclick=async()=>{try{DS_PROMPT=(await api("POST","/api/vs/dsprompt",{prompt:$("#tudpt",box).value.trim()})).prompt;toast("Запрос сохранён — для всех","ok");$("#tudp",box).hidden=true}catch(er){toast(er.message,"err")}};
@@ -6779,7 +6798,7 @@ async function vInbox(sub){if(!cmdOk()){location.hash="#/home";return}
     if(st)st.textContent=n?`✔ Загружено файлов: ${n}`:"";await inbLoad()};
   const inp=$("#inbf");if(inp)inp.onchange=()=>{const f=[...inp.files];inp.value="";up(f)};
   const zone=$("#inbup");if(W&&zone){zone.ondragover=e=>{e.preventDefault();zone.style.outline="2px dashed #3b82f6"};zone.ondragleave=()=>{zone.style.outline=""};zone.ondrop=e=>{e.preventDefault();zone.style.outline="";up(e.dataTransfer.files)}}
-  if(W)api("GET","/api/vs/mail/status").then(m=>{const z=$("#inbup");if(z&&m&&m.on&&m.user){const d=document.createElement("div");d.className="muted";d.id="inbmail";d.style.marginTop="6px";d.innerHTML=`✉ Или письмом на <b>${esc(m.user)}</b> — вложения и текст письма сами попадут сюда (проверка каждые ${m.every} мин${m.last_check?", последняя "+dt(m.last_check):""}).${m.last_error?` <span style="color:var(--r)">⚠ ${esc(m.last_error)}</span>`:""}`;z.appendChild(d)}}).catch(()=>{});
+  if(W)api("GET","/api/vs/mail/status").then(m=>{const z=$("#inbup");if(z&&m&&m.on&&m.user){const d=document.createElement("div");d.className="muted";d.id="inbmail";d.style.marginTop="6px";d.innerHTML=`✉ Или письмом на <b>${esc(m.user)}</b> с «${esc(String((k==="upd"?m.wu:m.wz)||(k==="upd"?"УПД":"Заявка")).split(",")[0].trim())}» в теме — вложения или текст письма сами попадут сюда (проверка каждые ${m.every} мин${m.last_check?", последняя "+dt(m.last_check):""}).${m.last_error?` <span style="color:var(--r)">⚠ ${esc(m.last_error)}</span>`:""}`;z.appendChild(d)}}).catch(()=>{});
   await inbLoad();inbLoop()}
 async function inbLoad(){const k=INB.k;let d;try{d=await api("GET","/api/vs/inbox/list?kind="+k)}catch(e){const l=$("#inbl");if(l)l.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
   if(!$("#inbl")||INB.k!==k)return;INB.d=d;inbPaint()}
@@ -6789,6 +6808,8 @@ function inbSum(x){const m=x.sum;if(!m)return "";const dd=v=>v?String(v).slice(0
     ${m.over?`<div style="color:#dc2626">⚠ больше остатка по PID: ${m.over} поз.</div>`:""}${m.doubt?`<div style="color:#b45309">⚠ проверить по бумаге: ${m.doubt} поз.</div>`:""}
     ${m.name_no&&m.number&&m.name_no.replace(/\W/g,"")!==String(m.number).replace(/\W/g,"")?`<div style="color:#b45309">⚠ в имени файла № ${esc(m.name_no)}, в заявке № ${esc(m.number)}</div>`:""}
     ${m.dup?`<div style="color:#dc2626">⚠ Заявка № ${esc(m.dup.number)} уже есть в программе (${m.dup.status==="open"?(m.dup.handed?"в работе":"на почте"):m.dup.status==="closed"?"закрыта":m.dup.status}) — <a href="#/request/${m.dup.id}">открыть</a></div>`:""}`;
+  if(m.dstext)return `<div>УПД № <b>${esc(m.number||"—")}</b>${m.seller?" · "+esc(m.seller):""}</div><div class="muted">📋 таблица из текста письма (DeepSeek / Алиса) · строк: <b>${m.n||"?"}</b>${m.nupd>1?" · УПД в таблице: "+m.nupd+" — приёмки по очереди":""}</div>
+    ${m.dup?`<div style="color:#dc2626">⚠ Приёмка по УПД № ${esc(m.dup.number)} уже есть — <a href="#/receipt/${m.dup.id}">открыть</a></div>`:""}`;   // 1.9.95
   return `<div>УПД № <b>${esc(m.number||"—")}</b>${m.date?" от "+dd(m.date):""}${m.seller?" · "+esc(m.seller):""}</div><div class="muted">строк: <b>${m.n}</b> · ${m.sum_ok?"✔ сумма строк = «Всего к оплате»":"⚠ сумму сверить"}${x.ms?" · "+Math.round(x.ms/1000)+" с":""}</div>
     ${m.dup?`<div style="color:#dc2626">⚠ Приёмка по УПД № ${esc(m.dup.number)} уже есть — <a href="#/receipt/${m.dup.id}">открыть</a></div>`:""}${inbOper(m.oper)}`}
 // 1.9.75: сразу после чтения — сверка с оперативкой
@@ -6822,6 +6843,7 @@ async function inbFile(it){const ft=await fileToken();const r=await fetch(`/api/
 // подтверждение: заявка — обычная форма с прочитанным (вы проверяете и сохраняете → «на почте»); УПД — «Новая приёмка» с прочитанным УПД
 async function inbConfirm(id){const it=await api("GET","/api/vs/inbox/item/"+id);if(it.status!=="ready")throw new Error("Файл ещё не прочитан");const file=await inbFile(it);
   if(it.kind==="zay")return requestForm(null,{res:it.result,file,inbox:it.id,name:it.name});
+  if(it.result&&it.result.dstext)return tunRecv({dsText:await file.text(),inbox:it.id});   // 1.9.95: УПД текстом из письма — как «📋 Таблица от DeepSeek»
   const u=await api("GET","/api/collections/upd_docs/records/"+it.result.upd_doc);return tunRecv({ur:updFromRec(u),file,inbox:it.id})}
 // очередь идёт, пока открыта папка (и раз в минуту — сам сервер): по одному файлу; прочитанный — сразу в «Ждут подтверждения»
 async function inbLoop(){if(INB.run)return;INB.run=true;
@@ -6942,7 +6964,7 @@ const smsParts=t=>{t=String(t||"");const n=t.length;if(!n)return 0;if(/^[\x20-\x
 async function mailSettings(){let st={};try{st=await api("GET","/api/vs/mail/status")}catch(e){toast(e.message,"err");return}
   const lg=st.log||[];
   modal(`<h3>✉ Почта для заявок</h3>
-   <div class="muted">Отдельный ящик (например velesstroy.zajavki@yandex.ru). Программа сама проверяет его: вложения PDF / фото и текст письма попадают в папку «Заявки» (УПД — в «Поставки»), читаются и ждут вашего подтверждения. На почте ничего не удаляется. Бесплатно: нейросеть не используется.</div>
+   <div class="muted">Отдельный ящик (например velesstroy.zajavki@yandex.ru). Программа сама проверяет его и читает письма со словом в теме: «Заявка» — в папку «Заявки», «УПД» — в «Поставки», «Чужая» — выдача по чужим заявкам. Вложения PDF / фото или текст письма (Алиса / DeepSeek) читаются и ждут вашего подтверждения. На почте ничего не удаляется. Бесплатно: нейросеть не используется.</div>
    <div class="banner ${st.on?"green":"yellow"}" style="margin-top:8px">${st.on?`Включена · ${esc(st.user)} · каждые ${st.every} мин`:"Выключена"}${st.last_check?` · проверено ${dt(st.last_check)}`:""}${st.last_error?`<br><span style="color:var(--r)">⚠ ${esc(st.last_error)}</span>`:""}</div>
    <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="mlon" ${st.on?"checked":""} style="width:22px;height:22px"> <b>Проверять почту</b></label>
    <div class="g2x"><div><label class="f" for="mlu">Адрес ящика</label><input id="mlu" type="email" value="${esc(st.user||"")}" placeholder="velesstroy.zajavki@yandex.ru"></div><div><label class="f" for="mle">Проверять каждые (мин)</label><input id="mle" inputmode="numeric" value="${esc(st.every||5)}"></div></div>
@@ -6950,14 +6972,19 @@ async function mailSettings(){let st={};try{st=await api("GET","/api/vs/mail/sta
    <div class="muted" style="font-size:13px">Не обычный пароль, а пароль приложения. Хранится только на сервере, в браузер не возвращается.</div>
    <label class="f" for="mla">Свои отправители (через запятую; «@firma.ru» — весь домен). Пусто — все.</label><textarea id="mla" rows="2" placeholder="ivanov@firma.ru, @velesstroy.ru">${esc(st.allow||"")}</textarea>
    <div class="muted" style="font-size:13px">Письмо от чужого адреса тоже попадёт в папку, но со значком ⚠ и читаться само не будет — прочитайте кнопкой, если это заявка.</div>
+   <div class="card" style="padding:8px;margin-top:8px"><b>Слово в теме письма — какие письма читать</b> <span class="muted">(через запятую; все три пусто — читать все письма)</span>
+    <div class="g2x"><div><label class="f" for="mlwz">📋 Заявка → папка «Заявки»</label><input id="mlwz" value="${esc(st.wz==null?"заявка, zajavka":st.wz)}" placeholder="заявка"></div>
+     <div><label class="f" for="mlwu">📄 УПД → «Поставки (УПД)»</label><input id="mlwu" value="${esc(st.wu==null?"упд, upd":st.wu)}" placeholder="упд"></div></div>
+    <label class="f" for="mlwf">🤝 Чужая → выдача по чужим заявкам (строки «заявка - материал - количество», после кнопки «Записать выдачу»)</label><input id="mlwf" value="${esc(st.wf==null?"чужая":st.wf)}" placeholder="чужая">
+    <div class="muted" style="font-size:13px">Письмо без этих слов в теме не читается — только строка «пропущено» в журнале ниже. На почте ничего не удаляется.</div></div>
    <details style="margin-top:6px"><summary class="muted">Сервер (для Яндекса менять не нужно)</summary><div class="g2x"><div><label class="f" for="mlh">IMAP-сервер</label><input id="mlh" value="${esc(st.host||"imap.yandex.ru")}"></div><div><label class="f" for="mlpt">Порт</label><input id="mlpt" inputmode="numeric" value="${esc(st.port||993)}"></div></div></details>
    <div id="mlres" style="margin-top:8px"></div>
    <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn p grow" id="mlsv">💾 Сохранить</button>${st.user&&st.pass?`<button class="btn" id="mlck">✉ Проверить сейчас</button><button class="btn" id="mloff">Отключить и удалить пароль</button>`:""}<button class="btn" data-close>Закрыть</button></div>
-   ${lg.length?`<h3 style="margin-top:14px">Последние письма</h3><div style="max-height:240px;overflow:auto"><table class="tbl" id="mllog"><tr><th>Когда</th><th>От кого</th><th>Тема</th><th>В папку</th></tr>${lg.map(x=>`<tr><td style="white-space:nowrap">${dt(x.at)}</td><td>${esc(x.from)}${x.known?"":" ⚠"}</td><td>${esc(x.subject)}</td><td>${x.files?esc(x.what):`<span class="muted">ничего${x.skipped?" ("+esc(x.skipped)+")":""}</span>`}</td></tr>`).join("")}</table></div>`:""}`,box=>{
-   $("#mlsv",box).onclick=e=>act(e.target,async()=>{const r=await api("POST","/api/vs/mail/config",{on:$("#mlon",box).checked,user:$("#mlu",box).value.trim(),pass:$("#mlp",box).value.trim(),every:$("#mle",box).value.trim(),allow:$("#mla",box).value,host:$("#mlh",box).value.trim(),port:$("#mlpt",box).value.trim()});
+   ${lg.length?`<h3 style="margin-top:14px">Последние письма</h3><div style="max-height:240px;overflow:auto"><table class="tbl" id="mllog"><tr><th>Когда</th><th>От кого</th><th>Тема</th><th>В папку</th></tr>${lg.map(x=>`<tr><td style="white-space:nowrap">${dt(x.at)}</td><td>${esc(x.from)}${x.known?"":" ⚠"}</td><td>${esc(x.subject)}</td><td>${x.files?esc(x.what):x.ignored?`<span class="muted">⏭ ${esc(x.skipped||"пропущено")}</span>`:`<span class="muted">ничего${x.skipped?" ("+esc(x.skipped)+")":""}</span>`}</td></tr>`).join("")}</table></div>`:""}`,box=>{
+   $("#mlsv",box).onclick=e=>act(e.target,async()=>{const r=await api("POST","/api/vs/mail/config",{on:$("#mlon",box).checked,user:$("#mlu",box).value.trim(),pass:$("#mlp",box).value.trim(),every:$("#mle",box).value.trim(),allow:$("#mla",box).value,wz:$("#mlwz",box).value,wu:$("#mlwu",box).value,wf:$("#mlwf",box).value,host:$("#mlh",box).value.trim(),port:$("#mlpt",box).value.trim()});
      $("#mlp",box).value="";$("#mlon",box).checked=r.on;$("#mlres",box).innerHTML=`<div class="banner ${r.on?"green":"yellow"}">Сохранено · ${r.on?"почта проверяется каждые "+r.every+" мин":(r.user&&r.pass?"проверка выключена":"нужны адрес и пароль приложения")}</div>`},"Сохранено");
    const ck=$("#mlck",box);if(ck)ck.onclick=e=>act(e.target,async()=>{const r=await api("POST","/api/vs/mail/check",{});
-     $("#mlres",box).innerHTML=r.skipped?`<div class="banner yellow">${esc(r.skipped)}</div>`:`<div class="banner green">Писем: ${r.mails} · файлов в папку: ${r.files}${r.queued?" · читаются: "+r.queued:""}${r.unknown?" · ⚠ от чужих: "+r.unknown:""}${r.more?" · есть ещё — проверю в следующий раз":""}${r.skipped&&r.skipped.length?"<br>Пропущено: "+esc(r.skipped.join(", ")):""}</div>`});
+     $("#mlres",box).innerHTML=r.skipped?`<div class="banner yellow">${esc(r.skipped)}</div>`:`<div class="banner green">Писем: ${r.mails} · файлов в папку: ${r.files}${r.queued?" · читаются: "+r.queued:""}${r.fgn?" · 🤝 чужая (ждёт выдачи): "+r.fgn:""}${r.ignored?" · ⏭ без слова в теме: "+r.ignored:""}${r.unknown?" · ⚠ от чужих: "+r.unknown:""}${r.more?" · есть ещё — проверю в следующий раз":""}${r.skipped&&r.skipped.length?"<br>Пропущено: "+esc(r.skipped.join(", ")):""}</div>`});
    const off=$("#mloff",box);if(off)off.onclick=e=>{if(!confirm("Отключить почту и удалить пароль приложения с сервера?"))return;act(e.target,async()=>{await api("POST","/api/vs/mail/forget",{});closeModal();toast("✉ Почта отключена","ok")})}})}
 async function smsSettings(){let st={};try{st=await api("GET","/api/vs/sms/status")}catch(e){toast(e.message,"err");return}
   const ex=(tpl,v)=>String(tpl||"").replace(/\{([^{}]{1,20})\}/g,(m,k)=>v[k]!==undefined?v[k]:m).replace(/\s+/g," ").trim();
@@ -8123,7 +8150,7 @@ async function vForeign(id,changed){
   const W=can.write();await sugFresh(["keeper"]);
   $("#main").innerHTML=`<div class="row noprint" style="margin-bottom:8px"><a class="btn sm" href="#/requests">← К заявкам</a></div>
    <h1>🤝 Чужие заявки</h1><div class="muted" style="margin:-6px 0 12px">Заявки коллег-кладовщиков. Добавляются как свои (PDF или фото) — с именем кладовщика. Выдача — строкой: <b>заявка позиция количество</b>. Количество вычитается из заявки; в ноль не обязательно.</div>
-   ${W?`<div class="row noprint" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"><button class="btn acc big" id="fgNew" style="width:auto">＋ Чужая заявка (PDF / фото)</button></div>
+   ${W?`<div id="fgml"></div><div class="row noprint" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"><button class="btn acc big" id="fgNew" style="width:auto">＋ Чужая заявка (PDF / фото)</button></div>
    <div class="card"><h3 style="margin-top:0">✍ Выдача по чужим заявкам</h3>
     <label class="f" for="fgt">Строки — по одной: заявка позиция количество</label>
     <textarea id="fgt" rows="4" placeholder="7015 2 15&#10;7015 3 4,5&#10;7120 1 100" style="font-size:18px;font-family:inherit"></textarea>
@@ -8147,22 +8174,33 @@ async function vForeign(id,changed){
   let lt=0;const re=()=>{clearTimeout(lt);lt=setTimeout(()=>{FG.from=$("#fgf").value;FG.to=$("#fgto").value;FG.keeper=$("#fgkf").value.trim();FG.q=$("#fgq").value.trim();fgList()},300)};
   ["#fgf","#fgto"].forEach(s=>$(s).onchange=re);["#fgkf","#fgq"].forEach(s=>$(s).oninput=re);
   $("#fgx").onclick=e=>act(e.target,fgExcel);
-  await Promise.all([fgList(),fgOpen()])}
+  await Promise.all([fgList(),fgOpen(),W?fgMail():null])}
+// 1.9.95: ✉ письма «Чужая» — строки выдачи ждут проверки и кнопки «Записать выдачу»
+async function fgMail(){const box=$("#fgml");if(!box)return;let j;try{j=await api("GET","/api/vs/foreign/mail")}catch(e){box.innerHTML="";return}
+  const L=j.items||[];FG.mail=L;if(!$("#fgml"))return;
+  box.innerHTML=L.length?`<div class="card" style="border-left:4px solid #3b82f6;border-radius:0"><h3 style="margin-top:0">✉ Из почты — ждут выдачи: ${L.length}</h3>${L.map(m=>`<div class="line" style="display:block;padding:8px 0;border-top:1px solid var(--line)">
+     <div><b>${m.number?"№ "+esc(m.number):"письмо"}</b> · <span class="muted">${esc(m.from||"")}${m.subject?" · «"+esc(m.subject)+"»":""} · ${dt(m.created)}</span>${m.known?"":` <span class="pill y">⚠ чужой отправитель</span>`}${FG.inbox===m.id?` <span class="pill b">в выдаче ниже</span>`:""}</div>
+     <pre style="white-space:pre-wrap;margin:6px 0;font-family:inherit;font-size:14px;max-height:120px;overflow:auto">${esc(String(m.text||"").split("\n").slice(0,8).join("\n"))}</pre>
+     <div class="row" style="gap:6px"><button class="btn sm acc" data-fgmo="${m.id}">➜ В выдачу — проверить</button><button class="btn sm" data-fgmd="${m.id}" title="Удалить письмо из списка">🗑</button></div></div>`).join("")}</div>`:"";
+  box.querySelectorAll("[data-fgmo]").forEach(b=>b.onclick=()=>{const m=L.find(x=>x.id===b.dataset.fgmo);const ta=$("#fgt");if(!m||!ta)return;
+    ta.value=String(m.text||"").trim();FG.inbox=m.id;fgPreview();ta.scrollIntoView({behavior:"smooth",block:"center"});toast("Строки из письма — проверьте и нажмите «Записать выдачу»","ok");fgMail()});
+  box.querySelectorAll("[data-fgmd]").forEach(b=>b.onclick=()=>{if(!confirm("Удалить письмо из списка? Выдача по нему не записывается."))return;act(b,async()=>{await api("POST","/api/vs/inbox/delete",{id:b.dataset.fgmd});if(FG.inbox===b.dataset.fgmd)FG.inbox=null;await fgMail()})})}
 const fgImg=(L,k)=>L.map((f,i)=>`<span style="position:relative;display:inline-block"><img src="${URL.createObjectURL(f)}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><button type="button" class="phx" data-${k}="${i}" aria-label="Убрать фото">✕</button></span>`).join("");
 function fgThumbs(){const t=$("#fgct");if(!t)return;t.innerHTML=fgImg(FG.cargo,"fgcx");t.querySelectorAll("[data-fgcx]").forEach(b=>b.onclick=()=>{FG.cargo.splice(+b.dataset.fgcx,1);fgThumbs()});
   const d=$("#fgdocs");if(!d)return;const R=(FG.pv&&FG.pv.requests)||[];
   d.innerHTML=R.map(r=>`<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px"><label class="btn">📷 Фото заявки № ${esc(r.number)}<input type="file" data-fgdoc="${r.id}" accept="image/*,application/pdf" multiple hidden></label><span>${fgImg(FG.docs[r.id]||[],"fgdx-"+r.id)}</span></div>`).join("");
   d.querySelectorAll("[data-fgdoc]").forEach(x=>x.onchange=e=>{const id=x.dataset.fgdoc;(FG.docs[id]=FG.docs[id]||[]).push(...e.target.files);e.target.value="";fgThumbs()});
   R.forEach(r=>d.querySelectorAll(`[data-fgdx-${r.id}]`).forEach(b=>b.onclick=()=>{FG.docs[r.id].splice(+b.getAttribute("data-fgdx-"+r.id),1);fgThumbs()}))}
+const fgWarn=o=>(o.byname?`<br><small class="muted">по названию «${esc(o.name)}»</small>`:"")+(o.warn?`<br><small style="color:#b45309">⚠ ${esc(o.warn)}</small>`:"");   // 1.9.95
 async function fgPreview(){const ta=$("#fgt");if(!ta)return;const t=ta.value.trim();const box=$("#fgp");if(!t){box.innerHTML="";FG.pv=null;fgThumbs();return}
   let j;try{j=await api("POST","/api/vs/foreign/preview",{text:t})}catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
   if(!$("#fgt")||$("#fgt").value.trim()!==t)return;FG.pv=j;
   const tag=o=>o.over?`<span class="pill y">+${fmtQ(o.over)} больше заявки</span>`:o.left?`<span class="muted">останется ${fmtQ(o.left)}</span>`:`<span class="pill g">выдано всё</span>`;
   if(qkPhone()){box.innerHTML=j.rows.map(o=>o.err?`<div class="line" style="background:rgba(239,68,68,.12);display:block"><b>${o.line}. «${esc(o.raw)}»</b><br>${esc(o.err)}</div>`
-      :`<div class="line" style="display:block"><b>${o.line}. № ${esc(o.number)}</b> · поз. ${o.pos}${o.keeper?` · 🤝 ${esc(o.keeper)}`:""}<br>${esc(o.material)} — <b>${fmtQ(o.qty)} ${esc(o.unit)}</b><br><small class="muted">${fmtQ(o.issued)} → ${fmtQ(o.after)} из ${fmtQ(o.ordered)}</small> ${tag(o)}${o.mail?`<br><small style="color:#b45309">📬 на почте → «Принято»</small>`:""}</div>`).join("")+
+      :`<div class="line" style="display:block"><b>${o.line}. № ${esc(o.number)}</b> · поз. ${o.pos}${o.keeper?` · 🤝 ${esc(o.keeper)}`:""}<br>${esc(o.material)} — <b>${fmtQ(o.qty)} ${esc(o.unit)}</b>${fgWarn(o)}<br><small class="muted">${fmtQ(o.issued)} → ${fmtQ(o.after)} из ${fmtQ(o.ordered)}</small> ${tag(o)}${o.mail?`<br><small style="color:#b45309">📬 на почте → «Принято»</small>`:""}</div>`).join("")+
       `<div class="muted" style="font-size:13px">${j.ok} строк${j.bad?` · <b style="color:var(--r)">${j.bad} с ошибкой — исправьте</b>`:""}</div>`}
   else box.innerHTML=`<div class="tw"><table><tr><th>#</th><th>Заявка</th><th>Поз.</th><th>Материал</th><th>Сейчас</th><th>Было → станет</th><th>Заказано</th><th></th></tr>${j.rows.map(o=>o.err?`<tr style="background:rgba(239,68,68,.12)"><td>${o.line}</td><td colspan="7"><b>«${esc(o.raw)}»</b> — ${esc(o.err)}</td></tr>`
-    :`<tr><td>${o.line}</td><td><b>№ ${esc(o.number)}</b>${o.keeper?`<br><small class="muted">🤝 ${esc(o.keeper)}</small>`:""}${o.mail?`<br><small style="color:#b45309">📬 на почте → «Принято»</small>`:""}</td><td>${o.pos}</td><td>${esc(o.material)}</td><td><b>${fmtQ(o.qty)}</b> ${esc(o.unit)}</td>
+    :`<tr><td>${o.line}</td><td><b>№ ${esc(o.number)}</b>${o.keeper?`<br><small class="muted">🤝 ${esc(o.keeper)}</small>`:""}${o.mail?`<br><small style="color:#b45309">📬 на почте → «Принято»</small>`:""}</td><td>${o.pos}</td><td>${esc(o.material)}${fgWarn(o)}</td><td><b>${fmtQ(o.qty)}</b> ${esc(o.unit)}</td>
       <td>${fmtQ(o.issued)} → <b>${fmtQ(o.after)}</b></td><td>${fmtQ(o.ordered)}</td><td>${tag(o)}</td></tr>`).join("")}</table></div>
     <div class="muted" style="font-size:13px">${j.ok} строк${j.bad?` · <b style="color:var(--r)">${j.bad} с ошибкой — исправьте</b>`:""}</div>`;
   const ks=[...new Set((j.requests||[]).map(r=>r.keeper).filter(Boolean))];const k=$("#fgk");if(k&&!k.value&&ks.length===1)k.value=ks[0];
@@ -8178,8 +8216,9 @@ async function fgIssue(){const t=$("#fgt").value.trim();if(!t)throw new Error("�
     for(const f of (FG.docs[r.id]||[]))per[r.id].doc+=await send(r.id,"signed",f,"🤝 Фото заявки — кладовщик "+(K||"—")+", "+dmy(D))}
   if(tot)try{await api("POST","/api/vs/foreign/photos",{batch:j.batch,per})}catch(_){}
   toast(`✅ Записано: ${j.rows.length} строк по заявкам № ${j.requests.map(r=>r.number).join(", ")}${tot?` · фото ${up} из ${tot}`:""}${bad?" — "+bad+" фото не загрузилось":""}`,bad?"err":"ok");
+  if(FG.inbox){try{await api("POST","/api/vs/inbox/done",{id:FG.inbox,ref:j.batch,no:j.rows.length+" стр., заявки № "+j.requests.map(r=>r.number).join(", ")})}catch(_){}FG.inbox=null}   // 1.9.95: письмо «Чужая» — выдача записана
   $("#fgt").value="";$("#fgn").value="";FG.cargo=[];FG.docs={};FG.pv=null;$("#fgp").innerHTML="";fgThumbs();
-  try{await load(["requests"])}catch(_){}await Promise.all([fgList(),fgOpen()])}
+  try{await load(["requests"])}catch(_){}await Promise.all([fgList(),fgOpen(),fgMail()])}
 function fgFilter(){const f=[];const qq=s=>s.replace(/["\\]/g,"");
   if(FG.from)f.push(`date>="${FG.from}"`);if(FG.to)f.push(`date<="${FG.to}"`);if(FG.keeper)f.push(`keeper~"${qq(FG.keeper)}"`);if(FG.q)f.push(`(number~"${qq(FG.q)}"||material~"${qq(FG.q)}")`);return f.join("&&")}
 async function fgList(){const box=$("#fgl");if(!box)return;let L=[];try{L=await all("foreign_issues",fgFilter(),"-created")}catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}

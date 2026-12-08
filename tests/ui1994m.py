@@ -70,7 +70,7 @@ r = api("POST", "/api/vs/mail/config", {"user": "не адрес", "pass": PASS}
 ok("настройки: неверный адрес — понятная ошибка", r.get("_err") == 400 and "Адрес" in r.get("_msg", ""), r)
 r = api("POST", "/api/vs/mail/config", {"on": True, "user": "zajavki@m.local"}, ADM)
 ok("без пароля приложения включить нельзя — остаётся выключенной (не падает)", r.get("on") is False and r.get("pass") is False, r)
-r = api("POST", "/api/vs/mail/config", {"on": True, "user": "Zajavki@M.local", "pass": PASS, "host": "127.0.0.1", "port": PORT, "every": 2, "allow": "ivanov@firma.ru, @velesstroy.ru"}, ADM)
+r = api("POST", "/api/vs/mail/config", {"on": True, "user": "Zajavki@M.local", "pass": PASS, "host": "127.0.0.1", "port": PORT, "every": 2, "allow": "ivanov@firma.ru, @velesstroy.ru", "wz": "", "wu": "", "wf": ""}, ADM)   # 1.9.95: слова в теме пустые — читаются все письма (как в 1.9.94)
 ok("настройки сохранены: включена, адрес в нижнем регистре, пароль сохранён", r.get("on") is True and r.get("user") == "zajavki@m.local" and r.get("pass") is True, r)
 ok("пароль приложения не возвращается в браузер", PASS not in json.dumps(r) and PASS not in json.dumps(api("GET", "/api/vs/mail/status", None, ADM)))
 envs = glob.glob(H + "backup_state/mail.env") + glob.glob("/home/claude/**/backup_state/mail.env", recursive=True)

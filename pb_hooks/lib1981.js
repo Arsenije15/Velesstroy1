@@ -4,19 +4,36 @@
 const r3 = (v) => Math.round(v * 1000) / 1000;
 const fq = (v) => String(r3(v)).replace(".", ",");
 const NUM = /^(\d+(?:[.,]\d+)?)/;
+// 1.9.95: служебные слова в строке выдачи (не название материала)
+const SVC = /^(?:заявк\S*|zajavk\S*|поз\S*|кол\S*|шт\S*|штук\S*|м\d?|м\.|кг|тн?|т\.|меш\S*|упак\S*|рул\S*|компл\S*|л|пог\S*|п\.?м\.?|ед\S*|выдан\S*|выдать)$/i;
 
 // «7015 2 15» · «7015; 2; 15» · «7015/2/15» · «заявка 7015 поз 2 кол 15 шт» · «Ф18-00022 1 2,5»
 function parseText(text) {
-  const out = [];
+  const out = []; let cur = "";   // 1.9.95: «Заявка 7112:» отдельной строкой — номер для следующих строк с материалом
   String(text || "").split(/\r?\n/).forEach((raw, k) => {
-    const line = raw.replace(/№/g, " ").trim(); if (!line) return;
+    const line = raw.replace(/№/g, " ").replace(/\*\*/g, "").replace(/^\s*(?:[-•*]|\d+[.)])\s+(?=\D)/, "").trim(); if (!line) return;
+    const hd = /^(?:заявк\S*|zajavk\S*)\s*([0-9][^\s:]*)\s*[:\-–—]?\s*$/i.exec(line);
+    if (hd) { cur = hd[1].replace(/[,.:]+$/, ""); return; }
     let t = line.split(/[\s;\t|]+/).filter(Boolean);
+    if (cur && t.length && !/\d/.test(t[0]) && /[A-Za-zА-Яа-яЁё]{3,}/.test(t[0]) && !/^(?:заявк|zajavk)/i.test(t[0])) t = [cur].concat(t);
+    else if (cur && t.length === 2 && t.every((x) => /^\d+(?:[.,]\d+)?$/.test(x))) t = [cur].concat(t);   // «2 15» под «Заявка 7015:»
     if (t.length === 1 && t[0].indexOf("/") > 0) t = t[0].split("/").filter(Boolean);
     else if (t.length === 1 && (t[0].match(/,/g) || []).length >= 2) { const p = t[0].split(","); t = [p[0], p[1], p.slice(2).join(",")]; }   // «7015,2,15» и «7015,2,4,5»
     const i0 = t.findIndex((x) => /\d/.test(x));
     const o = { line: k + 1, raw: line, no: "", pos: 0, qty: 0, err: "" };
     if (i0 < 0) { o.err = "Не понял строку — нужно: заявка позиция количество (например: 7015 2 15)"; out.push(o); return; }
     o.no = t[i0].replace(/[,.:]+$/, "");
+    // 1.9.95: позиция названием — «Заявка 7112 - Основит Т-80 - 20 меш» (Алиса / DeepSeek в письме «Чужая»): ищется в заявке по словам
+    const rest = t.slice(i0 + 1).map((x) => x.replace(/^[:\-–—]+|[:]+$/g, "")).filter(Boolean);
+    if (rest.some((x) => /[A-Za-zА-Яа-яЁё]{3,}/.test(x) && !SVC.test(x))) {
+      let j = -1; rest.forEach((x, i) => { if (/^\d+(?:[.,]\d+)?$/.test(x)) j = i; });
+      if (j < 0) { o.err = "Не вижу количества — напишите: заявка - материал - количество (например: 7112 - Основит - 20)"; out.push(o); return; }
+      o.qty = r3(parseFloat(rest[j].replace(",", "."))); o.unit = rest[j + 1] && /^[A-Za-zА-Яа-яЁё]/.test(rest[j + 1]) ? rest[j + 1].replace(/\.$/, "") : "";
+      o.name = rest.slice(0, j).filter((x) => !/^(поз\S*|наим\S*|материал\S*)$/i.test(x)).join(" ").trim();
+      if (!o.name) o.err = "Не вижу материала — напишите: заявка - материал - количество";
+      else if (!(o.qty > 0)) o.err = "Количество должно быть больше нуля";
+      out.push(o); return;
+    }
     const nums = t.slice(i0 + 1).map((x) => { const m = x.match(NUM); return m ? parseFloat(m[1].replace(",", ".")) : null; }).filter((x) => x !== null);
     if (nums.length < 2) { o.err = "Нужно три числа: заявка, позиция, количество (например: 7015 2 15)"; out.push(o); return; }
     o.pos = nums[0]; o.qty = r3(nums[1]);
@@ -49,7 +66,17 @@ function resolve(app, text) {
     if (f.err) { o.err = f.err; return; }
     const r = f.r; R[r.id] = r;
     if (!IT[r.id]) IT[r.id] = app.findRecordsByFilter("request_items", "request = {:r}", "sort,created", 0, 0, { r: r.id });
-    const its = IT[r.id], it = its[o.pos - 1];
+    const its = IT[r.id];
+    if (o.name) {   // 1.9.95: позиция по названию
+      const X66 = require(`${__hooks}/lib1966.js`); let bi = -1, bs = 0, second = 0;
+      its.forEach((x, i) => { const sc = X66.score(o.name, [x.getString("material"), x.getString("name1c"), x.getString("project_name")].join(" ")); if (sc > bs) { second = bs; bs = sc; bi = i; } else if (sc > second) second = sc; });
+      if (bi < 0 || bs <= 0) { o.err = "В заявке № " + r.getString("number") + " не нашёл «" + o.name + "» — напишите номер позиции (например: " + r.getString("number") + " 2 " + fq(o.qty) + ")"; o.request = r.id; o.number = r.getString("number"); return; }
+      if (second >= bs - 0.01) { o.err = "В заявке № " + r.getString("number") + " похожих позиций несколько для «" + o.name + "» — напишите номер позиции"; o.request = r.id; o.number = r.getString("number"); return; }
+      o.pos = bi + 1; o.byname = 1;
+      const u1 = String(o.unit || "").toLowerCase().replace(/[.\s]/g, ""), u2 = its[bi].getString("unit").toLowerCase().replace(/[.\s]/g, "");
+      if (u1 && u2 && u1 !== u2 && u1.slice(0, 3) !== u2.slice(0, 3)) o.warn = "единицы: в письме «" + o.unit + "», в заявке «" + its[bi].getString("unit") + "» — проверьте количество";
+    }
+    const it = its[o.pos - 1];
     if (!it) { o.err = "В заявке № " + r.getString("number") + " нет позиции " + o.pos + " (всего позиций: " + its.length + ")"; o.request = r.id; o.number = r.getString("number"); return; }
     const ord = it.getFloat("qty_ordered"), was = acc[it.id] !== undefined ? acc[it.id] : it.getFloat("qty_issued"), after = r3(was + o.qty);
     acc[it.id] = after;

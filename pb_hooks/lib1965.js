@@ -86,6 +86,11 @@ function processNext(app, L) {
         setSt(app, it.id, "ready", { result: res, error: "", ms: Date.now() - t0 });
         out.did = { id: it.id, kind: "zay", number: it.getString("number"), status: "ready" };
       } catch (err) { setSt(app, it.id, "error", { error: String((err && err.message) || err).replace(/^.*?Error: /, "").slice(0, 500), ms: Date.now() - t0 }); out.did = { id: it.id, kind: "zay", number: it.getString("number"), status: "error" }; }
+    } else if (/\.txt$/i.test(path)) {   // 1.9.95: УПД текстом из письма (таблица DeepSeek / Алиса) — разбор при подтверждении, в приёмке
+      const B = require(`${__hooks}/lib1995.js`).updBrief(toString($os.readFile(path)));
+      if (!it.getString("number") && B.number) { it.set("number", B.number); it.set("number_norm", normNo(B.number)); app.saveNoValidate(it); }
+      setSt(app, it.id, "ready", { result: { dstext: 1, number: B.number, seller: B.seller, n: B.n, nupd: B.nupd, name_no: it.getString("number"), dup: dupUpd(app, B.number || it.getString("number")) }, error: "", ms: 0 });
+      out.did = { id: it.id, kind: "upd", number: it.getString("number") || B.number, status: "ready" };
     } else {
       try {   // УПД — черновик в upd_docs (как «Новая приёмка» → «Прочитать УПД»), чтение в фоне
         const u = new Record(app.findCollectionByNameOrId("upd_docs")); u.set("status", "draft"); u.set("uploaded_by", it.getString("uploaded_by"));
@@ -140,6 +145,7 @@ function brief(r) {
   if (o.kind === "zay" && x.header) { const h = x.header; o.sum = { number: h.number || "", date: h.date || "", object: h.object || "", recipient: h.recipient || "", n: (x.items || []).length, pages: x.pages || 1,
       text: (x.items || []).some((i) => i.src === "text"), pid: x.pid_hits || 0, over: (x.items || []).filter((i) => (i.warn || []).indexOf("pid_limit") >= 0).length,
       doubt: (x.items || []).filter((i) => (i.warn || []).some((w) => w !== "pid_limit")).length, dup: x.dup || null, name_no: x.name_no || "" }; }
+  if (o.kind === "upd" && x.dstext) o.sum = { dstext: 1, number: x.number, seller: x.seller, n: x.n, nupd: x.nupd, dup: x.dup || null, name_no: x.name_no || "" };   // 1.9.95
   if (o.kind === "upd" && x.upd_doc) o.sum = { number: x.number, date: x.date, seller: x.seller, n: x.n, sum_ok: !!(x.check && x.check.sum_ok), dup: x.dup || null, upd_doc: x.upd_doc, name_no: x.name_no || "", oper: x.oper || null };
   return o;
 }
@@ -149,10 +155,10 @@ function list(app, kind) {
 }
 // плитка «Папки» на пульте: что ждёт подтверждения, что читается, ошибки, файлы, которые ещё не отправлены
 function pultItems(app) {
-  const T = { new: { k: "mail", t: "в папке — не отправлен" }, queued: { k: "ok", t: "в очереди" }, reading: { k: "ok", t: "читается…" }, ready: { k: "conf", t: "ждёт подтверждения" } };
+  const T = { new: { k: "mail", t: "в папке — не отправлен" }, queued: { k: "ok", t: "в очереди" }, reading: { k: "ok", t: "читается…" }, ready: { k: "conf", t: "ждёт подтверждения" } };   // «Чужая» (1.9.95): ready — ждёт «Записать выдачу»
   return rows(app, "SELECT id, kind, COALESCE(number,'') AS no, status, COALESCE(error,'') AS err, created FROM inbox_files WHERE status != 'done' ORDER BY (status = 'ready') DESC, created DESC LIMIT 300",
     { id: "", kind: "", no: "", status: "", err: "", created: "" })
-    .map((r) => ({ id: r.id, href: "#/inbox/" + r.kind, no: (r.kind === "upd" ? "УПД " : "З-") + r.no, t1: r.kind === "upd" ? "Поставка (УПД)" : "Заявка", t2: "", at: r.created,
+    .map((r) => ({ id: r.id, href: r.kind === "fgn" ? "#/foreign" : "#/inbox/" + r.kind, no: (r.kind === "upd" ? "УПД " : r.kind === "fgn" ? "Чужая " : "З-") + r.no, t1: r.kind === "upd" ? "Поставка (УПД)" : r.kind === "fgn" ? "Выдача по чужой заявке (письмо)" : "Заявка", t2: "", at: r.created,
       miss: [r.status === "error" ? { k: "err", t: "ошибка: " + r.err.slice(0, 80) } : T[r.status] || { k: "ok", t: r.status }] }));
 }
 module.exports = { parseName, normNo, zayOcr, processNext, queue, brief, list, pultItems, dupZay, dupUpd, KINDS };

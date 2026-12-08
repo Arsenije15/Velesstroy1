@@ -41,9 +41,10 @@ routerAdd("POST", "/api/vs/inbox/done", (e) => {
   const b = e.requestInfo().body || {}; const r = $app.findRecordById("inbox_files", L.str(b.id));
   const kind = r.getString("kind"); let no = "";
   if (kind === "zay") { const q = $app.findRecordById("requests", L.str(b.ref)); no = q.getString("number"); }
+  else if (kind === "fgn") no = L.str(b.no).slice(0, 120) || r.getString("number");   // 1.9.95: письмо «Чужая» — выдача записана (ref = партия выдачи)
   else { const q = $app.findRecordById("receipts", L.str(b.ref)); no = q.getString("upd_number"); }
   r.set("status", "done"); r.set("ref", L.str(b.ref)); r.set("ref_no", no); r.set("done_at", new Date().toISOString().replace("T", " ")); $app.saveNoValidate(r);
-  try { L.log($app, a, "inbox_done", "inbox_files", r.id, "✅ Подтверждено из папки: " + (kind === "zay" ? "заявка № " + no + " — на почте" : "УПД № " + no + " — приёмка"), {}); } catch (_) {}
+  try { L.log($app, a, "inbox_done", "inbox_files", r.id, "✅ Подтверждено из папки: " + (kind === "zay" ? "заявка № " + no + " — на почте" : kind === "fgn" ? "письмо «Чужая» — выдача записана (" + no + ")" : "УПД № " + no + " — приёмка"), {}); } catch (_) {}
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 routerAdd("POST", "/api/vs/inbox/delete", (e) => {

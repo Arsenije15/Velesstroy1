@@ -5,7 +5,8 @@
 // Отправитель не из списка — файл в папке со значком ⚠ и НЕ читается сам (предупреждение, не запрет: можно прочитать кнопкой).
 // Пароль приложения — только в backup_state/mail.env (600), не в базе, не в git, не в копиях, в браузер не уходит.
 const KEY = "mail_in";
-const DEF = { on: false, host: "imap.yandex.ru", port: 993, user: "", every: 5, allow: "", first_days: 3, last_uid: 0, uidvalidity: "", last_check: "", last_error: "", log: [] };
+const DEF = { on: false, host: "imap.yandex.ru", port: 993, user: "", every: 5, allow: "", first_days: 3, last_uid: 0, uidvalidity: "", last_check: "", last_error: "", log: [],
+  wz: "заявка, zajavka", wu: "упд, upd", wf: "чужая" };   // 1.9.95: слова в теме — какие письма читать
 const nowIso = () => new Date().toISOString().replace("T", " ");
 const P = (app) => require(`${__hooks}/lib1946.js`).paths(app);
 const envPath = (app) => P(app).state + "/mail.env";
@@ -28,7 +29,7 @@ function known(c, from) {
 }
 function status(app) {
   const c = cfg(app);
-  return { on: !!c.on, host: c.host, port: c.port, user: c.user, every: c.every, allow: c.allow, pass: hasPass(app), last_check: c.last_check, last_error: c.last_error, log: (c.log || []).slice(0, 30) };
+  return { on: !!c.on, host: c.host, port: c.port, user: c.user, every: c.every, allow: c.allow, wz: c.wz, wu: c.wu, wf: c.wf, pass: hasPass(app), last_check: c.last_check, last_error: c.last_error, log: (c.log || []).slice(0, 30) };
 }
 function save(app, who, b) {
   const c = cfg(app);
@@ -42,6 +43,7 @@ function save(app, who, b) {
   c.every = Math.min(120, Math.max(2, parseInt(b.every, 10) || c.every || 5));
   if (b.allow != null) c.allow = String(b.allow).slice(0, 2000);
   if (b.on != null) c.on = !!b.on;
+  ["wz", "wu", "wf"].forEach((k) => { if (b[k] != null) c[k] = String(b[k]).replace(/\s+/g, " ").trim().slice(0, 300); });   // 1.9.95
   const pass = String(b.pass || "").trim();
   if (pass) {
     if (pass.length > 200 || /['\n\r]/.test(pass)) throw new BadRequestError("Пароль приложения выглядит неверно.");
@@ -95,23 +97,39 @@ function imp(app, c, mails) {
   const L = require(`${__hooks}/lib.js`), X = require(`${__hooks}/lib1965.js`);
   const col = app.findCollectionByNameOrId("inbox_files"); const res = { mails: 0, files: 0, queued: 0, unknown: 0, skipped: [] };
   const t = Date.now(); let i = 0;
+  const W = require(`${__hooks}/lib1995.js`);
   mails.forEach((m) => {
     res.mails++; const ok = known(c, m.from); const subj = String(m.subject || "");
-    const list = (m.files || []).map((f) => ({ path: f.path, name: f.name }));
-    if (!list.length && m.text) list.push({ path: m.text, name: "Письмо" + (subj ? " — " + subj.replace(/[\\\/:*?"<>|]+/g, " ").slice(0, 80) : "") + ".txt", text: true });
+    // 1.9.95: какие письма читать — по слову в теме («Заявка» / «УПД» / «Чужая»); без слова — только строка в журнале
+    const sk = W.kindBySubj(c, subj);
+    if (sk === null) {
+      res.ignored = (res.ignored || 0) + 1;
+      c.log = [{ at: nowIso(), from: m.from, subject: subj.slice(0, 120), files: 0, what: "", known: ok, ignored: 1, skipped: "пропущено — в теме нет слова " + W.wordsLabel(c) }].concat(c.log || []).slice(0, 30);
+      return;
+    }
+    const tname = (p) => p + (subj ? " — " + subj.replace(/[\\\/:*?"<>|]+/g, " ").slice(0, 80) : "") + ".txt";
+    let list = (m.files || []).map((f) => ({ path: f.path, name: f.name }));
+    if (sk === "fgn") {   // «Чужая» — берётся только текст письма (строки выдачи)
+      list.forEach((f) => { (m.skipped = m.skipped || []).push(f.name + " (к «Чужая» берётся только текст письма)"); });
+      list = m.text ? [{ path: m.text, name: tname("Чужая"), text: true }] : [];
+    } else if (!list.length && m.text) list.push({ path: m.text, name: tname("Письмо"), text: true });
     const got = [];
     list.forEach((f) => {
-      const kind = f.text ? "zay" : kindOf(f.name, subj);
-      let no = f.text ? "" : X.parseName(kind, f.name); if (!/\d/.test(no)) no = subjNo(subj) || no;
+      const kind = sk === "any" ? (f.text ? "zay" : kindOf(f.name, subj)) : sk;
+      let no = "";
+      if (kind === "fgn") no = W.fgnNumbers(toString($os.readFile(f.path))).join(", ");
+      else { no = f.text ? "" : X.parseName(kind, f.name); if (!/\d/.test(no)) no = subjNo(subj) || no; }
+      if (kind === "upd" && f.text && !/\d/.test(no)) no = W.updBrief(toString($os.readFile(f.path))).number || no;
       const r = new Record(col);
       r.set("kind", kind); r.set("file", $filesystem.fileFromPath(f.path));
       r.set("name", (f.name + " · ✉ " + (m.from || "?") + (ok ? "" : " ⚠")).slice(0, 300));
       r.set("number", String(no).slice(0, 120)); r.set("number_norm", X.normNo(no).slice(0, 120));
       r.set("note", ("✉ " + (m.from_name ? m.from_name + " <" + m.from + ">" : m.from) + (subj ? " · «" + subj + "»" : "") + (ok ? "" : " · ⚠ отправитель не в списке — прочитайте кнопкой, если это заявка")).slice(0, 1000));
       r.set("by_name", "✉ Почта"); r.set("result", null); r.set("ref", ""); r.set("ref_no", "");
-      if (ok) { r.set("status", "queued"); r.set("queued_at", new Date(t + i++).toISOString().replace("T", " ")); r.set("queued_by", "✉ Почта"); res.queued++; }
+      if (kind === "fgn") { r.set("status", ok ? "ready" : "new"); r.set("read_at", nowIso()); if (ok) res.fgn = (res.fgn || 0) + 1; else res.unknown++; }   // 1.9.95: ждёт «Записать выдачу»
+      else if (ok) { r.set("status", "queued"); r.set("queued_at", new Date(t + i++).toISOString().replace("T", " ")); r.set("queued_by", "✉ Почта"); res.queued++; }
       else { r.set("status", "new"); res.unknown++; }
-      app.saveNoValidate(r); res.files++; got.push((kind === "upd" ? "УПД " : "заявка ") + (no || f.name));
+      app.saveNoValidate(r); res.files++; got.push((kind === "upd" ? "УПД " : kind === "fgn" ? "чужая " : "заявка ") + (no || f.name));
     });
     (m.skipped || []).forEach((s) => res.skipped.push(s));
     c.log = [{ at: nowIso(), from: m.from, subject: subj.slice(0, 120), files: got.length, what: got.join(", ").slice(0, 300), known: ok, skipped: (m.skipped || []).join(", ").slice(0, 300) }].concat(c.log || []).slice(0, 30);
