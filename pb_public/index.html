@@ -2925,8 +2925,8 @@ function langBind(root){const R=()=>{const b=$("#langbox");if(b){b.innerHTML=lan
   const go=root.querySelector("#lgo");if(go)go.onclick=()=>{const v=root.querySelector("#lfree").value.trim();if(!v)return;const tl=LANG.l;
     window.open(`https://translate.yandex.ru/?source_lang=${to()?"ru":tl}&target_lang=${to()?tl:"ru"}&text=${encodeURIComponent(v)}`,"_blank","noopener")}}
 /* --- страницы: «Инструменты» (калькулятор + переводчик) в основном складе, «Переводчик» у Монтажа --- */
-async function vTools(id,changed){if(role()===""||S.user.scope)return vHome();if(changed&&($("#calcbox")||$("#langbox")))return;setTimeout(()=>{const b=$("#tlAi");if(b)b.onclick=()=>aiSettings();const b2=$("#tlSms");if(b2)b2.onclick=()=>smsSettings()},0);const tab=id==="lang"?"lang":"calc";
-  $("#main").innerHTML=`<h1>🧰 Инструменты</h1><div class="tabs" style="margin-bottom:10px"><button class="${tab==="calc"?"on":""}" data-tt="calc">🧮 Калькулятор металлопроката</button><button class="${tab==="lang"?"on":""}" data-tt="lang">🗣 Переводчик</button><button class="btn" id="tlSpd" style="margin-left:6px">⏱ Скорость</button>${can.admin()?'<button class="btn cmdb" id="tlAi" style="margin-left:6px">🤖 AI-помощник (Yandex)</button><button class="btn" id="tlSms" style="margin-left:6px">📱 SMS и код получателя</button>':""}</div>
+async function vTools(id,changed){if(role()===""||S.user.scope)return vHome();if(changed&&($("#calcbox")||$("#langbox")))return;setTimeout(()=>{const b=$("#tlAi");if(b)b.onclick=()=>aiSettings();const b2=$("#tlSms");if(b2)b2.onclick=()=>smsSettings();const b3=$("#tlMail");if(b3)b3.onclick=()=>mailSettings()},0);const tab=id==="lang"?"lang":"calc";
+  $("#main").innerHTML=`<h1>🧰 Инструменты</h1><div class="tabs" style="margin-bottom:10px"><button class="${tab==="calc"?"on":""}" data-tt="calc">🧮 Калькулятор металлопроката</button><button class="${tab==="lang"?"on":""}" data-tt="lang">🗣 Переводчик</button><button class="btn" id="tlSpd" style="margin-left:6px">⏱ Скорость</button>${can.admin()?'<button class="btn cmdb" id="tlAi" style="margin-left:6px">🤖 AI-помощник (Yandex)</button><button class="btn" id="tlSms" style="margin-left:6px">📱 SMS и код получателя</button><button class="btn" id="tlMail" style="margin-left:6px">✉ Почта для заявок</button>':""}</div>
    <div class="card" id="${tab==="calc"?"calcbox":"langbox"}">${tab==="calc"?calcHtml():langHtml()}</div>`;
   document.querySelectorAll("[data-tt]").forEach(b=>b.onclick=()=>{location.hash="#/tools/"+b.dataset.tt});
   {const sp=$("#tlSpd");if(sp)sp.onclick=spdShow}
@@ -6779,6 +6779,7 @@ async function vInbox(sub){if(!cmdOk()){location.hash="#/home";return}
     if(st)st.textContent=n?`✔ Загружено файлов: ${n}`:"";await inbLoad()};
   const inp=$("#inbf");if(inp)inp.onchange=()=>{const f=[...inp.files];inp.value="";up(f)};
   const zone=$("#inbup");if(W&&zone){zone.ondragover=e=>{e.preventDefault();zone.style.outline="2px dashed #3b82f6"};zone.ondragleave=()=>{zone.style.outline=""};zone.ondrop=e=>{e.preventDefault();zone.style.outline="";up(e.dataTransfer.files)}}
+  if(W)api("GET","/api/vs/mail/status").then(m=>{const z=$("#inbup");if(z&&m&&m.on&&m.user){const d=document.createElement("div");d.className="muted";d.id="inbmail";d.style.marginTop="6px";d.innerHTML=`✉ Или письмом на <b>${esc(m.user)}</b> — вложения и текст письма сами попадут сюда (проверка каждые ${m.every} мин${m.last_check?", последняя "+dt(m.last_check):""}).${m.last_error?` <span style="color:var(--r)">⚠ ${esc(m.last_error)}</span>`:""}`;z.appendChild(d)}}).catch(()=>{});
   await inbLoad();inbLoop()}
 async function inbLoad(){const k=INB.k;let d;try{d=await api("GET","/api/vs/inbox/list?kind="+k)}catch(e){const l=$("#inbl");if(l)l.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
   if(!$("#inbl")||INB.k!==k)return;INB.d=d;inbPaint()}
@@ -6796,7 +6797,7 @@ function inbOper(o){if(!o)return "";if(o.err)return `<div class="muted">опер
   return `<div style="color:${o.by==="upd"||o.by==="spec"?"var(--g)":"#b45309"}">📊 Оперативка: ${how}${o.n?` · позиций сопоставлено <b>${o.ok}</b> из ${o.n}`:""}</div>`}
 function inbPaint(){const box=$("#inbl");if(!box||!INB.d)return;const L=INB.d.items,k=INB.k,W=can.write();
   const by=st=>L.filter(x=>st.includes(x.status));const R=by(["ready"]),Q=by(["queued","reading"]),N=by(["new"]),E=by(["error"]),D=by(["done"]);
-  const fl=x=>`<a href="#" data-inbv="${x.id}" title="Открыть файл">📄 ${esc(x.name||x.number)}</a>`;
+  const fl=x=>`<a href="#" data-inbv="${x.id}" title="Открыть файл">📄 ${esc(x.name||x.number)}</a>${x.note&&/^✉/.test(x.note)?`<div class="muted" style="font-size:13px">${esc(x.note)}</div>`:""}`;
   const sec=(t,arr,body,extra)=>arr.length?`<h3 style="margin:14px 0 6px">${t} — ${arr.length}</h3>${extra||""}${arr.map(body).join("")}`:"";
   box.innerHTML=(L.length?"":`<div class="muted">Папка пуста — добавьте файлы.</div>`)+
    sec("⏳ Ждут подтверждения",R,x=>`<div class="card" data-inbi="${x.id}" style="border-left:4px solid #f59e0b"><div class="row" style="gap:8px;align-items:flex-start;flex-wrap:wrap"><div class="grow"><b>${k==="zay"?"З-":"УПД "}${esc(x.number)}</b> · ${fl(x)}${inbSum(x)}</div>
@@ -6937,6 +6938,27 @@ async function aiCostBox(box){const el=$("#aicost",box);if(!el)return;let c;try{
 // 1.9.89: 📱 SMS (SMS.ru) и 🔑 код получателя — настройки (администратор); ключ только на сервере, сюда не возвращается
 const SMS_RUB=8;   // ≈ одна SMS с бесплатным именем отправителя: МТС 6 ₽, Мегафон 8 ₽, Билайн 8,80 ₽ (SMS.ru, декабрь 2026)
 const smsParts=t=>{t=String(t||"");const n=t.length;if(!n)return 0;if(/^[\x20-\x7E\n\r]*$/.test(t))return n<=160?1:Math.ceil(n/153);return n<=70?1:Math.ceil(n/67)};
+// 1.9.94m: ✉ Почта для заявок — письма из отдельного ящика сами попадают в папку «Заявки» / «Поставки (УПД)»
+async function mailSettings(){let st={};try{st=await api("GET","/api/vs/mail/status")}catch(e){toast(e.message,"err");return}
+  const lg=st.log||[];
+  modal(`<h3>✉ Почта для заявок</h3>
+   <div class="muted">Отдельный ящик (например velesstroy.zajavki@yandex.ru). Программа сама проверяет его: вложения PDF / фото и текст письма попадают в папку «Заявки» (УПД — в «Поставки»), читаются и ждут вашего подтверждения. На почте ничего не удаляется. Бесплатно: нейросеть не используется.</div>
+   <div class="banner ${st.on?"green":"yellow"}" style="margin-top:8px">${st.on?`Включена · ${esc(st.user)} · каждые ${st.every} мин`:"Выключена"}${st.last_check?` · проверено ${dt(st.last_check)}`:""}${st.last_error?`<br><span style="color:var(--r)">⚠ ${esc(st.last_error)}</span>`:""}</div>
+   <label class="row" style="gap:8px;margin-top:10px"><input type="checkbox" id="mlon" ${st.on?"checked":""} style="width:22px;height:22px"> <b>Проверять почту</b></label>
+   <div class="g2x"><div><label class="f" for="mlu">Адрес ящика</label><input id="mlu" type="email" value="${esc(st.user||"")}" placeholder="velesstroy.zajavki@yandex.ru"></div><div><label class="f" for="mle">Проверять каждые (мин)</label><input id="mle" inputmode="numeric" value="${esc(st.every||5)}"></div></div>
+   <label class="f" for="mlp">Пароль приложения</label><input id="mlp" type="password" autocomplete="new-password" placeholder="${st.pass?"сохранён на сервере — оставьте пустым, чтобы не менять":"Яндекс ID → Безопасность → Пароли приложений → Почта"}">
+   <div class="muted" style="font-size:13px">Не обычный пароль, а пароль приложения. Хранится только на сервере, в браузер не возвращается.</div>
+   <label class="f" for="mla">Свои отправители (через запятую; «@firma.ru» — весь домен). Пусто — все.</label><textarea id="mla" rows="2" placeholder="ivanov@firma.ru, @velesstroy.ru">${esc(st.allow||"")}</textarea>
+   <div class="muted" style="font-size:13px">Письмо от чужого адреса тоже попадёт в папку, но со значком ⚠ и читаться само не будет — прочитайте кнопкой, если это заявка.</div>
+   <details style="margin-top:6px"><summary class="muted">Сервер (для Яндекса менять не нужно)</summary><div class="g2x"><div><label class="f" for="mlh">IMAP-сервер</label><input id="mlh" value="${esc(st.host||"imap.yandex.ru")}"></div><div><label class="f" for="mlpt">Порт</label><input id="mlpt" inputmode="numeric" value="${esc(st.port||993)}"></div></div></details>
+   <div id="mlres" style="margin-top:8px"></div>
+   <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap"><button class="btn p grow" id="mlsv">💾 Сохранить</button>${st.user&&st.pass?`<button class="btn" id="mlck">✉ Проверить сейчас</button><button class="btn" id="mloff">Отключить и удалить пароль</button>`:""}<button class="btn" data-close>Закрыть</button></div>
+   ${lg.length?`<h3 style="margin-top:14px">Последние письма</h3><div style="max-height:240px;overflow:auto"><table class="tbl" id="mllog"><tr><th>Когда</th><th>От кого</th><th>Тема</th><th>В папку</th></tr>${lg.map(x=>`<tr><td style="white-space:nowrap">${dt(x.at)}</td><td>${esc(x.from)}${x.known?"":" ⚠"}</td><td>${esc(x.subject)}</td><td>${x.files?esc(x.what):`<span class="muted">ничего${x.skipped?" ("+esc(x.skipped)+")":""}</span>`}</td></tr>`).join("")}</table></div>`:""}`,box=>{
+   $("#mlsv",box).onclick=e=>act(e.target,async()=>{const r=await api("POST","/api/vs/mail/config",{on:$("#mlon",box).checked,user:$("#mlu",box).value.trim(),pass:$("#mlp",box).value.trim(),every:$("#mle",box).value.trim(),allow:$("#mla",box).value,host:$("#mlh",box).value.trim(),port:$("#mlpt",box).value.trim()});
+     $("#mlp",box).value="";$("#mlon",box).checked=r.on;$("#mlres",box).innerHTML=`<div class="banner ${r.on?"green":"yellow"}">Сохранено · ${r.on?"почта проверяется каждые "+r.every+" мин":(r.user&&r.pass?"проверка выключена":"нужны адрес и пароль приложения")}</div>`},"Сохранено");
+   const ck=$("#mlck",box);if(ck)ck.onclick=e=>act(e.target,async()=>{const r=await api("POST","/api/vs/mail/check",{});
+     $("#mlres",box).innerHTML=r.skipped?`<div class="banner yellow">${esc(r.skipped)}</div>`:`<div class="banner green">Писем: ${r.mails} · файлов в папку: ${r.files}${r.queued?" · читаются: "+r.queued:""}${r.unknown?" · ⚠ от чужих: "+r.unknown:""}${r.more?" · есть ещё — проверю в следующий раз":""}${r.skipped&&r.skipped.length?"<br>Пропущено: "+esc(r.skipped.join(", ")):""}</div>`});
+   const off=$("#mloff",box);if(off)off.onclick=e=>{if(!confirm("Отключить почту и удалить пароль приложения с сервера?"))return;act(e.target,async()=>{await api("POST","/api/vs/mail/forget",{});closeModal();toast("✉ Почта отключена","ok")})}})}
 async function smsSettings(){let st={};try{st=await api("GET","/api/vs/sms/status")}catch(e){toast(e.message,"err");return}
   const ex=(tpl,v)=>String(tpl||"").replace(/\{([^{}]{1,20})\}/g,(m,k)=>v[k]!==undefined?v[k]:m).replace(/\s+/g," ").trim();
   const exO=t=>ex(t,{"номер":"7112","позиций":"3","материалы":"Арматура А500С Ø12; Сетка 50×50","ссылка":String(st.base||location.origin).replace(/\/+$/,"")+"/h/aB3dE5gH7k","объект":"Корпус 2"});

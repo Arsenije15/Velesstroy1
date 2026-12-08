@@ -14,6 +14,8 @@ function parseName(kind, name) {
 }
 // чтение заявки (тот же разбор, что «Заполнить со скана»): PDF из Excel — из текста, скан — распознавание; PID → оперативка
 function zayOcr(app, path, number) {
+  // 1.9.94m: письмо без вложений (✉ Почта для заявок) — текст письма, разбор как «Заявка текстом» (1.9.92)
+  if (/\.txt$/i.test(path)) return require(`${__hooks}/lib1992.js`).zayText(app, toString($os.readFile(path)));
   let txt = "";
   try { txt = toString($os.cmd("timeout", "240", "nice", "-n", "15", "python3", `${__hooks}/ocr_zayavka.py`, path).output()); }
   catch (err) { throw new BadRequestError("Распознавание не запустилось на сервере (запустите install.sh ещё раз): " + String(err).slice(0, 200)); }
@@ -133,7 +135,7 @@ function queue(app, auth, L, b) {
 // краткая карточка файла — для списка, пульта и помощника
 function brief(r) {
   const o = typeof r.get === "function" ? { id: r.id, kind: r.getString("kind"), name: r.getString("name"), number: r.getString("number"), status: r.getString("status"), error: r.getString("error"), file: r.getString("file"),
-    by_name: r.getString("by_name"), queued_by: r.getString("queued_by"), created: r.getString("created"), read_at: r.getString("read_at"), done_at: r.getString("done_at"), ref: r.getString("ref"), ref_no: r.getString("ref_no"), ms: r.getFloat("ms"), res: (() => { try { return JSON.parse(r.getString("result") || "null"); } catch (_) { return null; } })() } : r;
+    by_name: r.getString("by_name"), queued_by: r.getString("queued_by"), created: r.getString("created"), read_at: r.getString("read_at"), done_at: r.getString("done_at"), ref: r.getString("ref"), ref_no: r.getString("ref_no"), ms: r.getFloat("ms"), note: r.getString("note"), res: (() => { try { return JSON.parse(r.getString("result") || "null"); } catch (_) { return null; } })() } : r;
   const x = o.res || {}; delete o.res;
   if (o.kind === "zay" && x.header) { const h = x.header; o.sum = { number: h.number || "", date: h.date || "", object: h.object || "", recipient: h.recipient || "", n: (x.items || []).length, pages: x.pages || 1,
       text: (x.items || []).some((i) => i.src === "text"), pid: x.pid_hits || 0, over: (x.items || []).filter((i) => (i.warn || []).indexOf("pid_limit") >= 0).length,
