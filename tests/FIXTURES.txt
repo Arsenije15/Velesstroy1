@@ -75,3 +75,15 @@ U /home/claude/pbtest/:
   walk_cmp.xlsx
   wh60.xlsx
   zreg.xlsx
+
+Dodato 08.12.2026 (testovi su ih tražili, a nije ih bilo na spisku):
+  /mnt/user-data/uploads/4635c867-*.pdf   — zajavka 7137 НЭЛТ (ui1963, ui1965)
+  /mnt/user-data/uploads/c216a805-*.pdf   — zajavka 7087 ОВиК (ui1965)
+  /mnt/user-data/uploads/faf71934-*.pdf   — zajavka 7131 СМУ (ui1965)
+  /mnt/user-data/uploads/e82788bc-*.pdf   — zajavka (ui1963) — NEMA je, test 1963 se preskače
+  /mnt/user-data/uploads/c9f4c18b-*.pdf   — zajavka (ui1963) — NEMA je
+  /home/claude/work/photo.jpg             — foto УПД 6232, 15 redova (regress) — NEMA, 2 provere padaju
+  /home/claude/work/spec/spec.xlsx        — specifikacija 104 (= uploads/787afd72-*.xlsx) (regress)
+  /tmp/siz/siz.xlsx                       — tabela СИЗ «Монтажа» (ui1932) — NEMA, preskače se
+Na novom nalogu: novi upload dobija drugo ime — kopirati ga pod starim prefiksom (cp NOVO.pdf /mnt/user-data/uploads/4635c867-7137.pdf).
+Alatke van repoa: rclone u PATH (/usr/local/bin), /tmp/dl/bundletool.jar i /tmp/apkb/tools (aapt2 iz bundletool-a + Verify.class) za ui1927; bez xlrd (kao na serveru).
