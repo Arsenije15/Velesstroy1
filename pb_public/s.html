@@ -124,11 +124,14 @@ function card(r){const s=ST[r.status]||["",""],n=nowL(),late=live(r)&&r.end&&r.e
 function need(fn){if(!NAME)askName(fn);else fn()}
 async function quick(b,body,ok){b.disabled=true;busy=true;try{const fd=new FormData();Object.keys(body).forEach(k=>fd.append(k,body[k]));fd.append("name",NAME);await call("POST","/save",fd);toast(ok)}catch(e){toast(e.message)}finally{busy=false;b.disabled=false;load()}}
 function photoAdd(id){const i=document.createElement("input");i.type="file";i.accept="image/*";i.multiple=true;i.onchange=async()=>{if(!i.files.length)return;busy=true;toast("Загружаю фото…");
-  try{const fd=new FormData();fd.append("id",id);fd.append("action","photo");fd.append("name",NAME);for(const f of i.files)fd.append("photos",await shrink(f));await call("POST","/save",fd);toast("Фото добавлены")}catch(e){toast(e.message)}finally{busy=false;load()}};i.click()}
+  try{const fd=new FormData();fd.append("id",id);fd.append("action","photo");fd.append("name",NAME);SHR.n=0;SHR.a=0;SHR.b=0;for(const f of i.files)fd.append("photos",await shrink(f));await call("POST","/save",fd);toast(shrMsg("Фото добавлены"))}catch(e){toast(e.message)}finally{busy=false;load()}};i.click()}
 // фото с телефона — уменьшаем до 1920 px, чтобы быстро грузилось по мобильному интернету
 async function shrink(f){if(!/^image\/(jpeg|png|webp)/.test(f.type))return f;try{const bm=await createImageBitmap(f);const k=Math.min(1,1920/Math.max(bm.width,bm.height));if(k>=1&&f.size<2.5e6)return f;
   const c=document.createElement("canvas");c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
-  const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));return new File([b],f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"})}catch(_){return f}}
+  const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));const o=new File([b],f.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"});if(o.size<f.size){SHR.a+=f.size;SHR.b+=o.size;SHR.n++}return o}catch(_){return f}}
+// 1.9.96: «Фото загружено · уменьшено 5,2 МБ → 0,34 МБ» — только если правда уменьшили
+const SHR={a:0,b:0,n:0};
+function shrMsg(t){if(!SHR.n)return t;const mb=x=>{const v=x/1048576;return (v>=1?v.toFixed(1):v.toFixed(2)).replace(".",",")+" МБ"};const m=t+" · уменьшено "+mb(SHR.a)+" → "+mb(SHR.b);SHR.a=0;SHR.b=0;SHR.n=0;return m}
 function form(r){need(()=>{const x=r||{kind:"tech",status:"plan",start:nowL()};
   const names=[...new Set((D.resources||[]).map(z=>z.name).concat(D.rows.map(z=>z.title)))].sort((a,b)=>a.localeCompare(b,"ru"));
   modal(`<h3 style="margin-top:0">${r?"Изменить запись":"Новая запись"}</h3>
@@ -147,10 +150,10 @@ function form(r){need(()=>{const x=r||{kind:"tech",status:"plan",start:nowL()};
      try{const fd=new FormData();if(r)fd.append("id",r.id);fd.append("name",NAME);
        [["title","#ft"],["kind","#fk"],["status","#fs"],["who","#fw"],["place","#fp"],["start","#fa"],["end","#fb"],["note","#fn"]].forEach(([k,s])=>fd.append(k,v(s)));
        if(XFP.custom(D.fields).length)fd.append("extra",JSON.stringify(XFP.read(b,r&&r.extra)));
-       for(const f of b.querySelector("#fph").files)fd.append("photos",await shrink(f));
+       SHR.n=0;SHR.a=0;SHR.b=0;for(const f of b.querySelector("#fph").files)fd.append("photos",await shrink(f));
        const j=await call("POST","/save",fd);closeM();
        if(j.clash&&j.clash.length)modal(`<h3 style="margin-top:0">⚠ «${esc(v("#ft"))}» в это время уже записан</h3>${j.clash.map(c=>`<div class="card">${esc(fdt(c.start))} → ${esc(fdt(c.end)||"—")}<br><b>${esc(c.who||"")}</b>${c.place?" · "+esc(c.place):""}</div>`).join("")}<div class="mut">Запись сохранена — договоритесь, кто первый.</div><div class="row" style="margin-top:10px"><button data-close style="flex:1">Понятно</button></div>`);
-       else toast("Сохранено")}catch(err){toast(err.message)}finally{e.target.disabled=false;busy=false;load()}}})})}
+       else toast(shrMsg("Сохранено"))}catch(err){toast(err.message)}finally{e.target.disabled=false;busy=false;load()}}})})}
 document.getElementById("add").onclick=()=>form(null);
 paintMe();load();timer=setInterval(load,30000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
 if(!NAME&&T)setTimeout(()=>{if(D)askName()},600);
