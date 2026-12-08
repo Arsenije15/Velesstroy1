@@ -10,6 +10,10 @@ Testovi rade nad lokalnim test serverom PocketBase (port 8099) koji svaki put po
 - `chain.sh` — ceo lanac, test po test (~80 min), rezultati u `chain.out`; `chk_chain.py` — sažetak (koji test nije prošao sve).
 - `FIXTURES.txt` — fajlovi koje neki testovi čitaju (prave zajavke, UPD, slike) a **nisu** u repou.
 
+## Novi nalog / novi razgovor — najkraće
+Uploadovati zip sa test fajlovima, raspakovati u `/home/claude/fixtures`, pa `bash tests/setup_novi_nalog.sh` (sve ispod radi sam).
+Očekivano: sve prolazi osim regress 2 (foto UPD 6232 je zamena), 1.9.32 (nema СИЗ tabele), 1.9.33 3 (posledica 1.9.32; sam prolazi), 1.9.63 (fale 2 zajavke).
+
 ## Priprema (jednom, u radnom prostoru u oblaku)
 ```
 mkdir -p /home/claude/pbtest /home/claude/bk && cp tests/* /home/claude/pbtest/
