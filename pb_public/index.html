@@ -23,6 +23,7 @@ header>*{flex-shrink:0}header nav.top{flex-shrink:1;min-width:0;flex-wrap:wrap}
 mark{background:#fde68a;color:inherit;border-radius:2px;padding:0 1px}
 header .who{font-size:13px;opacity:.85;text-align:right;line-height:1.2}
 @media(max-width:480px){header .who{display:none}header .btn.sm{padding-left:9px;padding-right:9px}}
+@media(max-width:400px){header{gap:6px}header #fndh,header #diab,header #ntfb{padding-left:5px;padding-right:5px}}   /* 1.9.99: 🧠 в шапке — на 360 px «Выход» должен помещаться */
 .net{width:10px;height:10px;border-radius:50%;background:#22c55e;flex:none}
 .net.off{background:#ef4444}.net.wait{background:#f59e0b}
 nav.top{display:none;gap:4px}
@@ -626,6 +627,12 @@ async function ntfLoad(){if(!ntfOk())return;if(can.mz())return mzNtf();
       if(!NTF.loaded||!m.known||Date.now()-new Date(String(m.at).replace(" ","T")).getTime()>1800000)return;   // первый вход и чужой отправитель (⚠) — только в списке
       const t=mailTitle(m),h=mailHref(m);toast(t,"ok",{h,t:m.kind==="fgn"?"Открыть выдачу":"Открыть папку"});
       try{if(window.Notification&&Notification.permission==="granted"){const n=new Notification("ВЕЛЕССТРОЙ — письмо",{body:t+(m.from?" · от "+m.from:""),tag:"m"+m.id});n.onclick=()=>{window.focus();location.hash=h}}}catch(_){}})}catch(_){}
+  // 1.9.99: 🕳 Незакрытое — одна строка в 🔔; новое с прошлой проверки — окно и системное уведомление
+  if(holesOk())try{const h=await api("GET","/api/vs/holes/snap");if(h.n){ev.push({t:h.at,kind:"holes",hl:h});
+    let seen="";try{seen=localStorage.getItem("vs_holes_seen")||""}catch(_){}
+    if(h.new_n&&h.at&&h.at>seen&&NTF.loaded){const t="🕳 Незакрытое: "+h.n+" (новых: "+h.new_n+")";toast(t,"ok",{h:"#/holes",t:"Открыть"});
+      try{if(window.Notification&&Notification.permission==="granted"){const n=new Notification("ВЕЛЕССТРОЙ",{body:t,tag:"holes"});n.onclick=()=>{window.focus();location.hash="#/holes"}}}catch(_){}}
+    if(h.at)try{localStorage.setItem("vs_holes_seen",h.at)}catch(_){}}}catch(_){}
   // 1.9.21: сообщения / цитаты от администратора
   try{const B=await all("broadcasts",`created>="${d14}"`,"-created");const had=!!BC.last;BC.last=B[0]||null;if(!had&&BC.last&&S.route==="home"&&!$(".mysl"))setTimeout(vHome,0);B.forEach(b=>{if(b.author!==S.user.id)ev.push({t:b.created,kind:"bc",b})})}catch(_){}
   // 1.9.19: бэкап на компьютер — раз в неделю (администратор)
@@ -633,15 +640,15 @@ async function ntfLoad(){if(!ntfOk())return;if(can.mz())return mzNtf();
     let since=l?l+7*864e5:0;if(!since){try{since=+localStorage.getItem("vs_bk_due")||0;if(!since){since=Date.now();localStorage.setItem("vs_bk_due",String(since))}}catch(_){since=Date.now()}}
     ev.push({t:new Date(since).toISOString().replace("T"," "),kind:"bk"})}}
   NTF.loaded=true;
-  {const ACT={reqact:1,reqflag:1,rqfull:1,rqpick:1,updnew:1,req7:1,note:1,mailin:1};let k=0;NTF.items=ev.sort((x,y)=>String(y.t).localeCompare(String(x.t))).filter(e=>ACT[e.kind]||k++<80)}   // 1.9.24: «надо сделать» не вытесняются старыми событиями
+  {const ACT={reqact:1,reqflag:1,rqfull:1,rqpick:1,updnew:1,req7:1,note:1,mailin:1,holes:1};let k=0;NTF.items=ev.sort((x,y)=>String(y.t).localeCompare(String(x.t))).filter(e=>ACT[e.kind]||k++<80)}   // 1.9.24: «надо сделать» не вытесняются старыми событиями
   if(!ntfSeen()&&NTF.items[0])try{localStorage.setItem(ntfKey(),NTF.items.find(e=>e.kind!=="note"&&e.kind!=="req7")?NTF.items.find(e=>e.kind!=="note"&&e.kind!=="req7").t:"0")}catch(_){}   // первый вход — старые акты не сыпем; напоминания и долгие заявки — показываем
   ntfPaint()}
 function ntfPaint(){const n=$("#ntfn");if(!n)return;const s=ntfSeen();const k=NTF.items.filter(e=>e.t>s&&!(e.kind==="new"&&e.a.created_by===S.user.id)).length;n.hidden=!k;n.textContent=k>99?"99+":k}
-const ntfTitle=e=>({reqact:"⚠ Новый акт № "+(e.x&&e.x.act_no)+" — по вашей заявке № "+(e.x&&e.x.number),reqflag:"📍 Материал по вашей заявке № "+(e.x&&e.x.number)+": "+(e.x&&e.x.material)+" — флажок № "+(e.x&&e.x.flag_no)+(e.x&&e.x.zone?", "+e.x.zone:"")+(e.x&&e.x.upd?" (УПД № "+e.x.upd+(e.x.supplier?", "+e.x.supplier:"")+")":""),new:"📋 Новый акт № "+(e.a&&e.a.number),closed:"✔ Акт закрыт № "+(e.a&&e.a.number),req7:"⏳ Заявка № "+(e.r&&e.r.number)+" в работе больше 7 дней (с передачи "+(e.r&&e.r.handed_at?dmy(String(e.r.handed_at).slice(0,10)):"")+")",note:"⏰ Напоминание",bk:"💾 Пора сделать бэкап на компьютер",bc:"💬 "+(e.b?e.b.text:""),rqfull:"✅ Заявка № "+(e.r&&e.r.number)+" выдана полностью — закройте",rqpick:"📦 Заявка № "+(e.r&&e.r.number)+": прошёл срок «забрать до» "+(e.r&&e.r.pickup_until?dmy(e.r.pickup_until):""),updnew:"📄 УПД № "+(e.u&&e.u.number)+" без приёмки больше 2 дней",mzlow:"⚠ Ниже минимума: "+(e.i&&(MZS[e.i.section][1]+" "+e.i.name+(e.i.size?" "+e.i.size:""))),mztask:"⏰ Задача: "+(e.k&&e.k.title),mailin:e.mi?mailTitle(e.mi):""})[e.kind];
+const ntfTitle=e=>({reqact:"⚠ Новый акт № "+(e.x&&e.x.act_no)+" — по вашей заявке № "+(e.x&&e.x.number),reqflag:"📍 Материал по вашей заявке № "+(e.x&&e.x.number)+": "+(e.x&&e.x.material)+" — флажок № "+(e.x&&e.x.flag_no)+(e.x&&e.x.zone?", "+e.x.zone:"")+(e.x&&e.x.upd?" (УПД № "+e.x.upd+(e.x.supplier?", "+e.x.supplier:"")+")":""),new:"📋 Новый акт № "+(e.a&&e.a.number),closed:"✔ Акт закрыт № "+(e.a&&e.a.number),req7:"⏳ Заявка № "+(e.r&&e.r.number)+" в работе больше 7 дней (с передачи "+(e.r&&e.r.handed_at?dmy(String(e.r.handed_at).slice(0,10)):"")+")",note:"⏰ Напоминание",bk:"💾 Пора сделать бэкап на компьютер",bc:"💬 "+(e.b?e.b.text:""),rqfull:"✅ Заявка № "+(e.r&&e.r.number)+" выдана полностью — закройте",rqpick:"📦 Заявка № "+(e.r&&e.r.number)+": прошёл срок «забрать до» "+(e.r&&e.r.pickup_until?dmy(e.r.pickup_until):""),updnew:"📄 УПД № "+(e.u&&e.u.number)+" без приёмки больше 2 дней",mzlow:"⚠ Ниже минимума: "+(e.i&&(MZS[e.i.section][1]+" "+e.i.name+(e.i.size?" "+e.i.size:""))),mztask:"⏰ Задача: "+(e.k&&e.k.title),mailin:e.mi?mailTitle(e.mi):"",holes:e.hl?"🕳 Незакрытое: "+e.hl.n+(e.hl.new_n?" · новых: "+e.hl.new_n:""):""})[e.kind];
 // 1.9.95: ✉ письмо в 🔔
 const mailTitle=m=>(m.kind==="fgn"?"✉ Чужая по почте: выдача"+(m.number?" по заявке № "+m.number:"")+(m.known?" — ждёт «Записать выдачу»":""):(m.kind==="upd"?"✉ УПД по почте":"✉ Заявка по почте")+(m.number?(m.kind==="upd"?" № ":" З-")+m.number:"")+(m.status==="ready"?" — ждёт подтверждения":""))+(m.known?"":" · ⚠ чужой отправитель — прочитайте кнопкой");
 const mailHref=m=>m.kind==="fgn"?"#/foreign":"#/inbox/"+(m.kind==="upd"?"upd":"zay");
-const ntfHref=e=>e.mi?mailHref(e.mi):e.kind==="reqflag"&&e.x?"#/map/o="+e.x.flag:e.x?"#/request/"+e.x.request:e.i?"#/mzitem/"+e.i.id:e.k?"#/mztasks":e.u?"#/upd/"+e.u.id:e.kind==="bc"?"#/home":e.kind==="bk"?"#/backup":e.a?"#/skkact/"+e.a.id:e.r?"#/request/"+e.r.id:e.n?"#/request/"+e.n.request:"#/";
+const ntfHref=e=>e.hl?"#/holes":e.mi?mailHref(e.mi):e.kind==="reqflag"&&e.x?"#/map/o="+e.x.flag:e.x?"#/request/"+e.x.request:e.i?"#/mzitem/"+e.i.id:e.k?"#/mztasks":e.u?"#/upd/"+e.u.id:e.kind==="bc"?"#/home":e.kind==="bk"?"#/backup":e.a?"#/skkact/"+e.a.id:e.r?"#/request/"+e.r.id:e.n?"#/request/"+e.n.request:"#/";
 const ntfSub=e=>{if(e.mi)return (e.mi.from?"от "+esc(e.mi.from):"")+(e.mi.subject?" · «"+esc(e.mi.subject)+"»":"");if(e.kind==="reqflag"&&e.x)return "на флажке: "+esc(e.x.flag_material)+(e.x.qty?" — "+esc(e.x.qty)+" "+esc(e.x.unit||""):"")+" · совпало: "+esc(e.x.why)+" · нажмите — откроется флажок с фото";
   if(e.x)return esc(e.x.material)+" · акт ("+esc(e.x.act_src)+") от "+dmy(e.x.act_date)+(e.x.supplier?" · "+esc(e.x.supplier):"")+(e.x.reason?" — "+esc(String(e.x.reason).slice(0,80)):"")+" · совпало: "+esc(e.x.why);if(e.i)return "остаток "+fmtQ(e.i.qty)+" "+esc(e.i.unit||"")+" при минимуме "+fmtQ(e.i.min_qty)+(e.i.place?" · 📍 "+esc(e.i.place):"");if(e.k)return (e.k.people?"👷 "+esc(e.k.people)+" · ":"")+"срок "+dmy(e.k.due);
   if(e.u)return esc(e.u.supplier||"")+" · от "+dmy(String(e.u.date||"").slice(0,10))+" · загружен "+dt(e.u.created);
@@ -652,7 +659,7 @@ const ntfSub=e=>{if(e.mi)return (e.mi.from?"от "+esc(e.mi.from):"")+(e.mi.subj
 function ntfOpen(){const s=ntfSeen();
   modal(`<h3>🔔 Уведомления</h3><div class="muted">${can.mz()?"Позиции ниже минимального остатка, просроченные задачи, сообщения.":"Сообщения, акты СКК за 14 дней, заявки (больше 7 дней, выдано — не закрыто, срок «забрать до»), УПД без приёмки, напоминания из заметок"+(cmdOk()&&can.write()?", письма из ✉ почты, которые ждут подтверждения":"")+"."}</div>
    <div style="max-height:60vh;overflow:auto;margin-top:8px">${NTF.items.map(e=>{const nw=e.t>s;
-     return `<a class="it" href="${ntfHref(e)}" style="display:block;padding:10px;border-left:4px solid ${{new:"var(--r)",closed:"var(--g)",reqflag:"var(--g)",req7:"var(--o)",note:"var(--b)",bk:"var(--v)",bc:"var(--acc,#f59e0b)",rqfull:"var(--g)",rqpick:"var(--r)",updnew:"var(--o)",mzlow:"var(--r)",mztask:"var(--o)",mailin:"var(--b)"}[e.kind]};margin-bottom:6px;background:${nw?"#eef4ff":"#fff"};border-radius:8px;text-decoration:none;color:inherit">
+     return `<a class="it" href="${ntfHref(e)}" style="display:block;padding:10px;border-left:4px solid ${{new:"var(--r)",closed:"var(--g)",reqflag:"var(--g)",req7:"var(--o)",note:"var(--b)",bk:"var(--v)",bc:"var(--acc,#f59e0b)",rqfull:"var(--g)",rqpick:"var(--r)",updnew:"var(--o)",mzlow:"var(--r)",mztask:"var(--o)",mailin:"var(--b)",holes:"var(--o)"}[e.kind]};margin-bottom:6px;background:${nw?"#eef4ff":"#fff"};border-radius:8px;text-decoration:none;color:inherit">
       <div><b>${esc(ntfTitle(e))}</b>${nw?' <span class="pill b">НОВОЕ</span>':""} <span class="muted">${dt(e.t)}</span></div><div class="muted">${ntfSub(e)}</div></a>`}).join("")||'<div class="muted">Уведомлений нет</div>'}</div>
    <div class="row" style="margin-top:10px;gap:6px">${can.admin()&&!S.user.scope&&!appOn()?`<a class="btn" href="#/bc" data-bclink>📣 Сообщение всем</a>`:""}${can.write()&&!S.user.scope&&!appOn()?`<a class="btn" href="#/walk">🚶 Обход склада</a>`:""}<button class="btn grow" data-close>Закрыть</button></div>`,box=>box.querySelectorAll("a[href]").forEach(x=>x.addEventListener("click",()=>setTimeout(closeModal,0))));
   try{if(NTF.items[0])localStorage.setItem(ntfKey(),NTF.items[0].t)}catch(_){}ntfPaint()}
@@ -720,7 +727,7 @@ function shell(){
   <nav class="top">${RL?rn.main.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}" title="${esc(n[1])}"><i class="rail-i">${n[2]}</i>${esc(n[3]||n[1])}</a>`).join("")+`<button type="button" class="morebtn" id="railMore" aria-label="Ещё разделы"><i class="rail-i">⋯</i>Ещё</button><div class="more">${rn.more.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}"><span>${n[2]}</span>${esc(n[1])}</a>`).join("")}<a href="javascript:void 0" data-thm="1"><span>🎨</span>Оформление (10 тем)</a></div>`
     :nav.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}">${n[1].toUpperCase()}</a>`).join("")}</nav>
   <div class="sp"></div><button class="btn sm thb" id="thb" type="button" title="Оформление: 10 тем" aria-label="Тема оформления">🎨</button><div class="who">${esc(S.user.name||S.user.username)}<br><span style="opacity:.75">${esc(T.roles[S.user.role]||"")}</span></div>
-  ${cmdOk()?`<button class="btn sm cmdb" id="cmdb" title="Команда (Ctrl+K): пропуск 7015, открытые заявки…" aria-label="Команда">⚡</button>`:""}${fndOk()?`<button class="btn sm" id="fndh" title="Поиск по всему (заявки, отгрузки, УПД, акты…)" style="background:transparent;color:#fff;border-color:#475569">🔎</button>`:""}${ntfOk()?`<button class="btn sm" id="ntfb" title="Уведомления об актах СКК" style="background:transparent;color:#fff;border-color:#475569;position:relative">🔔<span id="ntfn" class="ntfn" hidden></span></button>`:""}<span class="net wait" id="net"></span><button class="btn sm" id="lo" style="background:transparent;color:#fff;border-color:#475569">Выход</button></header>
+  ${cmdOk()?`<button class="btn sm cmdb" id="cmdb" title="Команда (Ctrl+K): пропуск 7015, открытые заявки…" aria-label="Команда">⚡</button>`:""}${fndOk()?`<button class="btn sm" id="fndh" title="Поиск по всему (заявки, отгрузки, УПД, акты…)" style="background:transparent;color:#fff;border-color:#475569">🔎</button>`:""}${S.user&&!S.user.scope?`<button class="btn sm" id="diab" title="Дневник мыслей — записать мысль, идею, что сделать" aria-label="Дневник" style="background:transparent;color:#fff;border-color:#475569">🧠</button>`:""}${ntfOk()?`<button class="btn sm" id="ntfb" title="Уведомления об актах СКК" style="background:transparent;color:#fff;border-color:#475569;position:relative">🔔<span id="ntfn" class="ntfn" hidden></span></button>`:""}<span class="net wait" id="net"></span><button class="btn sm" id="lo" style="background:transparent;color:#fff;border-color:#475569">Выход</button></header>
   <main id="main"></main>${cmdOk()?`<button class="fab" id="cmdfab" type="button" aria-label="Команда">⚡</button>`:""}
   <nav class="bottom">${(RL?rn.main.slice(0,qkOk()?6:5):nav.slice(0,6)).map(n=>`<a href="#/${n[0]}" data-n="${n[0]}"><i>${n[2]}</i>${esc(n[3]||n[1])}</a>`).join("")}${RL?`<a href="javascript:void 0" id="railMoreB"><i>⋯</i>Ещё</a>`:""}</nav>`;
   if(RL){const nt=$("nav.top"),tg=e=>{e&&e.stopPropagation();nt.classList.toggle("open")};$("#railMore").onclick=tg;{const mb=$("#railMoreB");if(mb)mb.onclick=tg}
@@ -733,10 +740,11 @@ function shell(){
   if(!S.bkT){S.bkT=1;setTimeout(bkAuto,6000)}
   {const cb=$("#cmdb");if(cb)cb.onclick=()=>cmdOpen();const cf=$("#cmdfab");if(cf)cf.onclick=()=>cmdOpen()}
   {const fb=$("#fndh");if(fb)fb.onclick=()=>{location.hash="#/find"+(FND.q?"/"+encodeURIComponent(FND.q):"")}}
+  {const db=$("#diab");if(db)db.onclick=()=>diaQuick()}   // 1.9.99
 }
 window.addEventListener("hashchange",route);
 function route(){if(!S.user)return;if(S.off)return offRoute();const home=can.coord()?"#/topics":appOn()?"#/requests":can.skkView()?"#/skk":dshOk()?"#/dash":"#/home";if(!location.hash||location.hash==="#/")location.hash=home;
-  if(appOn()&&!/^#\/(requests|request|leftovers|find|zreg|quick|foreign)(\/|$)/.test(location.hash)){location.hash="#/requests";return}   // 1.9.27: приложение — только заявки
+  if(appOn()&&!/^#\/(requests|request|leftovers|find|zreg|quick|foreign|holes|diary)(\/|$)/.test(location.hash)){location.hash="#/requests";return}   // 1.9.27: приложение — только заявки
   if(can.coord()&&!/^#\/(topics|topic)(\/|$)/.test(location.hash)){location.hash=home;return}
   if(can.zay()&&!/^#\/(resources|requests|request|skk|oper|mpz)(\/|$)/.test(location.hash)){location.hash="#/requests";return}   // 1.9.15: «Склад: заявки»
   if(can.omts()){if(!/^#\/omts(\/|$)/.test(location.hash)){location.hash="#/omts";return}}   // 1.9.62: ОМТС по ссылке — только согласование заявок
@@ -751,7 +759,7 @@ function render(changedCols,force){
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.n===(p==="receipt"?"receive":p==="request"||p==="leftovers"||p==="fstock"||p==="foreign"?"requests":/^(upd|updedit|skkact|skkactedit|oper)$/.test(p)?"skk":p==="topic"?"topics":p)));
   document.body.classList.toggle("wide",p==="dash");
   if(document.body.classList.contains("rail")&&/^(oper|mpz|zreg|ureg|inbox|fstock|leftovers|tables|uchet|aidocs)$/.test(p))document.querySelectorAll('nav a[data-n="tables"]').forEach(a=>a.classList.add("on"));
-  const V={quick:vQuick,foreign:vForeign,aidocs:vAiDocs,uchet:vUchet,stask:vStask,tables:vTables,dash:vDash,mzzay:vMzZay,inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,aged:vAged,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
+  const V={holes:vHoles,diary:vDiary,quick:vQuick,foreign:vForeign,aidocs:vAiDocs,uchet:vUchet,stask:vStask,tables:vTables,dash:vDash,mzzay:vMzZay,inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,aged:vAged,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
   if((p==="users"||p==="fields")&&!can.admin())return vHome();
   const key=S.route;if(key!==lastKey){window.scrollTo(0,0);lastKey=key;dirty.clear();const mm=$("#main");if(mm){mm.classList.remove("fxin");void mm.offsetWidth;mm.classList.add("fxin");setTimeout(()=>mm.classList.remove("fxin"),400)}}
   // Обновление пришло, пока человек вводит данные: сохраняем введённое, фокус и курсор
@@ -2950,8 +2958,8 @@ function langBind(root){const R=()=>{const b=$("#langbox");if(b){b.innerHTML=lan
   const go=root.querySelector("#lgo");if(go)go.onclick=()=>{const v=root.querySelector("#lfree").value.trim();if(!v)return;const tl=LANG.l;
     window.open(`https://translate.yandex.ru/?source_lang=${to()?"ru":tl}&target_lang=${to()?tl:"ru"}&text=${encodeURIComponent(v)}`,"_blank","noopener")}}
 /* --- страницы: «Инструменты» (калькулятор + переводчик) в основном складе, «Переводчик» у Монтажа --- */
-async function vTools(id,changed){if(role()===""||S.user.scope)return vHome();if(changed&&($("#calcbox")||$("#langbox")))return;setTimeout(()=>{const b=$("#tlAi");if(b)b.onclick=()=>aiSettings();const b2=$("#tlSms");if(b2)b2.onclick=()=>smsSettings();const b3=$("#tlMail");if(b3)b3.onclick=()=>mailSettings();const b4=$("#tlTxt");if(b4)b4.onclick=()=>toText()},0);const tab=id==="lang"?"lang":"calc";
-  $("#main").innerHTML=`<h1>🧰 Инструменты</h1><div class="tabs" style="margin-bottom:10px"><button class="${tab==="calc"?"on":""}" data-tt="calc">🧮 Калькулятор металлопроката</button><button class="${tab==="lang"?"on":""}" data-tt="lang">🗣 Переводчик</button><button class="btn" id="tlSpd" style="margin-left:6px">⏱ Скорость</button>${can.write()?'<button class="btn" id="tlTxt" style="margin-left:6px">📝 Текст из файла</button>':""}${can.admin()?'<button class="btn cmdb" id="tlAi" style="margin-left:6px">🤖 AI-помощник (Yandex)</button><button class="btn" id="tlSms" style="margin-left:6px">📱 SMS и код получателя</button><button class="btn" id="tlMail" style="margin-left:6px">✉ Почта для заявок</button>':""}</div>
+async function vTools(id,changed){if(role()===""||S.user.scope)return vHome();if(changed&&($("#calcbox")||$("#langbox")))return;setTimeout(()=>{const b=$("#tlAi");if(b)b.onclick=()=>aiSettings();const b2=$("#tlSms");if(b2)b2.onclick=()=>smsSettings();const b3=$("#tlMail");if(b3)b3.onclick=()=>mailSettings();const b4=$("#tlTxt");if(b4)b4.onclick=()=>toText();const b5=$("#tlHoles");if(b5)b5.onclick=()=>holesCfg()},0);const tab=id==="lang"?"lang":"calc";
+  $("#main").innerHTML=`<h1>🧰 Инструменты</h1><div class="tabs" style="margin-bottom:10px"><button class="${tab==="calc"?"on":""}" data-tt="calc">🧮 Калькулятор металлопроката</button><button class="${tab==="lang"?"on":""}" data-tt="lang">🗣 Переводчик</button><button class="btn" id="tlSpd" style="margin-left:6px">⏱ Скорость</button>${can.write()?'<button class="btn" id="tlTxt" style="margin-left:6px">📝 Текст из файла</button>':""}${can.manage()?'<button class="btn" id="tlHoles" style="margin-left:6px">🕳 Незакрытое</button>':""}${can.admin()?'<button class="btn cmdb" id="tlAi" style="margin-left:6px">🤖 AI-помощник (Yandex)</button><button class="btn" id="tlSms" style="margin-left:6px">📱 SMS и код получателя</button><button class="btn" id="tlMail" style="margin-left:6px">✉ Почта для заявок</button>':""}</div>
    <div class="card" id="${tab==="calc"?"calcbox":"langbox"}">${tab==="calc"?calcHtml():langHtml()}</div>`;
   document.querySelectorAll("[data-tt]").forEach(b=>b.onclick=()=>{location.hash="#/tools/"+b.dataset.tt});
   {const sp=$("#tlSpd");if(sp)sp.onclick=spdShow}
@@ -7236,10 +7244,11 @@ function dshHello(){const h=new Date().getHours();return h<5?"Доброй но�
 function dshClock(){const d=new Date();return d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"})+" · "+d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}
 async function vDash(id,changed){
   if(!dshOk()){location.hash="#/home";return}
+  if(!changed)setTimeout(holesCard,400);   // 1.9.99: 🕳 Незакрытое — карточка сверху
   if(changed&&$("#dsh")){dshTilesPaint();dshAlerts();if(Date.now()-DK.at>300000)dkLoad();return}   // показатели — не чаще раза в 5 минут
   const nm=(S.user.name||S.user.username||"").split(" ")[0];
   if(!DSH.m){const t=new Date();DSH.m=t.getFullYear()+"-"+p2(t.getMonth()+1);DSH.sel=dkey(t)}
-  $("#main").innerHTML=`<div class="dsh" id="dsh">
+  $("#main").innerHTML=`<div class="dsh" id="dsh"><div id="dholes"></div>
    <div class="dtop"><div><div class="dhi">${dshHello()}${nm?", "+esc(nm):""}!</div><div class="dsub" id="dclk">${esc(dshClock())}</div></div><div class="dsp"></div>
     <div class="dwxc" id="dwxc" role="button" tabindex="0" title="Погода">☁ …</div>
     ${cmdOk()?`<button class="dcmd" id="dcmd" type="button">⚡ Команда или вопрос помощнику…</button>`:""}</div>
@@ -7828,6 +7837,104 @@ async function qcOne(r,i,n,nextNo){
          catch(x){er.innerHTML=`<div class="banner red" style="margin-top:8px">${esc(x.message)}</div>`;return}
          toast("Заявка № "+r.number+" закрыта","ok");end(true)})});
     const m=$("#modal");const t=setInterval(()=>{if(!document.body.contains(m))end("окно закрыто")},400)})}
+/* ===================== 1.9.99: 🕳 НЕЗАКРЫТОЕ — что начато и не закрыто (проверка на сервере по расписанию, у каждого свои) ===================== */
+const HL={n:0,at:"",seenAt:""};
+const holesOk=()=>!!S.user&&!S.user.scope&&["admin","manager","storekeeper"].includes(role());
+const hlAgo=s=>{const d=pd(s);if(!d)return "";const m=Math.round((Date.now()-d)/60000);return m<60?m+" мин":m<1440?Math.floor(m/60)+" ч"+(m%60?" "+m%60+" мин":""):Math.floor(m/1440)+" дн."};
+async function holesCard(){const b=$("#dholes");if(!b||!holesOk())return;let j;try{j=await api("GET","/api/vs/holes/snap")}catch(_){return}
+  if(!$("#dholes"))return;b.innerHTML=j.n?`<a class="card" href="#/holes" style="display:block;margin:0 0 10px;border-left:4px solid #f59e0b;border-radius:0;text-decoration:none;color:inherit"><b>🕳 Незакрытое: ${j.n}</b>${j.new_n?` <span class="pill y">новых: ${j.new_n}</span>`:""} <span class="muted">· проверено ${esc(dt(j.at))} → открыть</span></a>`:""}
+async function vHoles(id,changed){if(!holesOk()){location.hash="#/home";return}if(changed&&$("#hlw"))return;
+  $("#main").innerHTML=`<h1>🕳 Незакрытое</h1><div class="muted" style="margin:-6px 0 10px">Что начато и не закрыто. Программа сама ничего не закрывает — откройте и закройте как обычно, или отложите. Проверка на сервере по расписанию; здесь — на сейчас.</div>
+   <div class="row noprint" style="gap:6px;margin-bottom:10px;flex-wrap:wrap"><button class="btn" id="hlre">↻ Проверить сейчас</button><button class="btn" id="hlx">📊 Excel за день</button>${can.manage()?`<button class="btn" id="hlcf">⚙ Настройки</button>`:""}</div><div id="hlw">⏳ …</div>`;
+  $("#hlre").onclick=e=>act(e.target,()=>hlPaint());$("#hlx").onclick=e=>act(e.target,()=>holesXlsx());const cf=$("#hlcf");if(cf)cf.onclick=()=>holesCfg();
+  await hlPaint()}
+async function hlPaint(){const w=$("#hlw");if(!w)return;const j=await api("GET","/api/vs/holes");HL.last=j;const L=j.items||[],T={};(j.rules||[]).forEach(r=>T[r.k]=r.t);
+  const G={};L.forEach(x=>(G[x.r]=G[x.r]||[]).push(x));
+  w.innerHTML=(L.length?Object.keys(G).map(k=>`<div class="card"><h3 style="margin-top:0">${esc(T[k]||k)} <span class="muted">(${G[k].length})</span></h3>${G[k].map(x=>`<div style="border-top:1px solid var(--line);padding:8px 0" data-hk="${esc(x.key)}">
+     <div>${esc(x.text)}</div><div class="muted" style="font-size:13px">${x.at?"с "+esc(dt(x.at))+" · "+hlAgo(x.at):""}${x.who?" · "+esc(x.who):""}</div>
+     <div class="row noprint" style="gap:6px;margin-top:6px;flex-wrap:wrap">${x.act&&x.act.type==="qclose"?`<button class="btn sm acc" data-hq="${esc(x.act.no)}">⚡ Закрыть</button>`:""}${x.act&&x.act.type==="closeinfo"?`<button class="btn sm acc" data-hci="${esc(x.act.id)}">📦 Ном. № и приход</button>`:""}${x.act&&x.act.type==="todo"?`<button class="btn sm acc" data-htd="${esc(x.act.id)}">✔ Сделано</button>`:""}
+      ${x.href?`<a class="btn sm" href="${esc(x.href)}">Открыть</a>`:""}<button class="btn sm" data-hs>Отложить 2 ч</button><button class="btn sm" data-hm>Не напоминать</button></div></div>`).join("")}</div>`).join("")
+    :`<div class="card" style="color:#047857;font-weight:700">✔ Всё закрыто — дыр нет.</div>`)+
+    ((j.day&&j.day.done||[]).length?`<div class="card"><h3 style="margin-top:0">✅ Закрыто сегодня (${j.day.done.length})</h3>${j.day.done.map(t=>`<div style="border-top:1px solid var(--line);padding:6px 0">${esc(t)}</div>`).join("")}</div>`:"");
+  const item=el=>L.find(x=>x.key===el.closest("[data-hk]").dataset.hk);
+  w.querySelectorAll("[data-hq]").forEach(b=>b.onclick=()=>act(b,async()=>{await quickClose([b.dataset.hq])}));
+  w.querySelectorAll("[data-hci]").forEach(b=>b.onclick=()=>act(b,async()=>{await closeInfo(b.dataset.hci,null,false,()=>hlPaint())}));
+  w.querySelectorAll("[data-htd]").forEach(b=>b.onclick=()=>act(b,async()=>{await api("POST","/api/vs/diary/done",{id:b.dataset.htd,done:true});await hlPaint()},"Сделано"));
+  w.querySelectorAll("[data-hs]").forEach(b=>b.onclick=()=>act(b,async()=>{const x=item(b);await api("POST","/api/vs/holes/mark",{key:x.key,kind:"snooze",hours:2,text:x.text});await hlPaint()},"Отложено на 2 ч"));
+  w.querySelectorAll("[data-hm]").forEach(b=>b.onclick=()=>{const x=item(b);const why=prompt("Почему не напоминать? (запишется в журнал)\n«"+x.text+"»","");if(why===null)return;
+    act(b,async()=>{await api("POST","/api/vs/holes/mark",{key:x.key,kind:"mute",reason:why,text:x.text});await hlPaint()},"Больше не напоминаю")})}
+async function holesXlsx(){const j=HL.last||await api("GET","/api/vs/holes");const T={};(j.rules||[]).forEach(r=>T[r.k]=r.t);const L=j.items||[],D=(j.day&&j.day.done)||[];const t=XS.txt;
+  const r=[[{v:"НЕЗАКРЫТОЕ ЗА ДЕНЬ — "+new Date().toLocaleDateString("ru-RU"),s:XS.title}],[{v:"Выгружено "+new Date().toLocaleString("ru-RU")+" · открыто: "+L.length+" · закрыто сегодня: "+D.length+" · "+(S.user.name||S.user.username),s:XS.sub}],[],
+    ["Состояние","Что","Описание","С какого времени","Сколько висит","Чьё"].map(v=>({v,s:XS.head}))];
+  L.forEach(x=>r.push([{v:"открыто",s:XS.sR},{v:T[x.r]||x.r,s:t},{v:x.text,s:t},{v:x.at?dt(x.at):"",s:t},{v:x.at?hlAgo(x.at):"",s:XS.sY},{v:x.who||"",s:t}]));
+  D.forEach(x=>r.push([{v:"закрыто сегодня",s:XS.sG},{v:"",s:t},{v:x,s:t},{v:"",s:t},{v:"",s:t},{v:"",s:t}]));
+  saveBlob(xlsxBlob([{name:"Незакрытое",cols:[16,40,70,18,14,22],rows:r,merges:["A1:F1","A2:F2"],freeze:4,filter:"A4:F"+(4+L.length+D.length)}]),"Nezakrytoe_"+tday()+".xlsx")}
+async function holesCfg(){const c=await api("GET","/api/vs/holes/cfg");const K=Object.keys(c.rules);
+  modal(`<h3>🕳 Незакрытое — настройки</h3><div class="muted">Проверка на сервере, у каждого свои дыры (админ и руководитель — все). Без нейросети и без SMS — бесплатно. Уведомление: 🔔 и окно, пока программа открыта.</div>
+   <label class="row" style="gap:8px;margin-top:8px;font-weight:700"><input type="checkbox" id="hcon" ${c.on?"checked":""} style="width:22px;height:22px"> Проверять</label>
+   <div class="row" style="gap:6px;flex-wrap:wrap;align-items:end"><div><label class="f">С (час)</label><input id="hcf" type="number" min="0" max="23" value="${c.from}" style="width:80px"></div><div><label class="f">До (час, вечерний итог)</label><input id="hct" type="number" min="0" max="23" value="${c.to}" style="width:80px"></div>
+    <div><label class="f">Каждые (ч)</label><input id="hce" type="number" min="1" max="12" value="${c.every}" style="width:80px"></div><div><label class="f">Диск, тревога с (%)</label><input id="hcd" type="number" min="50" max="99" value="${c.disk}" style="width:80px"></div></div>
+   <div style="max-height:46vh;overflow:auto;margin-top:8px">${K.map(k=>{const x=c.rules[k];return `<div class="row" style="gap:6px;align-items:center;border-top:1px solid var(--line);padding:6px 0" data-hr="${k}"><input type="checkbox" data-ho ${x.on?"checked":""} style="width:20px;height:20px"><input data-ht value="${esc(x.t)}" class="grow"><span class="muted">порог, ч</span><input data-hh type="number" min="0" value="${x.h}" style="width:70px"></div>`}).join("")}</div>
+   <div class="row" style="margin-top:12px;gap:6px"><button class="btn p grow" id="mok">💾 Сохранить</button>${can.admin()?`<button class="btn" id="hcrun">↻ Проверить для всех сейчас</button>`:""}<button class="btn" data-close>Отмена</button></div>`,
+   mb=>{$("#mok",mb).onclick=e=>act(e.target,async()=>{const rules={};mb.querySelectorAll("[data-hr]").forEach(d=>rules[d.dataset.hr]={on:d.querySelector("[data-ho]").checked,t:d.querySelector("[data-ht]").value,h:d.querySelector("[data-hh]").value});
+     await api("POST","/api/vs/holes/cfg",{on:$("#hcon",mb).checked,from:$("#hcf",mb).value,to:$("#hct",mb).value,every:$("#hce",mb).value,disk:$("#hcd",mb).value,rules});closeModal();if($("#hlw"))hlPaint()},"Сохранено");
+    const rn=$("#hcrun",mb);if(rn)rn.onclick=e=>act(e.target,async()=>{const j=await api("POST","/api/vs/holes/run",{});toast("Проверено: пользователей "+j.users+", дыр всего "+j.total,"ok")})})}
+
+/* ===================== 1.9.99: 🧠 ДНЕВНИК МЫСЛЕЙ — видит только автор; «📤 Для Claude» — текст за день / неделю ===================== */
+const DIA={cat:"",q:"",days:30};
+const DIA_C={idea:"💡 идея",problem:"🕳 проблема",todo:"📌 сделать",thought:"💭 мысль"};
+const diaOk=()=>!!S.user&&!S.user.scope;
+const diaToday=s=>{const d=pd(s);return d&&d.toDateString()===new Date().toDateString()};
+function diaLinks(t){return esc(t).replace(/(З-|Z-|заявк[а-яё]*\s*№?\s*)(\d{3,6}[\w\-\/]*)/gi,(m,a,n)=>`<a href="#" data-dl="req" data-dv="${n}">${m}</a>`)
+  .replace(/(УПД|UPD)\s*№?\s*([\w\-\/]{2,30})/g,(m,a,n)=>`<a href="#/find/${encodeURIComponent(n)}">${m}</a>`).replace(/\b(E-\d{4,8})\b/g,(m)=>`<a href="#/find/${m}">${m}</a>`)}
+function diaBindLinks(box){box.querySelectorAll("[data-dl=req]").forEach(a=>a.onclick=e=>{e.preventDefault();closeModal();act(null,()=>cmdRun({kind:"req",no:a.dataset.dv}))})}
+function diaForm(pre){pre=pre||{};const sr=window.SpeechRecognition||window.webkitSpeechRecognition;
+  return `<textarea id="dit" rows="3" style="width:100%" placeholder="Мысль, идея, проблема, что сделать… (на телефоне — микрофон на клавиатуре)">${esc(pre.text||"")}</textarea>
+   <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${Object.keys(DIA_C).map(k=>`<button type="button" class="btn sm ${pre.cat===k?"p":""}" data-dc="${k}">${DIA_C[k]}</button>`).join("")}
+    ${sr?`<button type="button" class="btn sm" id="dimic" title="Диктовать (в браузере; может не работать без доступа к серверам Google)">🎤</button>`:""}<label class="btn sm">📷<input type="file" id="diph" accept="image/*" hidden></label><span id="diphi" class="muted"></span></div>`}
+function diaFormBind(box,st){box.querySelectorAll("[data-dc]").forEach(b=>b.onclick=()=>{st.cat=st.cat===b.dataset.dc?"":b.dataset.dc;box.querySelectorAll("[data-dc]").forEach(x=>x.classList.toggle("p",x.dataset.dc===st.cat))});
+  const ph=$("#diph",box);ph.onchange=async()=>{const f=ph.files[0];ph.value="";if(!f)return;st.photo=await shrink(f);$("#diphi",box).textContent="📷 "+(st.photo.name||"фото")};
+  const mic=$("#dimic",box);if(mic)mic.onclick=()=>{try{const R=new (window.SpeechRecognition||window.webkitSpeechRecognition)();R.lang="ru-RU";R.interimResults=false;mic.textContent="⏺";
+    R.onresult=e=>{const t=[...e.results].map(r=>r[0].transcript).join(" ");const ta=$("#dit",box);ta.value=(ta.value?ta.value+" ":"")+t};R.onend=()=>{mic.textContent="🎤"};R.onerror=e=>{mic.textContent="🎤";toast("Диктовка не работает здесь — используйте микрофон на клавиатуре","err")};R.start()}catch(_){toast("Диктовка не работает здесь — используйте микрофон на клавиатуре","err")}}}
+async function diaSave(st,box){const t=$("#dit",box).value.trim();if(!t&&!st.photo&&!st.id)throw new Error("Пусто — напишите мысль или добавьте фото.");
+  const fd=new FormData();if(st.id)fd.append("id",st.id);fd.append("text",t);fd.append("cat",st.cat||"");if(st.photo)fd.append("f",st.photo);return api("POST","/api/vs/diary/save",fd,true)}
+function diaQuick(){const st={cat:""};modal(`<h3>🧠 Дневник мыслей</h3>${diaForm()}<div class="row" style="margin-top:10px;gap:6px"><button class="btn p grow" id="mok">💾 Сохранить</button><a class="btn" href="#/diary" id="dio">Открыть дневник</a><button class="btn" data-close>Закрыть</button></div>`,
+  mb=>{diaFormBind(mb,st);$("#dio",mb).onclick=()=>closeModal();$("#mok",mb).onclick=e=>act(e.target,async()=>{await diaSave(st,mb);closeModal();if($("#dil"))diaList()},"Записано")})}
+async function vDiary(id,changed){if(!diaOk()){location.hash="#/home";return}if(changed&&$("#dil"))return;const st={cat:""};
+  $("#main").innerHTML=`<h1>🧠 Дневник мыслей</h1><div class="muted" style="margin:-6px 0 10px">Видите только вы. Номера «З-7137», «УПД 6232» становятся ссылками. «📌 сделать» висит в «🕳 Незакрытое», пока не отметите. Изменить и удалить можно в тот же день.</div>
+   <div class="card">${diaForm()}<div class="row" style="margin-top:8px"><button class="btn p" id="disv">💾 Записать</button></div></div>
+   <div class="row noprint" style="gap:6px;flex-wrap:wrap;margin:10px 0"><button class="btn" id="dicl1">📤 Для Claude — за сегодня</button><button class="btn" id="dicl7">за неделю</button><button class="btn" id="dix">📊 Excel</button></div>
+   <div class="row noprint" style="gap:6px;flex-wrap:wrap;align-items:center"><input id="diq" placeholder="Поиск в дневнике" value="${esc(DIA.q)}" style="max-width:260px"><button class="btn sm ${DIA.cat?"":"p"}" data-df="">Все</button>${Object.keys(DIA_C).map(k=>`<button class="btn sm ${DIA.cat===k?"p":""}" data-df="${k}">${DIA_C[k]}</button>`).join("")}</div>
+   <div id="dil" style="margin-top:8px">⏳ …</div>`;
+  const box=$("#main");diaFormBind(box,st);$("#disv").onclick=e=>act(e.target,async()=>{await diaSave(st,box);$("#dit").value="";st.photo=null;st.cat="";$("#diphi").textContent="";box.querySelectorAll("[data-dc]").forEach(x=>x.classList.remove("p"));await diaList()},"Записано");
+  $("#dicl1").onclick=e=>act(e.target,()=>diaClaude(1));$("#dicl7").onclick=e=>act(e.target,()=>diaClaude(7));$("#dix").onclick=e=>act(e.target,()=>diaXlsx());
+  let t=0;$("#diq").oninput=e=>{clearTimeout(t);t=setTimeout(()=>{DIA.q=e.target.value.trim();diaList()},400)};
+  box.querySelectorAll("[data-df]").forEach(b=>b.onclick=()=>{DIA.cat=b.dataset.df;box.querySelectorAll("[data-df]").forEach(x=>x.classList.toggle("p",x.dataset.df===DIA.cat));diaList()});
+  await diaList()}
+async function diaItems(days){const since=new Date(Date.now()-(days||DIA.days)*864e5).toISOString().replace("T"," ");const f=[`created >= "${since}"`];if(DIA.cat)f.push(`cat = "${DIA.cat}"`);
+  if(DIA.q)f.push(`text ~ "${DIA.q.replace(/["\\]/g," ")}"`);return all("diary",f.join(" && "),"-created")}
+async function diaList(){const w=$("#dil");if(!w)return;const L=await diaItems();let ft="";try{if(L.some(x=>x.photo))ft=await fileToken()}catch(_){}
+  const G={};L.forEach(x=>{const d=pd(x.created);const k=d?d.toLocaleDateString("ru-RU",{weekday:"long",day:"2-digit",month:"2-digit"}):"";(G[k]=G[k]||[]).push(x)});
+  w.innerHTML=L.length?Object.keys(G).map(k=>`<div class="card"><h3 style="margin-top:0">${esc(k)}</h3>${G[k].map(x=>{const d=pd(x.created),today=diaToday(x.created);
+    return `<div style="border-top:1px solid var(--line);padding:8px 0" data-di="${x.id}"><div class="row" style="gap:6px;align-items:flex-start">${x.cat==="todo"?`<input type="checkbox" data-dd ${x.done?"checked":""} style="width:22px;height:22px;margin-top:2px">`:""}
+     <div class="grow"><span class="muted">${d?d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):""}</span> ${x.cat?`<b>${esc(DIA_C[x.cat]||"")}</b> `:""}<span style="white-space:pre-wrap;${x.done?"text-decoration:line-through;opacity:.7":""}">${diaLinks(x.text)}</span>
+     ${x.photo?`<div><img src="/api/files/diary/${x.id}/${encodeURIComponent(x.photo)}?thumb=0x200&token=${ft}" style="max-height:140px;border-radius:8px;margin-top:4px" loading="lazy"></div>`:""}</div>
+     ${today?`<button class="btn sm" data-de>✏</button><button class="btn sm" data-dx>🗑</button>`:""}</div></div>`}).join("")}</div>`).join(""):`<div class="muted">Записей нет.</div>`;
+  diaBindLinks(w);
+  w.querySelectorAll("[data-dd]").forEach(c=>c.onchange=()=>act(null,async()=>{await api("POST","/api/vs/diary/done",{id:c.closest("[data-di]").dataset.di,done:c.checked});await diaList()}));
+  w.querySelectorAll("[data-dx]").forEach(b=>b.onclick=()=>{if(confirm("Удалить запись?"))act(b,async()=>{await api("POST","/api/vs/diary/del",{id:b.closest("[data-di]").dataset.di});await diaList()},"Удалено")});
+  w.querySelectorAll("[data-de]").forEach(b=>b.onclick=()=>{const x=L.find(y=>y.id===b.closest("[data-di]").dataset.di);const st={id:x.id,cat:x.cat};
+    modal(`<h3>✏ Изменить запись</h3>${diaForm(x)}<div class="row" style="margin-top:10px;gap:6px"><button class="btn p grow" id="mok">💾 Сохранить</button><button class="btn" data-close>Отмена</button></div>`,mb=>{diaFormBind(mb,st);$("#mok",mb).onclick=e=>act(e.target,async()=>{await diaSave(st,mb);closeModal();await diaList()},"Сохранено")})})}
+async function diaClaude(days){const j=await api("GET","/api/vs/diary/claude?days="+days);
+  modal(`<h3>📤 Для Claude — ${days===1?"за сегодня":"за неделю"}</h3><div class="muted">Записей: ${j.n_diary} · действий: ${j.n_act} · открыто: ${j.n_holes}. Никуда не отправляется — скопируйте и вставьте в разговор.</div>
+   <textarea id="dct" rows="14" style="width:100%;margin-top:8px;font-family:ui-monospace,Consolas,monospace;font-size:13px">${esc(j.text)}</textarea>
+   <div class="row" style="margin-top:10px;gap:6px"><button class="btn p grow" id="mok">📋 Копировать</button><button class="btn" data-close>Закрыть</button></div>`,
+   mb=>{$("#mok",mb).onclick=async()=>{const ta=$("#dct",mb);try{await navigator.clipboard.writeText(ta.value);toast("Скопировано — вставьте в разговор с Claude","ok")}catch(_){ta.select();toast("Выделено — нажмите Ctrl+C","ok")}}})}
+async function diaXlsx(){const L=await diaItems(3650);if(!L.length)throw new Error("Записей нет.");const t=XS.txt,cs={idea:XS.sB,problem:XS.sR,todo:XS.sY,thought:XS.sGr};
+  const r=[[{v:"ДНЕВНИК — "+(S.user.name||S.user.username),s:XS.title}],[{v:"Выгружено "+new Date().toLocaleString("ru-RU")+" · записей: "+L.length,s:XS.sub}],[],["Дата","Время","Категория","Текст","Сделано","Ссылки"].map(v=>({v,s:XS.head}))];
+  L.slice().reverse().forEach(x=>{const d=pd(x.created);const links=[...(x.text.match(/(?:З-|Z-)\d{3,6}|заявк[а-яё]*\s*№?\s*\d{3,6}|(?:УПД|UPD)\s*№?\s*[\w\-\/]{2,30}|E-\d{4,8}/gi)||[])].join(", ");
+    r.push([{v:d?d.toLocaleDateString("ru-RU"):"",s:t},{v:d?d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):"",s:t},{v:DIA_C[x.cat]||"",s:cs[x.cat]||t},{v:x.text,s:t},{v:x.cat==="todo"?(x.done?"✔":"☐"):"",s:x.cat==="todo"?(x.done?XS.sG:XS.sY):t},{v:links,s:t}])});
+  saveBlob(xlsxBlob([{name:"Дневник",cols:[12,8,14,80,9,30],rows:r,merges:["A1:F1","A2:F2"],freeze:4,filter:"A4:F"+(4+L.length)}]),"Dnevnik_"+tday()+".xlsx")}
 async function closeInfo(rid,after,justClosed,next){const L=(await api("GET","/api/vs/close/info/"+encodeURIComponent(rid))).items||[];if(!L.length){if(next)next();return}
   const opt=(x,s)=>`<option value="">— откуда взято —</option>${x.sources.map((h,j)=>`<option value="${j}" ${s&&s.flag&&s.flag===h.flag?"selected":""}>${h.first?"⬅ ":""}${esc(h.label)}</option>`).join("")}<option value="other" ${s&&!s.flag&&s.label?"selected":""}>другое — вписать…</option>`;
   const srow=(x,s)=>`<div class="row" data-srow style="gap:6px;margin-top:4px;flex-wrap:wrap"><select data-ssel style="flex:1;min-width:200px">${opt(x,s)}</select><input data-stxt placeholder="приход / УПД / место" value="${esc(s&&!s.flag?s.label:"")}" style="flex:1;min-width:160px;${s&&!s.flag&&s.label?"":"display:none"}"><input data-sq inputmode="decimal" placeholder="кол-во" value="${s&&s.qty!=null?fmtQ(s.qty):""}" style="width:90px"></div>`;

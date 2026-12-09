@@ -6,7 +6,7 @@ Testovi rade nad lokalnim test serverom PocketBase (port 8099) koji svaki put po
 ## Šta je unutra
 - `restart.sh` — briše test bazu, pušta migracije, pravi superusera `root@t.local` i pokreće PocketBase sa hookovima iz repoa (`R=…`).
 - `regress.py` — osnovni test; pravi korisnike i upisuje njihove tokene u `ctx.json` (ne ide u repo).
-- `ui*.py` — po jedan test za svaku verziju (Playwright + API). `ui1991.py`, `ui1992.py` — 1.9.91–1.9.93. `ui1994m.py` — ✉ Počta za zajavke (lažni IMAP na 127.0.0.1, ne traži fajlove sa strane). `ui1995.py` — pošta po reči u temi («Заявка» / «УПД» / «Чужая»), 🔔. `ui1996.py` — «📝 Текст из файла» i smanjivanje fotografija. `ui1997.py` — tabela u pismu iz Yandex/Outlook, «→ Заявка текстом» za PDF/foto. `ui1998.py` — «⚡ Быстро закрыть» (lažni AI na 127.0.0.1:8096).
+- `ui*.py` — po jedan test za svaku verziju (Playwright + API). `ui1991.py`, `ui1992.py` — 1.9.91–1.9.93. `ui1994m.py` — ✉ Počta za zajavke (lažni IMAP na 127.0.0.1, ne traži fajlove sa strane). `ui1995.py` — pošta po reči u temi («Заявка» / «УПД» / «Чужая»), 🔔. `ui1996.py` — «📝 Текст из файла» i smanjivanje fotografija. `ui1997.py` — tabela u pismu iz Yandex/Outlook, «→ Заявка текстом» za PDF/foto. `ui1998.py` — «⚡ Быстро закрыть» (lažni AI na 127.0.0.1:8096). `ui1999.py` — «🕳 Незакрытое» i «🧠 Дневник».
 - `chain.sh` — ceo lanac, test po test (~80 min), rezultati u `chain.out`; `chk_chain.py` — sažetak (koji test nije prošao sve).
 - `FIXTURES.txt` — fajlovi koje neki testovi čitaju (prave zajavke, UPD, slike) a **nisu** u repou.
 
