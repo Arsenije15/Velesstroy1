@@ -1474,6 +1474,7 @@ async function vRequests(_id,changed){
   $("#main").innerHTML=`<h1>Заявки на выдачу ТМЦ</h1>${offCanUse()&&location.protocol!=="https:"&&!/^(localhost|127\.)/.test(location.hostname)?`<div class="muted noprint" style="margin:-4px 0 8px">📴 Работа без интернета на телефоне доступна только по адресу https — попросите администратора включить (bash install.sh auto).</div>`:""}
   ${!can.zay()?`<a class="btn noprint" href="#/foreign" style="margin-bottom:10px;display:inline-flex;gap:6px">🤝 Чужие заявки</a> <a class="btn noprint" href="#/leftovers" style="margin-bottom:10px;display:inline-flex;gap:6px">📦 Невыданное по заявкам${S.lftN?` <span class="pill y">${S.lftN}</span>`:""}</a>`:""}${fsOk()?` <a class="btn noprint" href="#/aged" style="margin-bottom:10px;display:inline-flex;gap:6px">🕰 Лежит долго</a>`:""}${fsOk()?` <a class="btn noprint" href="#/fstock" style="margin-bottom:10px;display:inline-flex;gap:6px">📊 Фактический остаток</a>`:""}${zrOk()?` <a class="btn noprint" href="#/zreg" style="margin-bottom:10px;display:inline-flex;gap:6px">📒 Реестр заявок</a>`:""}${dshOk()?` <a class="btn noprint" href="#/uchet" style="margin-bottom:10px;display:inline-flex;gap:6px">📗 Папка «Учёт»</a>`:""}${!can.zay()&&!can.linkOnly()?` <button class="btn acc noprint" id="rqshm" style="margin-bottom:10px">🖼 Отчёт с фото для стропальщиков</button>`:""}
   ${W?`<div class="row noprint" style="margin-bottom:14px"><button class="btn acc big grow" id="rqNew" style="width:auto">＋ НОВАЯ ЗАЯВКА</button>${can.zay()?"":`<button class="btn big grow g" id="rqTun" style="width:auto">🚚 Погрузка по шагам</button><button class="btn big grow" id="rqShip" style="width:auto">🚛 Отгрузка из нескольких заявок</button><a class="btn big" href="#/inbox/zay" id="rqInb" style="width:auto">📁 Папка заявок</a><label class="btn big" id="rqIss" style="width:auto" title="Снимок или текст «Заявка 7112: … - 1800 м2» — спишу количества, вы проверите">📷 Выдача по снимку<input type="file" id="rqIssF" accept="image/*,application/pdf" hidden></label>`}</div>`:""}
+  ${W&&!can.zay()?`<div class="row noprint" style="margin-bottom:10px;gap:6px;align-items:center"><input id="rqqc" placeholder="⚡ Закрыть: 7221, 7230" style="max-width:300px" enterkeyhint="go"><button class="btn" id="rqqcb">⚡ Быстро закрыть</button></div>`:""}
   ${rqTabs()}
   <div class="card noprint"><div class="row">
    <div class="grow"><label class="f">№ заявки, материал, объект или получатель</label><input id="rqq" value="${esc(RQ.q)}"></div>
@@ -1487,6 +1488,7 @@ async function vRequests(_id,changed){
   const b=$("#rqNew");if(b)b.onclick=()=>can.zay()?requestForm():tunReq();
   {const f=$("#rqIssF");if(f)f.onchange=()=>{const x=f.files[0];f.value="";if(x)act(null,()=>issueFromFile(x,t=>{if(t)toast(t)}))}}   // 1.9.66   // 1.9.36: по шагам; обычная форма — кнопкой на первом шаге
   {const bt=$("#rqTun");if(bt)bt.onclick=()=>act(bt,()=>tunShip())}   // 1.9.80
+  {const qb=$("#rqqcb"),qi=$("#rqqc");if(qb){const go=()=>act(qb,()=>quickClose(qi.value));qb.onclick=go;qi.onkeydown=e=>{if(e.key==="Enter")go()}}}   // 1.9.98
   const bs=$("#rqShip");if(bs)bs.onclick=()=>shipmentForm(null,async()=>{await load(["shipments","reservations"]);location.hash="#/home"});
   const go=()=>{RQ.q=$("#rqq").value.trim();RQ.mat=$("#rqm").value.trim();RQ.from=$("#rqf").value;RQ.to=$("#rqt").value;RQ.fg=!!($("#rqfg")&&$("#rqfg").checked);RQ.page=1;vRequests()};
   {const fg=$("#rqfg");if(fg)fg.onchange=go}
@@ -4990,9 +4992,12 @@ async function vFind(id,changed){if(!fndOk())return vHome();if(changed&&$("#fndq
    <button class="btn p" id="fndb">НАЙТИ</button>${FND.q?`<button class="btn" id="fndx" aria-label="Очистить">✕</button>`:""}</div>
    <div class="muted" style="margin-top:6px">Ищет сразу в заявках, отгрузках, УПД, актах, приёмке, оперативке, остатках МПЗ, невыданном, ресурсах и флажках на карте склада. Число ищется целым: «50» найдёт «50 мм», но не «150».</div></div><div id="fndr"></div>`;
   const inp=$("#fndq");let t=0;
-  const go=(force)=>{const v=inp.value.trim();if(v===FND.q&&FND.res&&force!==true)return;FND.q=v;FND.res=null;FND.tab="all";history.replaceState(null,"","#/find"+(v?"/"+encodeURIComponent(v):""));S.route="find"+(v?"/"+encodeURIComponent(v):"");fndPaint();fndRun()};
+  const qc=v=>{const c=cmdParse(v);if(c&&c.kind==="qclose"){act(null,()=>quickClose(c.nos));return true}return false};   // 1.9.98: «закрой заявку 7221» в поиске
+  const go=(force)=>{const v=inp.value.trim();if(force===true&&qc(v))return;
+    {const c=cmdParse(v);if(c&&c.kind==="qclose"){$("#fndr").innerHTML=`<div class="card" style="margin-top:8px">⚡ Нажмите <b>Enter</b> или «НАЙТИ» — быстро закрыть № ${esc(c.nos.join(", "))}</div>`;return}}if(v===FND.q&&FND.res&&force!==true)return;FND.q=v;FND.res=null;FND.tab="all";history.replaceState(null,"","#/find"+(v?"/"+encodeURIComponent(v):""));S.route="find"+(v?"/"+encodeURIComponent(v):"");fndPaint();fndRun()};
   inp.oninput=()=>{clearTimeout(t);if(inp.value.trim().length>=3)t=setTimeout(go,800)};inp.onkeydown=e=>{if(e.key==="Enter"){clearTimeout(t);go(true)}};$("#fndb").onclick=()=>go(true);
   const x=$("#fndx");if(x)x.onclick=()=>{inp.value="";go();inp.focus()};
+  if(FND.q&&!FND.res&&cmdParse(FND.q)&&cmdParse(FND.q).kind==="qclose"){const c=cmdParse(FND.q);FND.q="";history.replaceState(null,"","#/find");inp.value="";fndPaint();inp.focus();act(null,()=>quickClose(c.nos));return}
   fndPaint();if(FND.q&&!FND.res)fndRun();if(!FND.q)inp.focus()}
 /* ----- «Задачи и согласования» ----- */
 const TOP={arch:false,q:"",res:"",seq:0,people:{}};
@@ -6493,6 +6498,8 @@ function cmdPos(rest){const w=String(rest||"").toLowerCase().replace(/ё/g,"е")
   return [...new Set(L)].filter(x=>x>0)}
 const CMD_TILE=[[/po[sš]t|почт/,"mail","📬 Заявки на почте"],[/otvoren|открыт/,"open","📋 Открытые заявки"],[/dug|долг|potpis|подпис/,"debt","✍ Долг — нет подписей"],[/prij[eo]m|при[её]мк|priem/,"rcp","▣ Приёмка — что не закончено"],[/^(propusk|пропуск|propusci|черновик)/,"pass","🛡 Пропуска — черновики"],[/^(pult|пульт)$/,"","⚡ Пульт"]];
 function cmdParse(t){const raw=String(t||"").trim();const lc=raw.toLowerCase().replace(/ё/g,"е");if(!lc)return null;
+  {const mc=lc.match(/^(?:быстро\s+|brzo\s+)?(?:закрой|закройте|закрыть|закрою|zatvori|zatvorite|zatvoriti|zatvorim|close)\s+(?:(?:заявк\S*|zajavk\S*|№)\s*)?(.*\d{3,}.*)$/);   // 1.9.98: «закрой заявку 7221», «zatvori 7015 i 7020»
+   if(mc){const nos=qcNos(mc[1]);if(nos.length)return {kind:"qclose",nos,label:"⚡ Быстро закрыть: № "+nos.join(", ")}}}
   if(/^(погрузк|тоннель погрузк|туннель погрузк|pogruzk|utovar|natovar|tunel utovar|грузим|загрузк)/.test(lc)&&lc.length<40)return {kind:"tun",label:"🚚 Погрузка по шагам: заявка → позиция → количество → машина → фото"};   // 1.9.80
   let m=raw.match(/^(?:propusk|пропуск|pass)\s*(?:za|по|на|за|для)?\s*(?:zajavk\S*|заявк\S*)?\s*№?\s*([^\s,]*\d[^\s,]*)\s*(.*)$/i);   // номер — как написан (буквы не в нижнем регистре)
   if(m){// 1.9.62: ещё номера заявок (от 3 цифр) — один пропуск по нескольким заявкам; мелкие числа — позиции
@@ -6529,6 +6536,7 @@ function cmdParse(t){const raw=String(t||"").trim();const lc=raw.toLowerCase().r
   return {kind:"find",q:raw,label:"🔎 Искать «"+raw+"» везде"}}
 async function cmdRun(c){
   if(c.kind==="tun")return tunShip();   // 1.9.80
+  if(c.kind==="qclose"){const ck=$("#cmdk");if(ck)ck.remove();return quickClose(c.nos)}   // 1.9.98
   if(c.kind==="ship"){const p=await api("POST","/api/vs/issue/parse",{text:c.text,soft:true});const ck=$("#cmdk");if(ck)ck.remove();return issueModal(p,null,{mode:"ship"})}   // 1.9.83
   if(c.kind==="shrep")return shRep(c.day,c.days);
   if(c.kind==="issue")return issueFromText(c.text);
@@ -6918,6 +6926,7 @@ async function aiAct(a,o){if(!a)return;
   if(a.type==="issue"){if(o)o.remove();return issueModal(a.prop,null)}
   if(a.type==="ship"){if(o)o.remove();return issueModal(a.prop,null,{mode:"ship",vehicle:a.vehicle,driver:a.driver})}   // 1.9.83
   if(a.type==="close_req"){if(o)o.remove();location.hash="#/request/"+a.id;for(let k=0;k<30;k++){await new Promise(r=>setTimeout(r,200));const b=$("#rqclose");if(b&&location.hash==="#/request/"+a.id){b.click();return}}return}
+  if(a.type==="quick_close"){if(o)o.remove();return act(null,()=>quickClose(a.nos||[]))}   // 1.9.98
   if(a.type==="print_closed"){if(o)o.remove();return act(null,()=>printClosed(a.ids||[]))}}
 async function aiAsk(o,text){const inp=$("#cmdki",o),h=$("#cmdkh",o);if(!text.trim())return;
   AIH.push({role:"user",content:text});inp.value="";aiPaint(o);h.textContent="🤖 Думаю…";inp.disabled=true;
@@ -7774,6 +7783,51 @@ async function mpzCodes(rid,after){const L=(await api("GET","/api/vs/mpz/codes/"
       const r=await api("POST","/api/vs/mpz/codes",{items});closeModal();toast("Сохранено: "+r.saved+" поз.","ok");if(after)await after()})})}
 
 // 1.9.93: закрытие заявки (своей и чужой) — по каждой позиции ном. № из МПЗ и из какого прихода (партии) взят материал; можно несколько приходов с количеством
+/* ===== 1.9.98: ⚡ Быстро закрыть — несколько заявок подряд: одно окно на заявку (выдано / заказано, фото подписанной, «Закрыть и дальше») =====
+   Вход: поле «⚡ Закрыть» в «Заявках», плитка «🚀 Быстро», «Поиск по всему» / команда «закрой заявку 7221», помощник «zatvori 7015 i 7020». */
+function qcNos(x){return [...new Set((Array.isArray(x)?x:String(x||"").match(/[^\s,;+]*\d{3,}[^\s,;+]*/g)||[]).map(v=>String(v).replace(/^(?:[ZzЗз]-|№)/,"").replace(/[.,;:]+$/,"")).filter(Boolean))]}
+async function quickClose(input){if(!can.write()||can.zay())throw new Error("Закрывать заявки может кладовщик, руководитель или администратор.");
+  const nos=qcNos(input);if(!nos.length)throw new Error("Напишите номера заявок, например: 7221, 7230");
+  const done=[],skip=[];
+  for(let i=0;i<nos.length;i++){const no=nos[i],n=no.toUpperCase().replace(/[^0-9A-ZА-ЯЁ]/g,"");let r=null;
+    try{r=(await api("GET","/api/collections/requests/records?perPage=5&skipTotal=1&sort=-created&filter="+encodeURIComponent(`number_norm="${n}"`))).items[0]||null}catch(_){}
+    if(!r){skip.push([no,"не найдена"]);continue}
+    if(r.status!=="open"){skip.push([no,r.status==="closed"?"уже закрыта":"не открыта (статус: "+r.status+")"]);continue}
+    const res=await qcOne(r,i,nos.length,nos[i+1]);if(res===true)done.push(r);else{skip.push([no,res==="stop"?"остановлено":res||"пропущена"]);if(res==="stop"){nos.slice(i+1).forEach(x=>skip.push([x,"остановлено"]));break}}}
+  try{await load(["requests"])}catch(_){}
+  const info=k=>{if(k>=done.length)return;closeInfo(done[k].id,null,true,()=>info(k+1)).catch(()=>info(k+1))};
+  modal(`<h3>⚡ Быстро закрыть — итог</h3>
+   <div style="margin-top:6px">✅ Закрыто: <b>${done.length?done.map(r=>esc(r.number)).join(", "):"—"}</b></div>
+   ${skip.length?`<div style="margin-top:6px">⏭ Пропущено:<ul style="margin:4px 0 0 18px">${skip.map(x=>`<li>№ ${esc(x[0])} — ${esc(x[1])}</li>`).join("")}</ul></div>`:""}
+   <div class="row" style="margin-top:14px;gap:6px">${done.length?`<button class="btn p grow" id="qcni">📦 Ном. № и откуда взято</button><button class="btn" id="qcpr">🖨 Пакет на печать</button>`:""}<button class="btn" data-close>Готово</button></div>`,
+   mb=>{const a=$("#qcni",mb);if(a)a.onclick=()=>{closeModal();info(0)};const p=$("#qcpr",mb);if(p)p.onclick=e=>act(e.target,async()=>{closeModal();await printClosed(done.map(r=>r.id))})});
+  return {done:done.map(r=>r.number),skip}}
+async function qcOne(r,i,n,nextNo){
+  const items=await all("request_items",`request="${r.id}"`,"sort");
+  let hasPh=false;try{hasPh=(await all("request_files",`request="${r.id}" && kind="close"`)).length>0}catch(_){}
+  const short=items.filter(x=>num(x.qty_issued)+1e-9<num(x.qty_ordered));
+  return new Promise(res=>{let fin=false;const end=v=>{if(fin)return;fin=true;clearInterval(t);closeModal();res(v)};const photos=[];
+    modal(`<h3>⚡ Закрыть № ${esc(r.number)} <span class="muted" style="font-weight:400">· ${i+1} из ${n}</span></h3>
+     <div class="muted">${esc(r.object||"")}${r.recipient?" · "+esc(r.recipient):""}</div>
+     <div style="margin-top:8px;max-height:40vh;overflow:auto">${items.map((x,k)=>{const sh=num(x.qty_issued)+1e-9<num(x.qty_ordered);
+       return `<div style="padding:6px 8px;margin-top:4px;border-radius:8px;${sh?"background:#fef3c7;color:#92400e":""}">${sh?"☐":"☑"} ${k+1}. ${esc(x.material)} — <b>${fmtQ(x.qty_issued)} из ${fmtQ(x.qty_ordered)} ${esc(x.unit||"")}</b>${sh?` · не выдано ${fmtQ(Math.round((num(x.qty_ordered)-num(x.qty_issued))*1000)/1000)}`:""}</div>`}).join("")}</div>
+     ${short.length?`<div class="card" style="margin-top:8px;padding:8px;border-left:4px solid #f59e0b;border-radius:0"><label class="row" style="gap:8px;font-weight:700"><input type="checkbox" id="qcso" style="width:22px;height:22px"> Выдано не полностью (${short.length} поз.) — закрыть так</label>
+       <label class="row" style="gap:8px;margin-top:6px"><input type="checkbox" id="qclo" style="width:20px;height:20px"> 📦 Невыданное — в список «Невыданное по заявкам»</label>
+       <label class="f">Комментарий</label><input id="qccm" value="Выдано не полностью — закрыто быстро"></div>`:`<div style="margin-top:8px;color:#047857;font-weight:700">✔ Всё выдано полностью</div>`}
+     <div style="margin-top:10px"><label class="btn ${hasPh?"":"acc"}">📷 Фото подписанной заявки<input type="file" id="qcph" accept="image/*,application/pdf" multiple hidden></label> <span id="qcpi">${hasPh?"✔ фото уже есть":"<span style='color:#b91c1c'>нужно фото</span>"}</span></div>
+     <div class="muted" style="font-size:13px;margin-top:4px">Фото позиций — по желанию (в обычном закрытии по шагам). Подписи — без новых отметок: что не подписано, будет в «Долгах по подписям».</div>
+     <div id="qcer"></div>
+     <div class="row" style="margin-top:12px;gap:6px;flex-wrap:wrap"><button class="btn p grow" id="qcok">✅ Закрыть${nextNo?" и дальше → № "+esc(nextNo):""}</button><button class="btn" id="qcsk">Пропустить</button>${n>1?`<button class="btn" id="qcst">Стоп</button>`:""}</div>`,
+     mb=>{const pi=$("#qcph",mb);pi.onchange=async()=>{for(const f of pi.files)photos.push(/^image\//.test(f.type)?await shrink(f):f);pi.value="";$("#qcpi",mb).innerHTML="✔ фото: "+(photos.length+(hasPh?" + уже было":""))};
+       $("#qcsk",mb).onclick=()=>end("пропущена");const st=$("#qcst",mb);if(st)st.onclick=()=>end("stop");
+       $("#qcok",mb).onclick=e=>act(e.target,async()=>{const er=$("#qcer",mb);er.innerHTML="";
+         const so=$("#qcso",mb);if(short.length&&!(so&&so.checked)){er.innerHTML=`<div class="banner yellow" style="margin-top:8px">Выдано не полностью — отметьте «закрыть так» или нажмите «Пропустить».</div>`;return}
+         if(!photos.length&&!hasPh){er.innerHTML=`<div class="banner red" style="margin-top:8px">Нужно фото подписанной заявки — без него заявку не закрыть. Нет фото — «Пропустить», заявка останется открытой.</div>`;return}
+         if(photos.length){await uploadReqFiles(r.id,photos,"close");photos.length=0;hasPh=true}
+         try{await api("POST","/api/vs/request/status",{request:r.id,action:"close",comment:short.length?($("#qccm",mb).value.trim()||"Выдано не полностью — закрыто быстро"):"",leftover:!!(short.length&&$("#qclo",mb).checked),leftover_items:[]})}
+         catch(x){er.innerHTML=`<div class="banner red" style="margin-top:8px">${esc(x.message)}</div>`;return}
+         toast("Заявка № "+r.number+" закрыта","ok");end(true)})});
+    const m=$("#modal");const t=setInterval(()=>{if(!document.body.contains(m))end("окно закрыто")},400)})}
 async function closeInfo(rid,after,justClosed,next){const L=(await api("GET","/api/vs/close/info/"+encodeURIComponent(rid))).items||[];if(!L.length){if(next)next();return}
   const opt=(x,s)=>`<option value="">— откуда взято —</option>${x.sources.map((h,j)=>`<option value="${j}" ${s&&s.flag&&s.flag===h.flag?"selected":""}>${h.first?"⬅ ":""}${esc(h.label)}</option>`).join("")}<option value="other" ${s&&!s.flag&&s.label?"selected":""}>другое — вписать…</option>`;
   const srow=(x,s)=>`<div class="row" data-srow style="gap:6px;margin-top:4px;flex-wrap:wrap"><select data-ssel style="flex:1;min-width:200px">${opt(x,s)}</select><input data-stxt placeholder="приход / УПД / место" value="${esc(s&&!s.flag?s.label:"")}" style="flex:1;min-width:160px;${s&&!s.flag&&s.label?"":"display:none"}"><input data-sq inputmode="decimal" placeholder="кол-во" value="${s&&s.qty!=null?fmtQ(s.qty):""}" style="width:90px"></div>`;
@@ -7974,10 +8028,11 @@ async function adEdit(id){const d=await api("GET","/api/vs/ai/docs/"+encodeURICo
   mb=>{$("#mok",mb).onclick=e=>act(e.target,async()=>{await api("POST","/api/vs/ai/docs/set",{id,title:$("#adt",mb).value,text:$("#adx",mb).value});closeModal();await adList()},"Сохранено — помощник уже знает")})}
 /* ===================== 1.9.80: 🚀 БЫСТРО — свои плитки, погрузка по шагам с телефона, пропуск ждёт печати на компьютере ===================== */
 const QK={tiles:null,queue:[],n:0,t:0};
-const QK_DEF=["tun_ship","foreign"];
+const QK_DEF=["tun_ship","foreign","qclose"];
 // [значок, название, подсказка, действие, доступно?]
 const QK_ACT={
  tun_ship:["🚚","Погрузка по шагам","Заявка → позиция → кол-во → машина → фото",()=>act(null,()=>tunShip()),()=>can.write()],
+ qclose:["⚡","Быстро закрыть заявки","Номера через запятую → фото подписанной → «Закрыть»",()=>{const no=prompt("Номера заявок для закрытия (через запятую):","");if(no)act(null,()=>quickClose(no))},()=>can.write()&&!can.zay()],   // 1.9.98
  pass:["🛡","Пропуск по заявке","Номер заявки — пропуск заполнится сам",()=>{const no=prompt("Номер заявки (можно несколько через пробел):");if(!no||!no.trim())return;const nos=no.split(/[\s,;]+/).filter(Boolean);act(null,()=>cmdPass(nos.length>1?{nos}:{no:nos[0]}))},()=>can.write()],
  iss_photo:["📷","Выдача по снимку","Снимок или текст — спишу количества",()=>{const i=document.createElement("input");i.type="file";i.accept="image/*,application/pdf";i.onchange=()=>{const x=i.files[0];if(x)act(null,()=>issueFromFile(x,t=>{if(t)toast(t)}))};i.click()},()=>can.write()],
  ship_form:["🚛","Отгрузка из нескольких заявок","Обычная форма: этапы, кран, люди",()=>shipmentForm(null,async()=>{await load(["shipments","reservations"]);toast("Отгрузка подготовлена","ok")}),()=>can.write()],

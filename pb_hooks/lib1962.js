@@ -109,7 +109,7 @@ const TOOLS = [
   { name: "strop_tasks", d: "Задачи стропальщикам: список (открытые / сделанные / все), поиск по грузу, бригаде, месту, № задачи; сколько шагов сделано.", p: { query: ["string", "что искать, можно пусто"], status: ["string", "open|done|cancelled|all"] }, req: [] },
   { name: "uchet_regs", d: "Реестры передачи заявок в учёт (папка «Учёт»): номер реестра, дата, кто, какие заявки.", p: { number: ["string", "номер заявки, чтобы найти её реестр; можно пусто"] }, req: [] },
   { name: "docs_search", d: "Поиск по документам склада, которые загрузили в программу (инструкции, нормативы, приказы, правила, таблицы): находит нужные куски текста. Вопросы «что говорит инструкция / как положено / по правилам / норматив».", p: { query: ["string", "что искать"] }, req: ["query"] },
-  { name: "close_request", d: "Закрыть заявку по шагам: по каждой позиции — проверить количество, фото, отметка «проверено»; потом подписи, фото подписанной заявки, закрытие и печать. Открывает этот мастер.", p: { number: ["string", "номер заявки"] }, req: ["number"] },
+  { name: "close_request", d: "Закрыть заявку (одну или несколько — номера через запятую): кнопка «⚡ Быстро закрыть» (одно окно на заявку) и «по шагам»: по каждой позиции — проверить количество, фото, отметка «проверено»; потом подписи, фото подписанной заявки, закрытие и печать. Открывает этот мастер.", p: { number: ["string", "номер заявки"] }, req: ["number"] },
   { name: "print_closed", d: "Подготовить к печати закрытые заявки: форма + страница с фото позиций и подписанной заявки. По номерам или по дню закрытия.", p: { numbers: ["string", "номера через запятую; можно пусто"], day: ["string", "today|yesterday|YYYY-MM-DD; можно пусто"] }, req: [] },
   { name: "open_screen", d: "Открыть экран программы.", p: { screen: ["string", Object.keys(SCREENS).join("|")] }, req: ["screen"] },
 ];
@@ -161,7 +161,11 @@ function runTool(app, auth, L, name, a, acts, ev, tb) {
     return { period: r.label, ships: r.ships, lines: r.count, totals: r.totals, list: r.list.slice(0, 20) };
   }
   if (name === "close_request") {
-    const no = String(a.number || "").trim(); const R = no ? app.findRecordsByFilter("requests", "number = {:n}", "-created", 3, 0, { n: no }) : [];
+    // 1.9.98: несколько номеров («zatvori 7015 i 7020») — кнопка «⚡ Быстро закрыть» (одно окно на заявку: фото подписанной → «Закрыть и дальше»)
+    const nos = (String(a.number || "").match(/[^\s,;+]*\d{3,}[^\s,;+]*/g) || []).map((x) => x.replace(/^(?:[ZzЗз]-|№)/, "").replace(/[.,;:]+$/, ""));
+    if (nos.length) acts.push({ type: "quick_close", nos: nos, label: "⚡ Быстро закрыть № " + nos.join(", ") });
+    if (nos.length > 1) return { numbers: nos, note: "несколько заявок — кнопка «⚡ Быстро закрыть»: по каждой заявке одно окно (выдано / заказано, фото подписанной заявки, «Закрыть и дальше»)" };
+    const no = nos[0] || String(a.number || "").trim(); const R = no ? app.findRecordsByFilter("requests", "number = {:n}", "-created", 3, 0, { n: no }) : [];
     if (!R.length) return { error: "Заявка № " + no + " не найдена" };
     const r = R[0]; if (r.getString("status") !== "open") return { number: no, status: r.getString("status"), note: "заявка не открыта — закрывать нечего" };
     const its = app.findRecordsByFilter("request_items", "request = {:r}", "sort", 0, 0, { r: r.id });
