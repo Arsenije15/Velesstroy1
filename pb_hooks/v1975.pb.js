@@ -30,7 +30,8 @@ routerAdd("POST", "/api/vs/uchet/draft", (e) => {
 }, $apis.requireAuth("users"));
 // раз в час — в выбранный день и час: черновик реестра (по умолчанию пятница, 15:00 по местному времени)
 cronAdd("vs_uchet_draft", "5 * * * *", () => {
-  try { require(`${__hooks}/lib1975.js`).draftTick($app); } catch (err) { console.log("uchet draft: " + err); }
+  // 1.9.100: «Учёт» спит — черновик по расписанию не делается
+  try { if (require(`${__hooks}/lib19100.js`).asleep($app, "uchet")) return; require(`${__hooks}/lib1975.js`).draftTick($app); } catch (err) { console.log("uchet draft: " + err); }
 });
 // заявка Монтажа из программы — для печати у ОМТС (ссылка ОМТС не видит коллекции заявок напрямую)
 routerAdd("GET", "/api/vs/omts/req/{id}", (e) => {

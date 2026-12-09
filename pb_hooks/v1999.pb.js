@@ -1,6 +1,6 @@
 /// <reference path="../pb_data/types.d.ts" />
 // VELESSTROY 1.9.99 — 🕳 «Незакрытое» (проверка по расписанию, у каждого свои дыры) + 🧠 «Дневник мыслей»
-cronAdd("vs_holes", "2 * * * *", () => { try { require(`${__hooks}/lib1999.js`).runAll($app, false); } catch (err) { console.log("vs_holes", err); } });
+cronAdd("vs_holes", "2 * * * *", () => { try { if (require(`${__hooks}/lib19100.js`).asleep($app, "holes")) return; require(`${__hooks}/lib1999.js`).runAll($app, false); } catch (err) { console.log("vs_holes", err); } });
 routerAdd("GET", "/api/vs/holes", (e) => {
   const L = require(`${__hooks}/lib.js`), X = require(`${__hooks}/lib1999.js`); const a = L.requireRole(e, ["admin", "manager", "storekeeper"]);
   if (a.getString("scope")) return e.json(200, { items: [] });

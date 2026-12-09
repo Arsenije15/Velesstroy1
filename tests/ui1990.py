@@ -39,7 +39,7 @@ def backdate(pairs):   # дата прихода флажков — N дней �
         t = (datetime.datetime.utcnow() - datetime.timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S.000Z")
         c.execute("UPDATE smap_flags SET created=? WHERE id=?", (t, fid))
     c.commit(); c.close()
-    subprocess.Popen(["bash", "-c", f"cd {H} && (VS_SNAP_ANYHOUR=1 nohup ./pocketbase serve --http 127.0.0.1:8099 --dir pb_data --hooksDir {R}/pb_hooks --migrationsDir {R}/pb_migrations --publicDir {R}/pb_public >> pb.log 2>&1 &)"])
+    subprocess.Popen(["bash", "-c", f"cd {H} && (VS_SNAP_ANYHOUR=1 VS_SLEEP_NONE=1 nohup ./pocketbase serve --http 127.0.0.1:8099 --dir pb_data --hooksDir {R}/pb_hooks --migrationsDir {R}/pb_migrations --publicDir {R}/pb_public >> pb.log 2>&1 &)"])
     for _ in range(60):
         try:
             if urllib.request.urlopen(B + "/api/health", timeout=3).status == 200: break

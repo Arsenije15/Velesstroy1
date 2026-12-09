@@ -119,5 +119,5 @@ try:
     r = sh("bash", R + "/backup/restore.sh", "ydisk")
     ok("Восстановление с Яндекс Диска (если облако недоступно)", r.returncode == 0 and cnt(f"SELECT count(*) FROM requests WHERE number='БК2-{S}'") == 1, (r.stdout[-300:], r.stderr[-300:]))
 finally:
-    subprocess.Popen(["bash", "-c", f"cd {H} && (nohup ./pocketbase serve --http 127.0.0.1:8099 --dir pb_data --hooksDir {R}/pb_hooks --migrationsDir {R}/pb_migrations --publicDir {R}/pb_public > pb.log 2>&1 &)"]); time.sleep(3)
+    subprocess.Popen(["bash", "-c", f"cd {H} && (VS_SLEEP_NONE=1 nohup ./pocketbase serve --http 127.0.0.1:8099 --dir pb_data --hooksDir {R}/pb_hooks --migrationsDir {R}/pb_migrations --publicDir {R}/pb_public > pb.log 2>&1 &)"]); time.sleep(3)
 n = sum(1 for _, c in RES if c); print(f"{n}/{len(RES)} passed")
