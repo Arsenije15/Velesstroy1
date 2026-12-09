@@ -5,6 +5,7 @@ Odgovaraj na **srpskom latinicom**, kratko, prvo odgovor. Tekst u samoj aplikaci
 ## Šta je ovo
 - Server: PocketBase (JS hooks) — `pb_hooks/` (rute i hookovi `vNNNN.pb.js`, logika u `libNNNN.js`, Python čitači `ocr_*.py`, `to_md.py`), migracije `pb_migrations/`.
 - Klijent: jedan fajl `pb_public/index.html` (plus `s.html`, `t.html`, `v.html`, `z.html`, `r.html` — stranice za linkove).
+- **1.9.101: delovi van osnove su u `pb_public/m/<deo>.js`** (karta, pult, zadaci, Монтаж, ОМТС, kalkulator, prevodilac, Незакрытое, Дневник…). U `index.html` za njih stoje samo zamene `function X(){return modRun.call(this,"deo","X",arguments)}` — funkciju menjati u `m/<deo>.js`, ne u index.html. Novu funkciju za deo dodati u njegov fajl; ako je zove osnova — dodati i zamenu u index.html. Deo se učitava sam (`modNeed("deo")`) kad se otvori; uspavan deo (💤) se ne preuzima. Posle izmene: `node --check pb_public/m/<deo>.js`.
 - Produkcija: Reg.ru VPS, https://194-67-116-206.sslip.io, folder `/root/velesstroy`, program u `/opt/velesstroy`.
 - Komanda za ažuriranje (uvek u jednom redu):
   `cd /root/velesstroy && git pull && bash install.sh`
