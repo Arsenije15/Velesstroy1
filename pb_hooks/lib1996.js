@@ -36,8 +36,14 @@ function last(app, a) {
 // «→ Заявка текстом»: в папку «Заявки» (.txt) → очередь → «Заявка текстом» → «Ждут подтверждения»
 function toZay(app, a, b) {
   const L = require(`${__hooks}/lib.js`), X = require(`${__hooks}/lib1965.js`);
-  let text = String(b.text || "").replace(/\r/g, "").trim(), fname = "текст";
-  if (b.id) { const r = app.findRecordById("totext_jobs", String(b.id)); if (!text) text = r.getString("text"); fname = r.getString("fname") || fname; }
+  let text = String(b.text || "").replace(/\r/g, "").trim(), fname = "текст", job = null;
+  if (b.id) { job = app.findRecordById("totext_jobs", String(b.id)); if (!text) text = job.getString("text"); fname = job.getString("fname") || fname; }
+  // 1.9.97: PDF / фото / скан без таблицы «|» — в папку идёт ИСХОДНЫЙ файл: его читает обычный читатель заявок (колонки видит по расположению),
+  // а текст из PDF «разъезжается» по колонкам и «Заявкой текстом» не разбирается. Таблица с «|» / табуляцией (Алиса, DeepSeek) — текстом, как раньше.
+  const table = text.split("\n").filter((l) => (l.match(/\|/g) || []).length >= 2 || (l.match(/\t/g) || []).length >= 2).length >= 2;
+  // текст не правили (как прочитан из PDF / фото) — тоже исходный файл: распознанное фото часто содержит «|» от линий таблицы
+  const same = job && text.replace(/\s+/g, "") === job.getString("text").replace(/\s+/g, "");
+  if (job && (same || !table) && /\.(pdf|jpe?g|png|webp|heic|heif|tiff?|bmp)$/i.test(fname) && job.getString("file")) return fileToZay(app, a, job, fname, text);
   if (!text) throw new BadRequestError("Текста нет — сначала выберите файл.");
   const m = /заявк\S*\s*№?\s*([0-9A-Za-zА-Яа-яЁё][0-9A-Za-zА-Яа-яЁё\-\/]{0,30})/i.exec(text); const no = m && /\d/.test(m[1]) ? m[1] : "";
   const dir = require(`${__hooks}/lib1946.js`).paths(app).state + "/totext_tmp"; try { $os.mkdirAll(dir, 0o700); } catch (_) {}
@@ -53,5 +59,18 @@ function toZay(app, a, b) {
   } finally { try { $os.remove(path); } catch (_) {} }
   try { L.log(app, a, "totext_zay", "inbox_files", r.id, "📝 Текст из файла «" + fname + "» → папка «Заявки»" + (no ? " (№ " + no + ")" : "") + " — читается «Заявка текстом»", {}); } catch (_) {}
   return { id: r.id, number: no };
+}
+function fileToZay(app, a, job, fname, text) {
+  const L = require(`${__hooks}/lib.js`), X = require(`${__hooks}/lib1965.js`);
+  let no = X.parseName("zay", fname); if (!/\d/.test(no)) { const m = /заявк\S*\s*№?\s*([0-9][0-9A-Za-zА-Яа-яЁё\-\/]{0,30})/i.exec(text || ""); no = m ? m[1] : ""; }
+  const src = app.dataDir() + "/storage/" + job.baseFilesPath() + "/" + job.getString("file");
+  const f = $filesystem.fileFromPath(src); try { f.originalName = fname; f.name = fname.replace(/[^\wА-Яа-яЁё.\-]+/g, "_").slice(-120); } catch (_) {}
+  const r = new Record(app.findCollectionByNameOrId("inbox_files"));
+  r.set("kind", "zay"); r.set("file", f); r.set("name", fname.slice(0, 300)); r.set("number", String(no || "").slice(0, 120)); r.set("number_norm", X.normNo(no || "").slice(0, 120));
+  r.set("note", ("📝 Текст из файла «" + fname + "» — читается как PDF / фото заявки").slice(0, 1000)); if (L.authId(a)) r.set("uploaded_by", a.id); r.set("by_name", L.userName(a));
+  r.set("status", "queued"); r.set("queued_at", nowIso()); r.set("queued_by", L.userName(a)); r.set("result", null); r.set("ref", ""); r.set("ref_no", "");
+  app.saveNoValidate(r);
+  try { L.log(app, a, "totext_zay", "inbox_files", r.id, "📝 Текст из файла «" + fname + "» → папка «Заявки» (исходный файл)" + (no ? " (№ " + no + ")" : ""), {}); } catch (_) {}
+  return { id: r.id, number: no, file: true };
 }
 module.exports = { upload, last, toZay, view };

@@ -12,15 +12,18 @@ function parseText(text) {
   const out = []; let cur = "";   // 1.9.95: «Заявка 7112:» отдельной строкой — номер для следующих строк с материалом
   String(text || "").split(/\r?\n/).forEach((raw, k) => {
     const line = raw.replace(/№/g, " ").replace(/\*\*/g, "").replace(/^\s*(?:[-•*]|\d+[.)])\s+(?=\D)/, "").trim(); if (!line) return;
-    const hd = /^(?:заявк\S*|zajavk\S*)\s*([0-9][^\s:]*)\s*[:\-–—]?\s*$/i.exec(line);
-    if (hd) { cur = hd[1].replace(/[,.:]+$/, ""); return; }
-    let t = line.split(/[\s;\t|]+/).filter(Boolean);
+    if (/^(?:чуж\S*|заявк\S*)(?:\s+(?:чуж\S*|заявк\S*))*[\s:.]*$/i.test(line)) return;   // 1.9.97: строка «Чужая» / «Чужая заявка» — заголовок письма
+    const hd = /^(?:(?:заявк\S*|zajavk\S*|чуж\S*)\s*)+№?\s*([0-9][^\s:]*)\s*[:\-–—]?\s*$/i.exec(line) || /^№?\s*([0-9][0-9A-Za-zА-Яа-яЁё\-\/]{2,})\s*[:\-–—]?\s*$/.exec(line);
+    if (hd) { cur = hd[1].replace(/[,.:]+$/, ""); return; }   // 1.9.97: и просто номер в строке («7015») — номер заявки для строк ниже
+    // 1.9.97: под номером заявки — «1. 100 м2», «2) 200 шт», «3 15» (позиция, количество, единица) — как пишут на листке
+    let uin = ""; const pl = cur ? /^(\d{1,3})\s*(?:[.)]\s*|\s+)[-–—]?\s*(\d+(?:[.,]\d+)?)\s*([A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё.]*[0-9²³]?)?\s*$/.exec(line) : null;
+    let t = pl ? [cur, pl[1], pl[2]] : line.split(/[\s;\t|]+/).filter(Boolean); if (pl) uin = String(pl[3] || "").replace(/²/g, "2").replace(/³/g, "3").replace(/\.$/, "");
     if (cur && t.length && !/\d/.test(t[0]) && /[A-Za-zА-Яа-яЁё]{3,}/.test(t[0]) && !/^(?:заявк|zajavk)/i.test(t[0])) t = [cur].concat(t);
     else if (cur && t.length === 2 && t.every((x) => /^\d+(?:[.,]\d+)?$/.test(x))) t = [cur].concat(t);   // «2 15» под «Заявка 7015:»
     if (t.length === 1 && t[0].indexOf("/") > 0) t = t[0].split("/").filter(Boolean);
     else if (t.length === 1 && (t[0].match(/,/g) || []).length >= 2) { const p = t[0].split(","); t = [p[0], p[1], p.slice(2).join(",")]; }   // «7015,2,15» и «7015,2,4,5»
     const i0 = t.findIndex((x) => /\d/.test(x));
-    const o = { line: k + 1, raw: line, no: "", pos: 0, qty: 0, err: "" };
+    const o = { line: k + 1, raw: line, no: "", pos: 0, qty: 0, err: "" }; if (uin) o.uin = uin;
     if (i0 < 0) { o.err = "Не понял строку — нужно: заявка позиция количество (например: 7015 2 15)"; out.push(o); return; }
     o.no = t[i0].replace(/[,.:]+$/, "");
     // 1.9.95: позиция названием — «Заявка 7112 - Основит Т-80 - 20 меш» (Алиса / DeepSeek в письме «Чужая»): ищется в заявке по словам
@@ -78,6 +81,10 @@ function resolve(app, text) {
     }
     const it = its[o.pos - 1];
     if (!it) { o.err = "В заявке № " + r.getString("number") + " нет позиции " + o.pos + " (всего позиций: " + its.length + ")"; o.request = r.id; o.number = r.getString("number"); return; }
+    if (o.uin && !o.byname) {   // 1.9.97: «1. 100 м2» — единица из листка не совпадает с заявкой → предупреждение, не запрет
+      const u1 = o.uin.toLowerCase().replace(/[.\s]/g, ""), u2 = it.getString("unit").toLowerCase().replace(/[.\s²]/g, (c) => c === "²" ? "2" : "");
+      if (u1 && u2 && u1 !== u2 && u1.slice(0, 3) !== u2.slice(0, 3)) o.warn = "единицы: в тексте «" + o.uin + "», в заявке «" + it.getString("unit") + "» — проверьте количество";
+    }
     const ord = it.getFloat("qty_ordered"), was = acc[it.id] !== undefined ? acc[it.id] : it.getFloat("qty_issued"), after = r3(was + o.qty);
     acc[it.id] = after;
     Object.assign(o, { request: r.id, number: r.getString("number"), object: r.getString("object"), recipient: r.getString("recipient"), keeper: r.getString("keeper"), mail: !r.getString("handed_at"),

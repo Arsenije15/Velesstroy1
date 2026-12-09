@@ -22,6 +22,7 @@ Iz /mnt/user-data/uploads/ (ime počinje identifikatorom ovog naloga):
 
 U /home/claude/pbtest/:
   Petrovich.png
+  upd_mail.eml   (pravo pismo «УПД» 09.12 — ЦБ-2870 + 577, tabela iz Yandex pošte; bez njega ui1997 preskače 1 proveru)
   aosr_sample.pdf
   calc35.xlsx
   cert1.pdf
