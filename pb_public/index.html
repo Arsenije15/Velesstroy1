@@ -6589,6 +6589,14 @@ async function vForeign(id,changed){
   $("#main").innerHTML=`<div class="row noprint" style="margin-bottom:8px"><a class="btn sm" href="#/requests">← К заявкам</a></div>
    <h1>🤝 Чужие заявки</h1><div class="muted" style="margin:-6px 0 12px">Заявки коллег-кладовщиков. Добавляются как свои (PDF или фото) — с именем кладовщика. Выдача — строкой: <b>заявка позиция количество</b>. Количество вычитается из заявки; в ноль не обязательно.</div>
    ${W?`<div id="fgml"></div><div class="row noprint" style="margin-bottom:12px;gap:8px;flex-wrap:wrap"><button class="btn acc big" id="fgNew" style="width:auto">＋ Чужая заявка (PDF / фото)</button></div>
+   <div class="card" id="fqcard"><h3 style="margin-top:0">⚡ Быстрый ввод — вставьте строки из Excel</h3>
+    <div class="muted" style="margin:-4px 0 6px;font-size:13px">Колонки по порядку: <b>№ заявки · материал · кол-во · ед. · кому</b> (можно ещё · кто выдал · дата). Можно со строкой заголовков. Нет заявки — создастся сама, нет позиции — добавится.</div>
+    <textarea id="fqt" rows="5" placeholder="7015&#9;Арматура А500 ф12&#9;1,5&#9;т&#9;Бригада Юсупова&#10;7120&#9;Цемент М500&#9;40&#9;меш&#9;Петров" style="font-family:monospace;font-size:14px"></textarea>
+    <div class="g2x"><div><label class="f" for="fqk">Кто выдал (для всех строк)</label><input id="fqk" data-sug="keeper" data-chips placeholder="ФИО коллеги"></div>
+     <div><label class="f" for="fqd">Дата выдачи (для всех строк)</label><input id="fqd" type="date" value="${tday()}"></div></div>
+    <label class="f" for="fqo">Объект (для новых заявок, необязательно)</label><input id="fqo" placeholder="например: Корпус 3">
+    <div id="fqp" style="margin-top:8px"></div>
+    <button class="btn g big" id="fqok" style="width:100%;margin-top:10px">✅ ЗАПИСАТЬ</button></div>
    <div class="card"><h3 style="margin-top:0">✍ Выдача по чужим заявкам</h3>
     <label class="f" for="fgt">Строки — по одной: заявка позиция количество</label>
     <textarea id="fgt" rows="4" placeholder="7015 2 15&#10;7015 3 4,5&#10;7120 1 100" style="font-size:18px;font-family:inherit"></textarea>
@@ -6599,7 +6607,7 @@ async function vForeign(id,changed){
     <div id="fgdocs"></div>
     <label class="f" for="fgn">Примечание</label><input id="fgn" placeholder="необязательно">
     <button class="btn g big" id="fgok" style="width:100%;margin-top:12px">✅ ЗАПИСАТЬ ВЫДАЧУ</button></div>`:""}
-   <div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">📒 Журнал выдачи по чужим заявкам</h3><button class="btn" id="fgx">⬇ Excel</button></div>
+   <div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">📒 Журнал выдачи по чужим заявкам</h3><span class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" id="fgx">⬇ Excel</button><button class="btn" id="fgcp">📋 Копировать</button><button class="btn sm" id="fgx2" title="все колонки, лист по кладовщикам">⬇ Подробно</button></span></div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px"><div><label class="f" for="fgf">С даты</label><input id="fgf" type="date" value="${FG.from}"></div><div><label class="f" for="fgto">По дату</label><input id="fgto" type="date" value="${FG.to}"></div>
      <div class="grow"><label class="f" for="fgkf">Кладовщик</label><input id="fgkf" data-sug="keeper" value="${esc(FG.keeper)}" placeholder="все"></div><div class="grow"><label class="f" for="fgq">№ заявки или материал</label><input id="fgq" value="${esc(FG.q)}"></div></div>
     <div id="fgl" style="margin-top:8px"><div class="muted">Загрузка…</div></div></div>
@@ -6611,7 +6619,8 @@ async function vForeign(id,changed){
     $("#fgok").onclick=e=>act(e.target,fgIssue)}
   let lt=0;const re=()=>{clearTimeout(lt);lt=setTimeout(()=>{FG.from=$("#fgf").value;FG.to=$("#fgto").value;FG.keeper=$("#fgkf").value.trim();FG.q=$("#fgq").value.trim();fgList()},300)};
   ["#fgf","#fgto"].forEach(s=>$(s).onchange=re);["#fgkf","#fgq"].forEach(s=>$(s).oninput=re);
-  $("#fgx").onclick=e=>act(e.target,fgExcel);
+  $("#fgx").onclick=e=>act(e.target,fgClean);$("#fgx2").onclick=e=>act(e.target,fgExcel);$("#fgcp").onclick=e=>act(e.target,fgCopy);   /* 1.9.103: чистая таблица / копировать */
+  if(W){const q=$("#fqt");q.oninput=()=>{clearTimeout(FG.qt);FG.qt=setTimeout(fqPreview,500)};$("#fqok").onclick=e=>act(e.target,fqWrite)}
   await Promise.all([fgList(),fgOpen(),W?fgMail():null])}
 // 1.9.95: ✉ письма «Чужая» — строки выдачи ждут проверки и кнопки «Записать выдачу»
 async function fgMail(){const box=$("#fgml");if(!box)return;let j;try{j=await api("GET","/api/vs/foreign/mail")}catch(e){box.innerHTML="";return}
@@ -6674,6 +6683,28 @@ async function fgOpen(){const box=$("#fgo");if(!box)return;let R=[];try{R=await 
   box.innerHTML=R.length?R.map(r=>{const I=its.filter(i=>i.request===r.id);const full=I.filter(i=>itemState(i)==="full").length;
     return `<a class="line" href="#/request/${r.id}" style="color:inherit;text-decoration:none;gap:8px"><div style="flex:1;min-width:0"><b>№ ${esc(r.number)}</b> <span class="pill b">🤝 ${esc(r.keeper)}</span><div class="muted">${esc(r.object||"")}${r.recipient?" · "+esc(r.recipient):""}</div></div>
       <div style="text-align:right;white-space:nowrap"><b>${full} из ${I.length}</b><div class="muted" style="font-size:12px">выдано полностью</div></div></a>`}).join(""):`<div class="muted">Нет. Чужую заявку добавьте кнопкой «＋ Чужая заявка» — укажите кладовщика.</div>`}
+/* ===================== 1.9.103: ⚡ БЫСТРЫЙ ВВОД ЧУЖИХ (вставка из Excel) + ЧИСТАЯ ТАБЛИЦА ===================== */
+async function fqPreview(){const t=$("#fqt")&&$("#fqt").value.trim();const box=$("#fqp");if(!box)return;if(!t){box.innerHTML="";return}
+  let j;try{j=await api("POST","/api/vs/foreign/quick/preview",{text:t})}catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
+  if(!$("#fqt")||$("#fqt").value.trim()!==t)return;
+  box.innerHTML=`<div class="tw"><table><tr><th>#</th><th>№</th><th>Материал</th><th>Кол-во</th><th>Кому</th><th>Выдал · дата</th><th></th></tr>${j.rows.map(o=>o.err?`<tr style="background:rgba(239,68,68,.12)"><td>${o.line}</td><td colspan="6"><b>«${esc(o.raw)}»</b> — ${esc(o.err)}</td></tr>`
+    :`<tr><td>${o.line}</td><td><b>${esc(o.number||o.no)}</b>${o.newReq?`<br><span class="pill y">новая заявка</span>`:o.mine?`<br><span class="pill gr">своя</span>`:""}</td><td>${esc(o.itemName||o.material)}${o.newItem&&!o.newReq?` <span class="pill y">новая позиция</span>`:""}${o.warn?`<br><small style="color:#b45309">⚠ ${esc(o.warn)}</small>`:""}${o.over?`<br><small style="color:#b45309">+${fmtQ(o.over)} больше заявки</small>`:""}</td>
+      <td style="white-space:nowrap"><b>${fmtQ(o.qty)}</b> ${esc(o.unit||o.unitReq||"")}</td><td>${esc(o.recipient||"")}</td><td style="font-size:13px">${esc(o.keeper||"")}${o.date?" · "+dmy(o.date):""}</td><td>${o.newReq||o.newItem?"🟡":"🟢"}</td></tr>`).join("")}</table></div>
+   <div class="muted" style="font-size:13px">${j.ok} строк к записи${j.newReq?` · новых заявок: ${j.newReq}`:""}${j.newItem?` · новых позиций: ${j.newItem}`:""}${j.bad?` · <b style="color:var(--r)">${j.bad} с ошибкой — исправьте</b>`:""}</div>`}
+async function fqWrite(){const t=$("#fqt").value.trim();if(!t)throw new Error("Вставьте строки из Excel: № · материал · кол-во · ед. · кому.");
+  const j=await api("POST","/api/vs/foreign/quick",{text:t,keeper:$("#fqk").value.trim(),date:$("#fqd").value,object:$("#fqo").value.trim()});
+  toast(`✅ Записано строк: ${j.rows.length} · заявки № ${j.requests.map(r=>r.number).join(", ")}${j.made.req?` · создано заявок: ${j.made.req}`:""}${j.made.item?` · позиций: ${j.made.item}`:""}`,"ok");
+  $("#fqt").value="";$("#fqp").innerHTML="";await Promise.all([fgList(),fgOpen()])}
+// чистая таблица: одна строка — одна выдача, без заголовков сверху и объединений (удобно копировать / фильтровать)
+const FGC=["Дата","№ заявки","Материал","Кол-во","Ед.","Кому","Объект","Кто выдал","Примечание"];
+async function fgCleanRows(){const L=await all("foreign_issues",fgFilter(),"date,created");if(!L.length)throw new Error("Нечего выгружать — журнал по этому фильтру пуст.");
+  return L.map(x=>[dmy(x.date),x.number||"",x.material||"",num(x.qty),x.unit||"",x.recipient||"",x.object||"",x.keeper||"",x.note||""])}
+async function fgClean(){const R=await fgCleanRows();const cl=n=>String.fromCharCode(65+n);
+  const rows=[{h:26,c:FGC.map(h=>({v:h,s:XS.head}))}].concat(R.map(r=>r.map((v,i)=>({v,s:i===3?XS.num:XS.txt}))));
+  saveBlob(xlsxBlob([{name:"Чужие заявки",cols:[11,11,46,9,7,24,20,18,24],rows,freeze:1,filter:"A1:"+cl(FGC.length-1)+rows.length}]),"Chuzhie_vydacha_"+tday()+".xlsx")}
+async function fgCopy(){const R=await fgCleanRows();const t=[FGC].concat(R.map(r=>r.map(v=>typeof v==="number"?String(v).replace(".",","):String(v).replace(/[\t\n]+/g," ")))).map(r=>r.join("\t")).join("\n");
+  try{await navigator.clipboard.writeText(t);toast(`📋 Скопировано строк: ${R.length} — вставьте в Excel или сообщение`,"ok")}
+  catch(_){modal(`<h3>📋 Скопируйте</h3><textarea id="fgct2" rows="10" style="width:100%;font-family:monospace;font-size:12px">${esc(t)}</textarea>`,mb=>{const x=$("#fgct2",mb);x.focus();x.select()})}}
 async function fgExcel(){const L=await all("foreign_issues",fgFilter(),"date,created");if(!L.length)throw new Error("Нечего выгружать — журнал по этому фильтру пуст.");
   // 1.9.92: оба наименования из позиции заявки (проектное и в 1С)
   const ids=[...new Set(L.map(x=>x.item).filter(Boolean))];let IT={};for(let i=0;i<ids.length;i+=40){try{(await all("request_items",ids.slice(i,i+40).map(id=>`id="${id}"`).join("||"),"sort")).forEach(it=>IT[it.id]=it)}catch(_){}}
