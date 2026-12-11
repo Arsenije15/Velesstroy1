@@ -88,3 +88,4 @@ Dodato 08.12.2026 (testovi su ih tražili, a nije ih bilo na spisku):
   /tmp/siz/siz.xlsx                       — tabela СИЗ «Монтажа» (ui1932) — NEMA, preskače se
 Na novom nalogu: novi upload dobija drugo ime — kopirati ga pod starim prefiksom (cp NOVO.pdf /mnt/user-data/uploads/4635c867-7137.pdf).
 Alatke van repoa: rclone u PATH (/usr/local/bin), /tmp/dl/bundletool.jar i /tmp/apkb/tools (aapt2 iz bundletool-a + Verify.class) za ui1927; bez xlrd (kao na serveru).
+  /home/claude/pbtest/z7431.pdf           — zajavka 7431 (485-АР) od 10.12.2026, kolona «по номенклатуре Поставщика», dobavljač «СтройАльянс» nad prvim redom (ui19102) — Arsin PDF 11.12.2026; bez njega se preskače

@@ -72,8 +72,8 @@ function computeAll(app) {
       add("pass", p.id + ":ns", "Пропуск подтверждён, а отгрузки нет" + (p.getString("no") ? " № " + p.getString("no") : "") + (p.getString("request_no") ? " · заявка № " + p.getString("request_no") : ""), p.getString("confirmed_at") || p.getString("created"), p.getString("created_by"), "#/find/" + encodeURIComponent(p.getString("request_no") || p.getString("no") || "пропуск")));
   }
   if (on("req_full") || on("req_one") || on("req_old")) {
-    const RQ = F(app, "requests", "status = 'open'", "-created", 1000), by = {};
-    if (RQ.length) F(app, "request_items", "request.status = 'open'", "sort", 20000).forEach((i) => { (by[i.getString("request")] = by[i.getString("request")] || []).push(i); });
+    const RQ = F(app, "requests", "status = 'open' && keeper = ''", "-created", 1000), by = {};   // 1.9.102: чужие (коллег) — не ваша дыра
+    if (RQ.length) F(app, "request_items", "request.status = 'open' && request.keeper = ''", "sort", 20000).forEach((i) => { (by[i.getString("request")] = by[i.getString("request")] || []).push(i); });
     RQ.forEach((r) => {
       const its = by[r.id] || [], short = its.filter((i) => i.getFloat("qty_issued") + 1e-9 < i.getFloat("qty_ordered")), no = r.getString("number");
       const act = { type: "qclose", no: no }, href = "#/request/" + r.id, own = r.getString("created_by");
@@ -84,7 +84,7 @@ function computeAll(app) {
   }
   if (on("nom")) {
     const by = {};
-    F(app, "request_items", "request.status = 'closed' && request.closed_at >= {:d} && qty_issued > 0 && (mpz_code = '' || src = '')", "-created", 3000, { d: iso(now - 30 * 864e5) }).forEach((i) => { (by[i.getString("request")] = by[i.getString("request")] || []).push(i); });
+    F(app, "request_items", "request.status = 'closed' && request.keeper = '' && request.closed_at >= {:d} && qty_issued > 0 && (mpz_code = '' || src = '')", "-created", 3000, { d: iso(now - 30 * 864e5) }).forEach((i) => { (by[i.getString("request")] = by[i.getString("request")] || []).push(i); });
     Object.keys(by).slice(0, 100).forEach((rid) => {
       let r; try { r = app.findRecordById("requests", rid); } catch (_) { return; }
       const L = by[rid], nn = L.filter((i) => !i.getString("mpz_code")).length, ns = L.filter((i) => !i.getString("src")).length;

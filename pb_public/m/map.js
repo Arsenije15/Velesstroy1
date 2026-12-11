@@ -1,8 +1,12 @@
 /* VELESSTROY — часть программы «Карта склада» (1.9.101). Грузится из index.html, только когда раздел открывают.
    Объявления здесь — обычные глобальные, как в index.html: S, api, $, esc, modal… берутся оттуда. */
-async function mapPhotoFill(items){if(!document.querySelector("[data-mfl]"))return;let F;try{F=await all("smap_flags","","created")}catch(_){return}
+async function mapPhotoFill(items){if(!document.querySelector("[data-mfl]"))return;
   // 1.9.84: сначала флажок по поставщику и № УПД позиции (как проверка акта) — даже если название в заявке другое и флажок поставили раньше заявки
   const WH=await flagWhere(items).catch(()=>items.map(()=>[]));
+  /* 1.9.102: не все флажки склада, а только нужные этой заявке — по словам позиций и по УПД (раньше при каждом открытии карточки качались все) */
+  const parts=[...new Set(items.map(it=>wfil(qWords(it.material).filter(x=>x.length>=3).slice(0,3).join(" "))).filter(Boolean))].map(x=>"("+x+")");
+  const fids=[...new Set([].concat(...WH.map(h=>(h||[]).map(x=>x.flag))).filter(Boolean))];fids.forEach(x=>parts.push(`id="${x}"`));
+  if(!parts.length)return;let F;try{F=await all("smap_flags",parts.join("||"),"created")}catch(_){return}
   const byId={};F.forEach(f=>byId[f.id]=f);
   F=F.filter(f=>!f.icon&&(f.photo||[]).length||!f.icon&&f.zone);let ft="";F.sort((a,b)=>(b.old?1:0)-(a.old?1:0));   // 1.9.49: «старый запас» — первым
   for(const [ix,it] of items.entries()){const el=document.querySelector(`[data-mfl="${it.id}"]`);if(!el)continue;const w=qWords(it.material).filter(x=>x.length>=3).slice(0,3).join(" ");

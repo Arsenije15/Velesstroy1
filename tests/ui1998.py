@@ -76,7 +76,7 @@ with sync_playwright() as p:
     t = pg.inner_text("#modal")
     ok("Prozor 1 od 3 (duplikat brojeva se ne ponavlja): № A, sve izdato, «нужно фото», «Закрыть и дальше → № B»", f"Закрыть № {A}" in t and "1 из 4" in t and "Всё выдано полностью" in t and "нужно фото" in t and f"дальше → № {Bn}" in t, t[:400])
     pg.click("#qcok"); pg.wait_for_timeout(800)
-    ok("Bez fotografije: crvena poruka, zahtev ostaje otvoren", "Нужно фото подписанной заявки" in pg.inner_text("#qcer") and one("requests", RA)["status"] == "open")
+    ok("Bez fotografije: upozorenje (1.9.102 — ne zabrana), zahtev ostaje otvoren posle prvog klika", "Нет фото подписанной заявки" in pg.inner_text("#qcer") and one("requests", RA)["status"] == "open")
     pg.set_input_files("#qcph", "/tmp/q98.jpg"); pg.wait_for_timeout(800); pg.click("#qcok"); pg.wait_for_timeout(2500)
     ok("Sa fotografijom: A zatvoren, fotografija «close» sačuvana", one("requests", RA)["status"] == "closed" and len(get("request_files", f"request='{RA}' && kind='close'")) == 1)
     pg.wait_for_selector("#qcok", timeout=20000); t = pg.inner_text("#modal")

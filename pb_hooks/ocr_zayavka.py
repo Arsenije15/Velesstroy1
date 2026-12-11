@@ -163,7 +163,7 @@ def find_table(g, strict=False):
     return {"xs": xs, "ys": ys, "top": top, "bot": bot, "hor": hor, "ver": ver}
 
 KEYS = [("n", ["п/п", "n/п", "№ п", "№п"]), ("rd", ["закупк", "pid", "рид"]), ("project", ["проектн"]),
-        ("name1c", ["1с", "1c", "складск"]), ("objcode", ["подобъект", "объект"]),
+        ("name1c", ["1с", "1c", "складск", "номенклатур"]), ("objcode", ["подобъект", "объект"]),
         ("unit", ["единиц"]), ("qty", ["количеств"]), ("supplier", ["контраг", "котраг", "контрагент"]),
         ("docdate", ["дата"]), ("docno", [])]
 TEMPLATE = ["n", "rd", "project", "name1c", "objcode", "unit", "qty", "supplier", "docno", "docdate"]
@@ -248,6 +248,13 @@ def header_fields(text):
     else:   # PDF из Excel: номер стоит над заголовком справа — «7137 Заявка на выдачу ТМЦ (номер заявки)»
         m = re.search(r"(?<![\d.,/-])(\d{3,7})(?![\d.,/-])\s+заявк[аи]\s+на\s+выдачу\s+тмц", t, re.I) or re.search(r"(?<![\d.,/-])(\d{3,7})(?![\d.,/-])[^\d]{0,60}\(\s*номер\s+заявки\s*\)", t, re.I)
         if m: h["number"] = m.group(1)
+    # 1.9.102: № заявки — всегда 4 цифры, «большой» номер (7431), а не номер бланка «485-АР»
+    def n4(x): return re.fullmatch(r"\d{4}", x or "") and not re.fullmatch(r"(19|20)\d\d", x)
+    own = [x for x in re.findall(r"(?m)^\s*№?\s*(\d{4})\s*$", t) if n4(x)]
+    if own: h["number"] = max(own, key=int)
+    elif not n4(h.get("number")):
+        c = [m.group(1) for m in re.finditer(r"(?<![\d.,/:\-])(\d{4})(?![\d.,/:\-]|\s*(?:г\b|года|шт|м2|м3|кг|мм|м\b|т\b))", t) if n4(m.group(1))]
+        if c: h["number"] = max(c, key=int)
     for m in re.finditer(r"\b(\d{2})[.,](\d{2})[.,](20\d{2})", t):
         if "приказ" in t[max(0, m.start() - 40):m.start()].lower(): continue
         if int(m.group(3)) < 2020: continue   # дата приказа из шапки бланка (21.12.2016), когда слово «приказ» не распозналось
@@ -415,6 +422,17 @@ def page_rows(img, first, prev=None):
         if it["supply_doc"] and len(re.sub(r"\D", "", it["supply_doc"])) < 6: warn.append("supply_doc")
         it["warn"] = warn
         items.append(it)
+    # 1.9.102: поставщик вписан один раз над первой строкой (7431: «СтройАльянс» на линии) — для всех строк без поставщика
+    if WORDS is not None and items and "supplier" in col and not any(i["supplier"] for i in items) and col["supplier"] < len(xs) - 1:
+        bb = [x for x in bands[start:] if x[1] - x[0] >= 50]
+        if bb:
+            j = col["supplier"]
+            txt = words_in(bb[0][0] - 25, bb[-1][1], xs[j] - 3, xs[j + 1] - 3, False)   # по центру слова: «СтройАльянс» начинается в колонке «Количество»
+            cand = [w for w in txt.split() if re.fullmatch(r"[«\"]?[A-Za-zА-Яа-яЁё][A-Za-zА-Яа-яЁё\-\"»]{2,}", w) and not re.fullmatch(r"(?i)от|ут|ооо|ао", w)]
+            if cand:
+                sp = cand[0].strip("«»\"")
+                for i in items:
+                    if not i["supplier"]: i["supplier"] = sp
     ratios = {k: centers[j] for k, j in col.items() if j < len(centers)}
     return header, items, {"cols": col, "heads": heads, "cont": cont, "n": len(xs), "ratios": ratios}
 
