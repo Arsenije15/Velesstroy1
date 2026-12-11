@@ -87,10 +87,10 @@ with sync_playwright() as p:
         return pg
     pc = login(br.new_context(viewport={"width": 1300, "height": 900}, locale="ru-RU", accept_downloads=True))
     pc.goto(B + "/#/requests"); pc.wait_for_timeout(2000)
-    pc.check("#rqfg"); pc.wait_for_timeout(2000)
+    pc.click('[data-rs="fgn"]'); pc.wait_for_timeout(2000)   # 1.9.102: вместо галочки — вкладка «🤝 Чужие»
     lst = pc.inner_text("#rql")
-    ok("Заявки: «🤝 Только чужие» — видна чужая заявка со значком 🤝 кладовщика, своя — нет", ("№ " + N1) in lst and "🤝 Йованович А." in lst and N2 not in lst, lst[:300])
-    pc.uncheck("#rqfg"); pc.wait_for_timeout(800)
+    ok("Заявки: вкладка «🤝 Чужие» — видна чужая заявка со значком 🤝 кладовщика, своя — нет", ("№ " + N1) in lst and "🤝 Йованович А." in lst and N2 not in lst, lst[:300])
+    pc.click('[data-rs="open"]'); pc.wait_for_timeout(800)
     pc.goto(B + "/#/request/" + R1); pc.wait_for_timeout(2500)
     ok("Заявка: «🤝 Кладовщик — Йованович А. — чужая заявка»", "Йованович А." in pc.inner_text("#main") and "чужая заявка" in pc.inner_text("#main"), "")
     pc.goto(B + "/#/quick"); pc.wait_for_timeout(1800)
