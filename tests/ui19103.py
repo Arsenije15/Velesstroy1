@@ -98,4 +98,4 @@ with sync_playwright() as p:
     ok("Ukrštanje: «🤝 Чужие» sadrži novo stvorene", NB in t and NC in t, t[:400])
     ok("Bez JS grešaka", not errs, errs)
     br.close()
-print(f"\n=== {sum(1 for _, c in RES if c)}/{len(RES)} ===")
+print(f"\nИТОГ 1.9.103: {sum(1 for _, c in RES if c)} из {len(RES)}")

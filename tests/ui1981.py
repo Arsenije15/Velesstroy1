@@ -112,7 +112,7 @@ with sync_playwright() as p:
     ok("Фото в заявке: груз (Прочее) и заявка (Подписи) с подписью «🤝 … кладовщик Йованович А.»", any(f["kind"] == "other" and "Фото груза" in f["comment"] for f in fl) and any(f["kind"] == "signed" and "Йованович А." in f["comment"] for f in fl), [(f["kind"], f["comment"]) for f in fl])
     lastf = get("foreign_issues", f"request='{R1}' && pos=1")
     ok("В журнале: фото 🚚 1 📄 1", lastf and lastf[0]["ph_cargo"] == 1 and lastf[0]["ph_doc"] == 1 and "🚚 1" in pc.inner_text("#fgl"), lastf[:1])
-    with pc.expect_download() as dl: pc.click("#fgx")
+    with pc.expect_download() as dl: pc.click("#fgx2")
     pth = "/tmp/fg81.xlsx"; dl.value.save_as(pth); wb = load_workbook(pth)
     ws = wb["Выдача"]; hd = [c.value for c in ws[4]]
     rows_x = [[c.value for c in r] for r in ws.iter_rows(min_row=5)]
