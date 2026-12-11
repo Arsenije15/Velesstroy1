@@ -76,7 +76,7 @@ with sync_playwright() as p:
     pg.fill("#fqt", f"{NC}\tЩебень 20-40 Б{S}\t3\tт\tПетров\n{NA}\tНовая позиция Б{S}\t2\tшт\tИванов"); pg.wait_for_timeout(2500); t = pg.inner_text("#fqp")
     ok("Pregled u ekranu: 🟢 postojeća i 🟡 nova pozicija", "🟢" in t and "🟡" in t and "новая позиция" in t, t[:400])
     pg.fill("#fqk", "Каримов"); pg.click("#fqok"); pg.wait_for_timeout(3000)
-    ok("✅ ЗАПИСАТЬ: polje očišćeno, zapisi u žurnalu", pg.input_value("#fqt") == "" and len(get("foreign_issues", "keeper='Каримов'")) == 2, pg.inner_text("body")[:300])
+    ok("✅ ЗАПИСАТЬ: polje očišćeno, zapisi u žurnalu", pg.input_value("#fqt") == "" and len(get("foreign_issues", f"keeper='Каримов' && material~'Б{S}'")) == 2, pg.inner_text("body")[:300])
     t = pg.inner_text("#main")
     ok("Žurnal na ekranu pokazuje novu poziciju i ko je izdao", ("Новая позиция Б" + S) in t and "Каримов" in t, t[:500])
     with pg.expect_download() as d: pg.click("#fgx")
