@@ -89,3 +89,7 @@ Dodato 08.12.2026 (testovi su ih tražili, a nije ih bilo na spisku):
 Na novom nalogu: novi upload dobija drugo ime — kopirati ga pod starim prefiksom (cp NOVO.pdf /mnt/user-data/uploads/4635c867-7137.pdf).
 Alatke van repoa: rclone u PATH (/usr/local/bin), /tmp/dl/bundletool.jar i /tmp/apkb/tools (aapt2 iz bundletool-a + Verify.class) za ui1927; bez xlrd (kao na serveru).
   /home/claude/pbtest/z7431.pdf           — zajavka 7431 (485-АР) od 10.12.2026, kolona «по номенклатуре Поставщика», dobavljač «СтройАльянс» nad prvim redom (ui19102) — Arsin PDF 11.12.2026; bez njega se preskače
+/home/claude/pbtest/zmix43.pdf — 1.9.105: склеенные чужие заявки 6694–7188 (18 заявок, форма «Приложение №1», скан 7175) — от Арсы 12.12.2026
+/home/claude/pbtest/zmix31.pdf — 1.9.105: заявки 7177–7219 (АХО-форма, сканы стр. 18–19, 21–25)
+/home/claude/pbtest/zmix28.pdf — 1.9.105: заявки 7248–7272 (сканы стр. 10, 13, 21, 22, 25)
+/home/claude/pbtest/zmix_expected.json — 1.9.105: проверенные вручную строки всех 68 заявок (для сравнения)
