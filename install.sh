@@ -90,6 +90,39 @@ fi
 if [ -n "$DOMAIN" ]; then echo "$DOMAIN" > "$APP/.domain"; elif [ -f "$APP/.domain" ]; then DOMAIN=$(cat "$APP/.domain"); fi
 if [ -n "$DOMAIN" ]; then SERVE="serve $DOMAIN"; else SERVE="serve --http 0.0.0.0:80"; fi
 
+# 1.9.107: подкачка 2 ГБ, если её нет (сервер 1,9 ГБ памяти; без подкачки нехватка памяти сразу роняет службу). Строка в fstab — один раз.
+if ! swapon --show --noheadings 2>/dev/null | grep -q .; then
+  if [ ! -f /swapfile ]; then fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none; chmod 600 /swapfile; mkswap /swapfile >/dev/null; fi
+  swapon /swapfile 2>/dev/null || true
+fi
+if [ -f /swapfile ] && ! grep -qE '^\s*/swapfile\s' /etc/fstab; then echo '/swapfile none swap sw 0 0' >> /etc/fstab; fi
+echo "Подкачка: $(swapon --show --noheadings --bytes 2>/dev/null | awk '{s+=$3} END {printf "%.1f ГБ", s/1073741824}')"
+# 1.9.107: vs-diag — память, подкачка, последний сбой по памяти, 5 самых «тяжёлых» процессов, последние запросы к программе
+cat > /usr/local/bin/vs-diag <<'DIAG'
+#!/bin/bash
+APP=/opt/velesstroy
+echo "===== Память ====="; free -h
+echo; echo "===== Подкачка ====="; swapon --show 2>/dev/null || echo "нет"
+echo; echo "===== Последние сбои по памяти (OOM) ====="
+{ dmesg -T 2>/dev/null || journalctl -k --no-pager 2>/dev/null; } | grep -iE "out of memory|oom-kill|killed process" | tail -6 || true
+echo; echo "===== 5 процессов по памяти ====="; ps -eo pid,rss,etime,comm --sort=-rss | head -6 | awk 'NR==1{printf "%-8s %-9s %-12s %s\n","PID","ПАМЯТЬ","РАБОТАЕТ","ПРОЦЕСС";next}{printf "%-8s %-9s %-12s %s\n",$1,int($2/1024)" МБ",$3,$4}'
+echo; echo "===== Служба ====="; systemctl status velesstroy --no-pager 2>/dev/null | sed -n '1,6p'
+echo; echo "===== Последние 20 запросов к программе ====="
+python3 - "$APP/pb_data/auxiliary.db" <<'PY' 2>/dev/null || echo "журнал запросов недоступен"
+import sqlite3, sys, json
+c = sqlite3.connect("file:" + sys.argv[1] + "?mode=ro", uri=True)
+def show(rows):
+    for cr, d in rows:
+        try: j = json.loads(d)
+        except Exception: j = {}
+        print(" ", cr[:19], j.get("method", ""), str(j.get("status", "")), str(round(j.get("execTime", 0) or 0)) + " мс", (j.get("url") or "")[:90])
+show(c.execute("select created, data from _logs order by created desc limit 20").fetchall())
+print("\n===== 10 самых долгих запросов за сутки (время UTC) =====")
+show(c.execute("select created, data from _logs where created > datetime('now','-1 day') order by cast(json_extract(data,'$.execTime') as real) desc limit 10").fetchall())
+PY
+DIAG
+chmod 755 /usr/local/bin/vs-diag
+
 say "Служба автозапуска"
 cat > /etc/systemd/system/velesstroy.service <<EOF
 [Unit]
@@ -101,7 +134,12 @@ User=velesstroy
 WorkingDirectory=$APP
 Environment=VS_TZ_OFFSET_MIN=180
 Environment=PYTHONDONTWRITEBYTECODE=1
-ExecStart=$APP/pocketbase $SERVE --dir $APP/pb_data --hooksDir $APP/pb_hooks --migrationsDir $APP/pb_migrations --publicDir $APP/pb_public
+# 1.9.107 (падение 12.12 — кончилась память): Go чаще чистит память у 800 МБ; служба не может съесть весь сервер —
+# при 1100 МБ система сама поджимает её, при 1400 МБ перезапускает только программу (через 3 с), SSH и остальное живы.
+Environment=GOMEMLIMIT=800MiB
+MemoryHigh=1100M
+MemoryMax=1400M
+ExecStart=$APP/pocketbase $SERVE --dir $APP/pb_data --hooksDir $APP/pb_hooks --migrationsDir $APP/pb_migrations --publicDir $APP/pb_public --hooksPool 8
 Restart=always
 RestartSec=3
 AmbientCapabilities=CAP_NET_BIND_SERVICE

@@ -6651,7 +6651,8 @@ function fgThumbs(){const t=$("#fgct");if(!t)return;t.innerHTML=fgImg(FG.cargo,"
   d.querySelectorAll("[data-fgdoc]").forEach(x=>x.onchange=e=>{const id=x.dataset.fgdoc;(FG.docs[id]=FG.docs[id]||[]).push(...e.target.files);e.target.value="";fgThumbs()});
   R.forEach(r=>d.querySelectorAll(`[data-fgdx-${r.id}]`).forEach(b=>b.onclick=()=>{FG.docs[r.id].splice(+b.getAttribute("data-fgdx-"+r.id),1);fgThumbs()}))}
 const fgWarn=o=>(o.byname?`<br><small class="muted">по названию «${esc(o.name)}»</small>`:"")+(o.warn?`<br><small style="color:#b45309">⚠ ${esc(o.warn)}</small>`:"");   // 1.9.95
-async function fgPreview(){const ta=$("#fgt");if(!ta)return;const t=ta.value.trim();const box=$("#fgp");if(!t){box.innerHTML="";FG.pv=null;fgThumbs();return}
+async function fgPreview(){if(FG.pBusy){FG.pAgain=1;return}FG.pBusy=1;try{await fgPreview0()}finally{FG.pBusy=0;if(FG.pAgain){FG.pAgain=0;fgPreview()}}}   /* 1.9.107 */
+async function fgPreview0(){const ta=$("#fgt");if(!ta)return;const t=ta.value.trim();const box=$("#fgp");if(!t){box.innerHTML="";FG.pv=null;fgThumbs();return}
   if(t.includes("\t")){FG.pv=null;box.innerHTML=`<div class="banner" style="border-left:4px solid #3b82f6">Это таблица из Excel — её место в «⚡ Быстрый ввод» выше. <button class="btn sm acc" id="fgmv">➜ Перенести туда</button></div>`;   /* 1.9.104 */
     $("#fgmv").onclick=()=>{const q=$("#fqt");if(!q)return;q.value=t;ta.value="";box.innerHTML="";fqPreview();q.scrollIntoView({behavior:"smooth",block:"center"})};return}
   let j;try{j=await api("POST","/api/vs/foreign/preview",{text:t})}catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
@@ -6714,7 +6715,8 @@ async function fbLoad(){const n=$("#fbn"),box=$("#fbr");if(!n||!box)return;const
   sugAttach(box);
   const f=$("#fbf");if(f)f.oninput=()=>{const q=f.value.toLowerCase().trim().split(/\s+/).filter(Boolean);box.querySelectorAll("[data-fbrow]").forEach(r=>r.style.display=q.every(w=>r.dataset.fbrow.includes(w))?"":"none")};
   const cnt=()=>{const L=[...box.querySelectorAll("[data-fbq]")].filter(x=>num(x.value)>0);$("#fbok").textContent=L.length?`✅ ЗАПИСАТЬ (${L.length} поз.)`:"✅ ЗАПИСАТЬ";
-    const over=L.filter(x=>num(x.value)>num(x.dataset.left)+1e-9);$("#fbw").innerHTML=over.length?`<div class="banner" style="border-left:4px solid #f59e0b">⚠ Больше, чем осталось по заявке: ${over.length} поз. Запишется — проверьте.</div>`:""};
+    const over=L.filter(x=>num(x.value)>num(x.dataset.left)+1e-9),huge=L.filter(x=>num(x.value)>1e7);
+    $("#fbw").innerHTML=(huge.length?`<div class="banner red">Невозможно большое количество (больше 10 000 000): ${huge.length} поз. — не запишется, проверьте число.</div>`:"")+(over.length?`<div class="banner" style="border-left:4px solid #f59e0b">⚠ Больше, чем осталось по заявке: ${over.length} поз. Запишется — проверьте.</div>`:"")};   /* 1.9.107 */
   box.querySelectorAll("[data-fbq]").forEach(x=>x.oninput=cnt);
   $("#fbok").onclick=e=>act(e.target,fbSave);
   const first=box.querySelector("[data-fbq]");if(first&&!$("#fbk").value)$("#fbk").focus();else if(first)first.focus()}
@@ -6723,11 +6725,12 @@ async function fbSave(){const box=$("#fbr");const items=[...box.querySelectorAll
   const kp=$("#fbk").value.trim();const j=await api("POST","/api/vs/foreign/byno",{request:FG.fb.request.id,keeper:kp,date:$("#fbd").value,items});
   if(kp)lsS("vs_fbk",kp);toast(`✅ Записано: ${j.rows.length} поз. · № ${FG.fb.request.number}`,"ok");await fbLoad();fgList();fgOpen()}
 /* ===================== 1.9.103: ⚡ БЫСТРЫЙ ВВОД ЧУЖИХ (вставка из Excel) + ЧИСТАЯ ТАБЛИЦА ===================== */
-async function fqPreview(){const t=$("#fqt")&&$("#fqt").value.trim();const box=$("#fqp");if(!box)return;if(!t){box.innerHTML="";return}
+async function fqPreview(){if(FG.qBusy){FG.qAgain=1;return}FG.qBusy=1;try{await fqPreview0()}finally{FG.qBusy=0;if(FG.qAgain){FG.qAgain=0;fqPreview()}}}   /* 1.9.107: один просмотр за раз — не копить запросы на сервере */
+async function fqPreview0(){const t=$("#fqt")&&$("#fqt").value.trim();const box=$("#fqp");if(!box)return;if(!t){box.innerHTML="";return}
   let j;try{j=await api("POST","/api/vs/foreign/quick/preview",{text:t,only:fqOnly()})}catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
   if(!$("#fqt")||$("#fqt").value.trim()!==t)return;
   box.innerHTML=`${j.cut?`<div class="banner red">Строк больше 2000 — лишние ${j.cut} не войдут. Вставьте частями.</div>`:""}${j.own&&j.own.length?`<div class="banner" style="border-left:4px solid #3b82f6">🔵 Уже есть как ваши: № ${j.own.map(esc).join(", ")} — эти строки пропускаются, дублей не будет.</div>`:""}<div class="tw"><table><tr><th>#</th><th>№</th><th>Материал</th><th>Кол-во</th><th>Кому</th><th>Выдал · дата</th><th></th></tr>${j.rows.map(o=>o.own?`<tr style="opacity:.6"><td>${o.line}</td><td><b>${esc(o.number)}</b><br><span class="pill b">своя</span></td><td colspan="5">${esc(o.material)} — пропущено (это ваша заявка)</td></tr>`:o.err?`<tr style="background:rgba(239,68,68,.12)"><td>${o.line}</td><td colspan="6"><b>«${esc(o.raw)}»</b> — ${esc(o.err)}</td></tr>`
-    :`<tr><td>${o.line}</td><td><b>${esc(o.number||o.no)}</b>${o.newReq?`<br><span class="pill y">новая заявка</span>`:""}</td><td>${esc(o.itemName||o.material)}${o.newItem&&!o.newReq?` <span class="pill y">новая позиция</span>`:""}${o.warn?`<br><small style="color:#b45309">⚠ ${esc(o.warn)}</small>`:""}${o.over?`<br><small style="color:#b45309">+${fmtQ(o.over)} больше заявки</small>`:""}</td>
+    :`<tr><td>${o.line}</td><td><b>${esc(o.number||o.no)}</b>${o.newReq?`<br><span class="pill y">новая заявка</span>`:""}</td><td>${esc(o.itemName||o.material)}${o.newItem&&!o.newReq?` <span class="pill y">новая позиция</span>`:""}${o.warn?`<br><small style="color:#b45309">⚠ ${esc(o.warn)}</small>`:""}${o.big?`<br><small style="color:#b45309">⚠ очень большое количество — проверьте</small>`:""}${o.over?`<br><small style="color:#b45309">+${fmtQ(o.over)} больше заявки</small>`:""}</td>
       <td style="white-space:nowrap"><b>${fmtQ(o.qty)}</b> ${esc(o.unit||o.unitReq||"")}</td><td>${esc(o.recipient||"")}</td><td style="font-size:13px">${esc(o.keeper||"")}${o.date?" · "+dmy(o.date):""}</td><td>${o.skip?"⚪":o.newReq||o.newItem?"🟡":"🟢"}</td></tr>`).join("")}</table></div>
    <div class="muted" style="font-size:13px">${j.only?"Только завести · ":""}${j.ok} строк к записи${j.skip?` · ⚪ уже есть: ${j.skip}`:""}${j.newReq?` · новых заявок: ${j.newReq}`:""}${j.newItem?` · новых позиций: ${j.newItem}`:""}${j.bad?` · <b style="color:var(--r)">${j.bad} с ошибкой — исправьте</b>`:""}</div>`}
 // 1.9.105: 📄 склеенный PDF с чужими заявками → строки в быстрый ввод (сервер читает таблицы по колонкам; сканы — списком)
