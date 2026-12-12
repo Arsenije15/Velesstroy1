@@ -13,6 +13,32 @@ function run(app, path) {
   }
   throw new BadRequestError("Чтение PDF не запустилось на сервере — выполните команду обновления. " + String(last).slice(0, 160));
 }
+// 1.9.106: сканы — бесплатное распознавание на сервере (ocr_zayavka.py) ТОЛЬКО для проверки глазами: у каждой строки картинка со скана
+function pyRun(app, args, sec) {
+  const py = ["python3", app.dataDir() + "/../venv/bin/python3"];
+  for (let i = 0; i < py.length; i++) {
+    try { return JSON.parse(toString($os.cmd("timeout", String(sec), "nice", "-n", "15", py[i], args[0], args[1], args[2]).output())); } catch (_) {}
+  }
+  return { error: "распознавание не запустилось" };
+}
+function shortWho(h) {
+  h = h || {}; let p = String(h.recipient || "").trim(), o = String(h.to_org || "").replace(/^(ООО|ЗАО)\s*"?|"$/g, "").replace(/"/g, "").trim();
+  const m = p.match(/([А-ЯЁ][а-яё\-]+)\s+([А-ЯЁ])[а-яё]+\s+([А-ЯЁ])[а-яё]+\s*$/); if (m) p = m[1] + " " + m[2] + "." + m[3] + ".";
+  return o && p ? o + " — " + p : (o || p);
+}
+function scanCheck(app, path, groups) {
+  const res = [], MAXP = 15; let used = 0, left = [];
+  (groups || []).forEach((g) => {
+    if (used + g.pages.length > MAXP) { left = left.concat(g.pages); return; }
+    used += g.pages.length;
+    const j = pyRun(app, [`${__hooks}/zay_ocr_pages.py`, path, g.pages.join(",")], 600);
+    const h = j.header || {};
+    res.push({ no: String(h.number || g.no || ""), who: shortWho(h), pages: g.pages, error: j.error || "",
+      rows: (j.items || []).map((it) => ({ material: it.material || "", qty: it.qty == null ? "" : String(it.qty).replace(/\.0+$/, "").replace(".", ","), unit: it.unit || "", crop: it.crop || "", struck: !!it.struck, warn: it.warn || [] })),
+      previews: j.previews || [] });
+  });
+  return { check: res, left: left };
+}
 function fromPdf(app, auth, L, upload) {
   const rec = app.findRecordById("request_ocr", L.str(upload));
   if (!L.isSuper(auth) && rec.getString("uploaded_by") !== auth.id) throw new ForbiddenError("Это не ваш файл.");
@@ -23,7 +49,9 @@ function fromPdf(app, auth, L, upload) {
   const Z = j.zayavki || [], clean = (s) => String(s || "").replace(/[\t\r\n]+/g, " ").trim();
   const lines = ["№ заявки\tМатериал\tКол-во\tЕд.\tКому"];
   Z.forEach((z) => (z.rows || []).forEach((r) => lines.push([z.no, clean(r[0]), clean(r[1]), clean(r[2]), clean(z.who)].join("\t"))));
+  const sc = scanCheck(app, path, j.groups);
   L.log(app, auth, "foreign_pdf", "requests", "", "📄 Чужие заявки из PDF: заявок " + Z.length + ", строк " + (lines.length - 1) + (j.scans && j.scans.length ? ", сканов (вручную): " + j.scans.length : ""), {});
-  return { text: lines.join("\n"), zayavki: Z.map((z) => ({ no: z.no, who: z.who, rows: (z.rows || []).length, notes: z.notes || [] })), scans: j.scans || [], pages: j.pages || 0 };
+  return { text: lines.join("\n"), zayavki: Z.map((z) => ({ no: z.no, who: z.who, rows: (z.rows || []).length, notes: z.notes || [] })), scans: j.scans || [], pages: j.pages || 0,
+    check: sc.check, check_left: sc.left };
 }
 module.exports = { fromPdf };

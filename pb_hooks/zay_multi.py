@@ -66,12 +66,17 @@ def who(text):
 
 def main(path):
     pdf = pdfplumber.open(path)
-    Z, cur, scans = [], None, []
+    Z, cur, scans, groups, g = [], None, [], [], None
+    def grp(i, n, start):   # 1.9.106: страницы без прочитанных позиций — группы для распознавания со скана
+        nonlocal g
+        if start or g is None: g = {"pages": [], "no": n or ""}; groups.append(g)
+        g["pages"].append(i)
     for i, p in enumerate(pdf.pages, 1):
         n = zno(p)
         text = p.extract_text() or ""
         if len(re.sub(r"\s", "", text)) < 60:   # почти нет текста — скан
-            scans.append({"page": i, "no": n or ""}); cur = None if n else cur; continue
+            scans.append({"page": i, "no": n or ""}); grp(i, n, bool(n)); cur = None if n else cur; continue
+        before = len(cur["rows"]) if cur and not n else None
         if n:
             cur = {"no": n, "page": i, "who": who(text), "rows": [], "notes": [], "map": None}; Z.append(cur)
         if not cur: continue
@@ -99,6 +104,10 @@ def main(path):
                 nm = next((r[k] for k in names if k < len(r) and r[k] and not re.fullmatch(r"[\d\s]+", r[k]) and not NOTNAME.match(r[k])), "")
                 if not nm: continue
                 cur["rows"].append([nm, re.sub(r",0+$", "", qq), unit])
+        if cur and ((n and not cur["rows"]) or (before is not None and before == 0 and not cur["rows"])):
+            grp(i, cur["no"], bool(n))   # заявка без позиций по тексту (скан с наложенным текстом ОМТС) — тоже на распознавание
+        else:
+            g = None
     # одинаковые заявки (тот же состав) — предупреждение, не запрет
     seen = {}
     for z in Z:
@@ -107,7 +116,8 @@ def main(path):
         if z["rows"] and key in seen: z["notes"].append("Состав совпадает с заявкой № " + seen[key] + " — проверьте, не копия ли.")
         else: seen.setdefault(key, z["no"])
         if not z["rows"]: z["notes"].append("Позиции не прочитаны (стр. " + str(z["page"]) + ").")
-    out({"zayavki": Z, "scans": scans, "pages": len(pdf.pages)})
+    Z = [z for z in Z if z["rows"] or not any(z["no"] == gg["no"] for gg in groups)]   # пустые — пойдут через распознавание
+    out({"zayavki": Z, "scans": scans, "groups": groups, "pages": len(pdf.pages)})
 
 if __name__ == "__main__":
     try: main(sys.argv[1])

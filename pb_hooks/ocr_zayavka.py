@@ -17,6 +17,7 @@ if not shutil.which("tesseract"):
 LANG = "rus+eng"
 # 1.9.63: PDF из Excel — текст берём из самого PDF (мгновенно и без ошибок); распознавание — только для сканов и фото
 WORDS = None   # [(x0, y0, x1, y1, text)] в пикселях страницы 300 dpi
+CROPS = [False]   # 1.9.106: «--crops» — к каждой позиции картинка строки (для проверки глазами) и признак «зачёркнуто»
 
 def pdf_text_chars(path):
     try: return len(re.sub(r"\s", "", subprocess.run(["pdftotext", "-l", "2", path, "-"], capture_output=True, timeout=60).stdout.decode("utf-8", "ignore")))
@@ -421,6 +422,19 @@ def page_rows(img, first, prev=None):
         if not it["unit"]: warn.append("unit")
         if it["supply_doc"] and len(re.sub(r"\D", "", it["supply_doc"])) < 6: warn.append("supply_doc")
         it["warn"] = warn
+        if CROPS[0] and img.ndim == 3:   # 1.9.106: полоса строки со скана + красная черта поперёк = зачёркнуто
+            try:
+                import base64
+                xe = xs[min(col.get("qty", len(xs) - 2) + 1, len(xs) - 1)] if "qty" in col else x1   # до конца колонки «Количество» — крупнее и читаемее
+                strip = img[max(0, a - 4):b + 4, max(0, x0 - 4):xe + 4]
+                full = img[max(0, a - 4):b + 4, max(0, x0 - 4):x1 + 4]
+                bb, gg, rr = full[:, :, 0].astype(int), full[:, :, 1].astype(int), full[:, :, 2].astype(int)
+                red = ((rr > 150) & (gg < 110) & (bb < 110)).sum(axis=0)
+                if full.shape[1] and (red > 0).sum() > 0.25 * full.shape[1]: it["struck"] = True
+                k = 1100 / max(1, strip.shape[1]); sm = cv2.resize(strip, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else strip
+                ok_, buf = cv2.imencode(".jpg", sm, [cv2.IMWRITE_JPEG_QUALITY, 60])
+                if ok_: it["crop"] = base64.b64encode(buf.tobytes()).decode()
+            except Exception: pass
         items.append(it)
     # 1.9.102: поставщик вписан один раз над первой строкой (7431: «СтройАльянс» на линии) — для всех строк без поставщика
     if WORDS is not None and items and "supplier" in col and not any(i["supplier"] for i in items) and col["supplier"] < len(xs) - 1:
@@ -528,4 +542,5 @@ def main(path):
         shutil.rmtree(tmp, ignore_errors=True)
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if "--crops" in sys.argv: CROPS[0] = True
+    main([x for x in sys.argv[1:] if x != "--crops"][0])

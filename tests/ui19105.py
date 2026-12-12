@@ -35,9 +35,9 @@ ok("zmix43: 7170 — предупреждение «копия 7168»", any("716
 ok("zmix43: «шт/кг 100/0,899» → 100 шт", "\t100\tшт\tУЭиЭТР — Козадеров А.Ю." in a.get("text", ""), a.get("text", "")[:300])
 ok("zmix43: кому для Энергострой — мастер из строки «для»", "Энергострой — Пантелеев А.С." in a.get("text", ""))
 b = pdf("zmix31.pdf"); Zb = {z["no"]: z for z in b.get("zayavki", [])}
+ok("zmix31: 21 заявка по тексту (7215 — без позиций — уходит на проверку по скану, 1.9.106)", len(Zb) == 21 and "7215" not in Zb and any(g["no"] == "7215" for g in b.get("check", [])), list(Zb))
 ok("zmix31: АХО-форма 7204 = 33 поз., кому «АХО — Климов С.В.»", Zb.get("7204", {}).get("rows") == 33 and "АХО — Климов С.В." in b.get("text", ""), Zb.get("7204"))
 ok("zmix31: сканы стр. 19, 21–25", [s["page"] for s in b.get("scans", [])] == [19, 21, 22, 23, 24, 25], b.get("scans"))
-ok("zmix31: 7215 — «позиции не прочитаны»", any("не прочитаны" in n for n in Zb.get("7215", {}).get("notes", [])), Zb.get("7215"))
 c = pdf("zmix28.pdf"); Zc = {z["no"]: z for z in c.get("zayavki", [])}
 ok("zmix28: 7262 — «два числа в количестве», взято 54", any("54 51,6" in n for n in Zc.get("7262", {}).get("notes", [])) and "Триокор РВС 9510 двухкомпонентная серая\t54\tл" in c.get("text", ""), Zc.get("7262"))
 ok("zmix28: 7269 — «Перемещение с ВГ» не стало названием (Rockwool)", "Rockwool Фасад Баттс Оптима\t32,4\tм3" in c.get("text", ""))
@@ -61,9 +61,12 @@ with sync_playwright() as p:
     br = p.chromium.launch(); pg = br.new_page(viewport={"width": 1280, "height": 900}); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(B + "/"); pg.fill("#li", "r105kl"); pg.fill("#lp", "Passw0rd1234"); pg.click("#lb"); pg.wait_for_timeout(3000)
     pg.goto(B + "/#/foreign"); pg.wait_for_timeout(3000)
-    pg.set_input_files("#fqpf", os.path.join(FX, "zmix28.pdf")); pg.wait_for_timeout(15000)
+    pg.set_input_files("#fqpf", os.path.join(FX, "zmix28.pdf"))
+    for _ in range(90):
+        pg.wait_for_timeout(2000)
+        if "Прочитано" in pg.inner_text("#fqpdf"): break
     t = pg.inner_text("#fqpdf")
-    ok("Экран: «📄 Из PDF» → сводка, предупреждения, сканы", "Прочитано: заявок 20" in t and "54 51,6" in t and "Сканы" in t, t[:400])
+    ok("Экран: «📄 Из PDF» → сводка, предупреждения, сканы", "Прочитано: заявок 20" in t and "54 51,6" in t and "Сканы — проверьте" in t, t[:400])
     ok("Текст встал в быстрый ввод и просмотр показан", pg.input_value("#fqt").startswith("№ заявки\tМатериал") and "7248" in pg.inner_text("#fqp"))
     ok("Bez JS grešaka", not errs, errs)
     br.close()

@@ -6738,8 +6738,37 @@ async function fqPdf(file){const box=$("#fqpdf");box.innerHTML=`<div class="mute
   const Z=j.zayavki||[],N=Z.filter(z=>z.notes&&z.notes.length),sc=j.scans||[];
   box.innerHTML=`<div class="banner" style="border-left:4px solid #22c55e">📄 Прочитано: заявок <b>${Z.length}</b>, строк <b>${Z.reduce((a,z)=>a+z.rows,0)}</b> из ${j.pages} стр.</div>
    ${N.length?`<div class="banner" style="border-left:4px solid #f59e0b">⚠ Проверьте:<br>${N.map(z=>`№ ${esc(z.no)}: ${z.notes.map(esc).join(" ")}`).join("<br>")}</div>`:""}
-   ${sc.length?`<div class="banner" style="border-left:4px solid #3b82f6">🖼 Сканы (картинка без текста) — стр. ${sc.map(x=>x.page+(x.no?" (№ "+esc(x.no)+")":"")).join(", ")}. Их введите вручную или кнопкой «＋ Чужая заявка».</div>`:""}`;
-  $("#fqt").value=j.text;fqPreview();$("#fqt").scrollIntoView({behavior:"smooth",block:"center"})}
+   ${(j.check_left||[]).length?`<div class="banner" style="border-left:4px solid #3b82f6">🖼 Сканы сверх 15 страниц не распознавались — стр. ${j.check_left.join(", ")}: отправьте их отдельным PDF.</div>`:""}
+   <div id="fqchk"></div>`;
+  $("#fqt").value=j.text;fqPreview();fqCheck(j.check||[]);($("#fqchk .card")||$("#fqt")).scrollIntoView({behavior:"smooth",block:"center"})}
+// 1.9.106: сканы — распознано бесплатно на сервере, но цифры со скана путаются (7→1, 3,9→39): каждую строку подтвердить глазами по картинке
+function fqCheck(G){const box=$("#fqchk");if(!box)return;FG.chk=G;if(!G.length){box.innerHTML="";return}
+  const junk=r=>!(String(r.material).match(/[А-Яа-яЁёA-Za-z]{3,}/g)||[]).length||(String(r.material).match(/[А-Яа-яЁёA-Za-z]{3,}/g)||[]).length<2&&!r.qty;
+  const row=(gi,ri,r)=>`<div class="line" style="display:block;padding:8px 0;border-top:1px solid var(--line)" data-ck="${gi}-${ri}">
+     ${r.crop?`<img src="data:image/jpeg;base64,${r.crop}" alt="строка со скана" style="width:100%;max-width:1100px;display:block;border:1px solid var(--line);border-radius:6px;margin-bottom:6px">`:""}
+     <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><input type="checkbox" data-cku style="width:22px;height:22px" ${r.struck||junk(r)?"":"checked"}>
+      ${r.struck?`<span class="pill y">зачёркнуто?</span>`:""}<input data-ckm value="${esc(r.material)}" style="flex:1;min-width:220px" placeholder="Материал">
+      <input data-ckq value="${esc(r.qty)}" inputmode="decimal" placeholder="кол-во" style="width:90px;text-align:right;${r.qty?"":"background:#fef3c7"}"><input data-ckun value="${esc(r.unit)}" style="width:60px" placeholder="ед."></div></div>`;
+  box.innerHTML=`<div class="card" style="border:2px solid #f59e0b"><h3 style="margin-top:0">🖼 Сканы — проверьте глазами</h3>
+    <div class="muted" style="margin:-4px 0 8px">Прочитано бесплатно на сервере, но цифры со скана путаются. Сверьте <b>количество</b> с картинкой над строкой, поправьте, лишнее снимите галочкой.</div>
+    ${G.map((g,gi)=>`<div style="margin-top:10px;padding-top:8px;border-top:2px solid var(--line)" data-ckg="${gi}">
+      <div class="g2x"><div><label class="f">№ заявки (стр. ${g.pages.join(", ")})</label><input data-ckn value="${esc(g.no)}" inputmode="numeric" style="${g.no?"":"background:#fef3c7"}" placeholder="впишите номер"></div>
+       <div><label class="f">Кому</label><input data-ckw value="${esc(g.who)}" placeholder="организация — ФИО"></div></div>
+      ${g.rows.length?"":`<div class="banner">Таблица на скане не распознана — введите строки вручную по картинке.</div>${(g.previews||[]).map(b=>`<img src="data:image/jpeg;base64,${b}" alt="страница" style="width:100%;max-width:1100px;border:1px solid var(--line)">`).join("")}`}
+      <div data-ckrows>${g.rows.map((r,ri)=>row(gi,ri,r)).join("")}</div>
+      <button class="btn sm" data-ckadd="${gi}">＋ Добавить строку</button></div>`).join("")}
+    <div id="ckerr" style="color:var(--r);font-size:13px;margin-top:6px"></div>
+    <button class="btn g big" id="ckok" style="width:100%;margin-top:10px">✅ Добавить проверенное в быстрый ввод</button></div>`;
+  box.querySelectorAll("[data-ckadd]").forEach(b=>b.onclick=()=>{const gi=+b.dataset.ckadd,R=box.querySelector(`[data-ckg="${gi}"] [data-ckrows]`);R.insertAdjacentHTML("beforeend",row(gi,R.children.length,{material:"",qty:"",unit:"шт"}));R.lastElementChild.querySelector("[data-ckm]").focus()});
+  $("#ckok").onclick=()=>{const L=[],err=[];
+    box.querySelectorAll("[data-ckg]").forEach(gd=>{const no=gd.querySelector("[data-ckn]").value.trim(),w=gd.querySelector("[data-ckw]").value.trim().replace(/\t/g," ");
+      gd.querySelectorAll("[data-ck]").forEach(rd=>{if(!rd.querySelector("[data-cku]").checked)return;const m=rd.querySelector("[data-ckm]").value.trim().replace(/\t/g," "),q=rd.querySelector("[data-ckq]").value.trim(),u=rd.querySelector("[data-ckun]").value.trim();
+        if(!no){err.push("нет номера заявки (стр. "+gd.querySelector("label").textContent.replace(/\D+/g," ").trim()+")");return}
+        if(!m||!(num(q)>0)){err.push("№ "+no+": «"+(m||"без названия")+"» — впишите материал и количество");return}
+        L.push([no,m,q,u,w].join("\t"))})});
+    if(err.length){$("#ckerr").innerHTML=[...new Set(err)].slice(0,8).map(esc).join("<br>");return}
+    if(!L.length){$("#ckerr").textContent="Нет отмеченных строк";return}
+    const t=$("#fqt");t.value=(t.value.trim()?t.value.trim():"№ заявки\tМатериал\tКол-во\tЕд.\tКому")+"\n"+L.join("\n");box.innerHTML=`<div class="banner" style="border-left:4px solid #22c55e">✅ Со сканов добавлено строк: ${L.length}</div>`;fqPreview();t.scrollIntoView({behavior:"smooth",block:"center"})}}
 async function fqWrite(){const t=$("#fqt").value.trim();if(!t)throw new Error("Вставьте строки из Excel: № · материал · кол-во · ед. · кому.");
   const only=fqOnly(),j=await api("POST","/api/vs/foreign/quick",{text:t,only,keeper:$("#fqk").value.trim(),date:$("#fqd").value,object:$("#fqo").value.trim()});
   const own=j.own&&j.own.length?` · 🔵 свои пропущены: ${j.own.join(", ")}`:"";
