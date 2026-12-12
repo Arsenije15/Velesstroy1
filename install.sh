@@ -106,7 +106,8 @@ echo; echo "===== Подкачка ====="; swapon --show 2>/dev/null || echo "н
 echo; echo "===== Последние сбои по памяти (OOM) ====="
 { dmesg -T 2>/dev/null || journalctl -k --no-pager 2>/dev/null; } | grep -iE "out of memory|oom-kill|killed process" | tail -6 || true
 echo; echo "===== 5 процессов по памяти ====="; ps -eo pid,rss,etime,comm --sort=-rss | head -6 | awk 'NR==1{printf "%-8s %-9s %-12s %s\n","PID","ПАМЯТЬ","РАБОТАЕТ","ПРОЦЕСС";next}{printf "%-8s %-9s %-12s %s\n",$1,int($2/1024)" МБ",$3,$4}'
-echo; echo "===== Служба ====="; systemctl status velesstroy --no-pager 2>/dev/null | sed -n '1,6p'
+echo; echo "===== Распознавание сейчас (очередь) ====="; pgrep -af "ocr_|zay_ocr_pages|to_text.py|to_md.py" | grep -v pgrep | cut -c1-120 || echo "нет"
+echo; echo "===== Служба ====="; systemctl status velesstroy --no-pager 2>/dev/null | sed -n '1,8p'
 echo; echo "===== Последние 20 запросов к программе ====="
 python3 - "$APP/pb_data/auxiliary.db" <<'PY' 2>/dev/null || echo "журнал запросов недоступен"
 import sqlite3, sys, json
@@ -123,6 +124,20 @@ PY
 DIAG
 chmod 755 /usr/local/bin/vs-diag
 
+# 1.9.108: обёртка python3 для программы — распознавание по одному (очередь), один поток; остальное как раньше
+mkdir -p "$APP/bin"
+cat > "$APP/bin/python3" <<'PYW'
+#!/bin/bash
+# VELESSTROY 1.9.108 — тяжёлые скрипты (сканы, OCR, PDF→текст) идут по одному за раз, в один поток и с низким приоритетом.
+case "$1" in
+  */ocr_*.py|*/zay_ocr_pages.py|*/to_text.py|*/to_md.py)
+    export OMP_THREAD_LIMIT=1
+    exec flock -w 900 /tmp/velesstroy-ocr.lock nice -n 19 /usr/bin/python3 "$@" ;;
+esac
+exec /usr/bin/python3 "$@"
+PYW
+chmod 755 "$APP/bin/python3"; chown -R velesstroy:velesstroy "$APP/bin" 2>/dev/null || true
+
 say "Служба автозапуска"
 cat > /etc/systemd/system/velesstroy.service <<EOF
 [Unit]
@@ -137,6 +152,10 @@ Environment=PYTHONDONTWRITEBYTECODE=1
 # 1.9.107 (падение 12.12 — кончилась память): Go чаще чистит память у 800 МБ; служба не может съесть весь сервер —
 # при 1100 МБ система сама поджимает её, при 1400 МБ перезапускает только программу (через 3 с), SSH и остальное живы.
 Environment=GOMEMLIMIT=800MiB
+# 1.9.108: распознавание сканов (tesseract) брало оба процессора → запросы ждали минутами и копились в памяти (падение 12.12 ~14:00).
+# Теперь: тяжёлое распознавание — по одному за раз и в один поток (обёртка $APP/bin/python3), программе всегда остаётся процессор.
+Environment=OMP_THREAD_LIMIT=1
+Environment=PATH=$APP/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 MemoryHigh=1100M
 MemoryMax=1400M
 ExecStart=$APP/pocketbase $SERVE --dir $APP/pb_data --hooksDir $APP/pb_hooks --migrationsDir $APP/pb_migrations --publicDir $APP/pb_public --hooksPool 8
