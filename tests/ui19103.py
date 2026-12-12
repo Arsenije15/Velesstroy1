@@ -73,6 +73,7 @@ with sync_playwright() as p:
     pg.goto(B + "/"); pg.fill("#li", "r103kl"); pg.fill("#lp", "Passw0rd1234"); pg.click("#lb"); pg.wait_for_timeout(3000)
     pg.goto(B + "/#/foreign"); pg.wait_for_timeout(3000)
     ok("Ekran «🤝 Чужие»: kartica ⚡ Быстрый ввод, dugmad Excel / 📋 Копировать / Подробно", pg.query_selector("#fqcard") and pg.query_selector("#fgcp") and pg.query_selector("#fgx2"), pg.inner_text("#main")[:300])
+    if pg.query_selector("#fqonly") and pg.is_checked("#fqonly"): pg.uncheck("#fqonly"); pg.wait_for_timeout(300)   # 1.9.104: по умолчанию «только завести»
     pg.fill("#fqt", f"{NC}\tЩебень 20-40 Б{S}\t3\tт\tПетров\n{NA}\tНовая позиция Б{S}\t2\tшт\tИванов"); pg.wait_for_timeout(2500); t = pg.inner_text("#fqp")
     ok("Pregled u ekranu: 🟢 postojeća i 🟡 nova pozicija", "🟢" in t and "🟡" in t and "новая позиция" in t, t[:400])
     pg.fill("#fqk", "Каримов"); pg.click("#fqok"); pg.wait_for_timeout(3000)

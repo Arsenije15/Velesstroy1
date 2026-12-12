@@ -10,7 +10,8 @@ function words(s) { return lc(s).split(/[,;\n]+/).map((x) => x.trim()).filter((x
 // слово в теме: «Заявка» находит «FW: RE: Заявка 7227», «заявки», «Заявку»; короткие («УПД») — как есть
 function hit(subj, list) {
   const s = lc(subj);
-  return list.some((w) => s.indexOf(w) >= 0 || (w.length >= 5 && s.indexOf(w.slice(0, -1)) >= 0));
+  // 1.9.104: и без двух последних букв — «чужая» находит «Чужие», «чужих» (корень слова)
+  return list.some((w) => s.indexOf(w) >= 0 || (w.length >= 5 && (s.indexOf(w.slice(0, -1)) >= 0 || s.indexOf(w.slice(0, -2)) >= 0)));
 }
 // какое письмо: "fgn" / "upd" / "zay"; null — в теме нет слова (не читать); "any" — слова не заданы (читать всё, как раньше)
 function kindBySubj(c, subj) {

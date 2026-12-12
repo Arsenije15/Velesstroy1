@@ -43,19 +43,21 @@ function parse(text) {
     else if (!(o.qty > 0)) o.err = "Количество должно быть больше нуля";
     out.push(o);
   });
-  return out.slice(0, 500);
+  out.cut = Math.max(0, out.length - 2000); return out.slice(0, 2000);   // 1.9.104: было 500 (молча обрезало)
 }
 const normNo = (no) => String(no || "").toUpperCase().replace(/[^0-9A-ZА-ЯЁ]/g, "");
 // проверка по базе (без записи): что есть, что будет создано
 function resolve(app, b) {
-  const rows = parse(b.text), X66 = require(`${__hooks}/lib1966.js`), RQ = {}, IT = {}, NEWI = {}, acc = {};
+  const rows = parse(b.text), only = !!b.only, X66 = require(`${__hooks}/lib1966.js`), RQ = {}, IT = {}, NEWI = {}, acc = {};
   rows.forEach((o) => {
     if (o.err) return;
     const n = normNo(o.no); if (!n) { o.err = "Нет номера заявки"; return; }
     if (!(n in RQ)) { const L = app.findRecordsByFilter("requests", "number_norm = {:n} && status != 'cancelled'", "-created", 1, 0, { n: n }); RQ[n] = L.length ? L[0] : null; }
     const r = RQ[n]; o.norm = n;
+    // 1.9.104: такой номер уже есть как СВОЯ заявка — не дублируем и свою не трогаем
+    if (r && !r.getString("keeper")) { o.own = 1; o.number = r.getString("number"); o.request = r.id; return; }
     if (r && r.getString("status") !== "open") { o.err = "Заявка № " + r.getString("number") + " закрыта — откройте её повторно, чтобы записать выдачу"; return; }
-    o.newReq = !r; o.number = r ? r.getString("number") : o.no; if (r) { o.request = r.id; if (!r.getString("keeper")) o.mine = 1; }
+    o.newReq = !r; o.number = r ? r.getString("number") : o.no; if (r) o.request = r.id;
     if (r && !IT[r.id]) IT[r.id] = app.findRecordsByFilter("request_items", "request = {:r}", "sort,created", 0, 0, { r: r.id });
     const its = r ? IT[r.id] : [];
     let bi = -1, bs = 0, second = 0;
@@ -64,6 +66,7 @@ function resolve(app, b) {
       const it = its[bi]; o.item = it.id; o.pos = bi + 1; o.itemName = it.getString("material"); o.unitReq = it.getString("unit");
       const was = acc[it.id] !== undefined ? acc[it.id] : it.getFloat("qty_issued"); o.ordered = it.getFloat("qty_ordered"); o.issued = r3(was); o.after = r3(was + o.qty); acc[it.id] = o.after;
       o.over = o.after > o.ordered + 1e-9 ? r3(o.after - o.ordered) : 0;
+      if (only) { o.skip = 1; o.over = 0; o.after = o.issued; acc[it.id] = was; }   // 1.9.104: «только завести» — позиция уже есть
       const u1 = o.unit.toLowerCase().replace(/[.\s]/g, ""), u2 = o.unitReq.toLowerCase().replace(/[.\s]/g, "");
       if (u1 && u2 && u1 !== u2 && u1.slice(0, 3) !== u2.slice(0, 3)) o.warn = "единицы: вставлено «" + o.unit + "», в заявке «" + o.unitReq + "»";
     } else {
@@ -71,17 +74,21 @@ function resolve(app, b) {
       if (bi >= 0 && bs > 0) o.warn = "похожих позиций в заявке несколько — будет добавлена новая «" + o.material + "»";
     }
   });
-  return { rows: rows, RQ: RQ, NEWI: NEWI };
+  return { rows: rows, RQ: RQ, NEWI: NEWI, cut: rows.cut || 0 };
 }
 function preview(app, b) {
   const x = resolve(app, b);
   const nr = {}; x.rows.forEach((o) => { if (!o.err && o.newReq) nr[o.norm] = 1; });
-  return { rows: x.rows, ok: x.rows.filter((o) => !o.err).length, bad: x.rows.filter((o) => o.err).length, newReq: Object.keys(nr).length, newItem: x.rows.filter((o) => !o.err && o.newItem).length };
+  const own = {}; x.rows.forEach((o) => { if (o.own) own[o.number] = 1; });
+  return { rows: x.rows, ok: x.rows.filter((o) => !o.err && !o.own && !o.skip).length, bad: x.rows.filter((o) => o.err).length, newReq: Object.keys(nr).length, newItem: x.rows.filter((o) => !o.err && !o.own && o.newItem).length,
+    own: Object.keys(own), skip: x.rows.filter((o) => o.skip).length, cut: x.cut, only: !!b.only };
 }
 // записать: {text, keeper, date, object, note}
 function write(app, auth, L, X, b) {
   const x = resolve(app, b);
   if (!x.rows.length) throw new BadRequestError("Вставьте строки из Excel: № · материал · кол-во · ед. · кому.");
+  if (x.cut) throw new BadRequestError("Строк больше 2000 (лишних " + x.cut + ") — вставьте частями.");
+  const only = !!b.only, skipped = { own: {}, have: 0 };
   const bad = x.rows.filter((o) => o.err);
   if (bad.length) throw new BadRequestError("Исправьте строки:\n" + bad.map((o) => "строка " + o.line + " «" + o.raw + "»: " + o.err).join("\n"));
   const dKeeper = L.str(b.keeper).slice(0, 200); let dDate = L.str(b.date).slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(dDate)) dDate = L.todayLocal();
@@ -89,12 +96,14 @@ function write(app, auth, L, X, b) {
   app.runInTransaction((tx) => {
     const RQ = {}, NI = {}, col = tx.findCollectionByNameOrId("foreign_issues"), icol = tx.findCollectionByNameOrId("request_items");
     x.rows.forEach((o) => {
+      if (o.own) { skipped.own[o.number] = 1; return; }   // 1.9.104: своя заявка — пропускаем
+      if (o.skip) { skipped.have++; return; }            // «только завести»: позиция уже есть
       let r = RQ[o.norm];
       if (!r && o.request) r = RQ[o.norm] = tx.findRecordById("requests", o.request);
       if (!r) {   // заявки нет — создаём (без бланка), сразу «в работе», чужая
         r = new Record(tx.findCollectionByNameOrId("requests"));
         r.set("number", o.no.slice(0, 120)); r.set("number_norm", o.norm.slice(0, 120)); r.set("object", (o.object || L.str(b.object)).slice(0, 300)); r.set("recipient", o.recipient);
-        r.set("keeper", o.keeper || dKeeper || "коллега"); r.set("note", "🤝 Быстрый ввод (без бланка)"); r.set("status", "open"); r.set("signatures", {}); r.set("signed_all", false);
+        r.set("keeper", o.keeper || dKeeper || "не указан"); /* 1.9.104: не выдумываем имя */ r.set("note", "🤝 Быстрый ввод (без бланка)"); r.set("status", "open"); r.set("signatures", {}); r.set("signed_all", false);
         r.set("handed_at", at); if (L.authId(auth)) { r.set("created_by", auth.id); r.set("handed_by", auth.id); }
         r.set("warehouse", L.isSuper(auth) ? "" : auth.getString("warehouse")); tx.save(r); RQ[o.norm] = r; made.req++;
         L.log(tx, auth, "request_create", "requests", r.id, "Новая чужая заявка № " + r.getString("number") + " — быстрый ввод", {});
@@ -110,6 +119,7 @@ function write(app, auth, L, X, b) {
           it.set("qty_ordered", x.NEWI[k] || o.qty); it.set("qty_issued", 0); tx.save(it); NI[k] = it.id; made.item++;
         }
       }
+      if (only) { if (!out.some((q) => q.request === r.id)) out.push({ request: r.id, number: r.getString("number"), reg: 1 }); return; }   // 1.9.104: без выдачи
       const keeper = o.keeper || dKeeper || r.getString("keeper"), date = o.date || dDate;
       const old = it.getFloat("qty_issued"), nv = r3(old + o.qty);
       it.set("qty_issued", nv); it.set("issued_at", at); if (L.authId(auth)) it.set("issued_by", auth.id); tx.save(it);
@@ -127,6 +137,6 @@ function write(app, auth, L, X, b) {
     });
   });
   const reqs = []; out.forEach((o) => { if (!reqs.some((q) => q.id === o.request)) reqs.push({ id: o.request, number: o.number }); });
-  return { batch: batch, rows: out, requests: reqs, made: made };
+  return { batch: batch, rows: out.filter((o) => !o.reg), requests: reqs, made: made, only: only, own: Object.keys(skipped.own), have: skipped.have };
 }
 module.exports = { parse, preview, write, isoDate };
