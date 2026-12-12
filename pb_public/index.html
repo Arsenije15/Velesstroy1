@@ -6593,6 +6593,13 @@ async function vForeign(id,changed){
    <div class="card" id="fbcard" style="border:2px solid var(--acc,#22c55e)"><h3 style="margin-top:0">🔎 Выдача по номеру заявки</h3>
     <div class="row" style="gap:8px"><input id="fbn" inputmode="numeric" placeholder="Номер заявки, например 7182" style="font-size:20px;flex:1" autocomplete="off"><button class="btn acc" id="fbgo">Найти</button></div>
     <div id="fbr" style="margin-top:8px"></div></div>
+   <div class="card" id="ercard" style="border:2px solid #3b82f6"><h3 style="margin-top:0">📥 Вечерний отчёт — что выдали коллеги</h3>
+    <div class="muted" style="margin:-4px 0 6px;font-size:13px">Вставьте отчёт: <b>№ заявки · поз. · материал · выдано · ед. · откуда · кто выдал · дата · заметка</b> (или коротко «7401 1 20 Ангар»). «—» = не выдано. Нет заявки — строка подождёт и запишется сама, когда заявку заведут.</div>
+    <textarea id="ert" rows="4" placeholder="7401&#9;1&#9;Растворитель Р-4&#9;20&#9;л&#9;ПЛ 8&#9;Трофимов" style="font-family:monospace;font-size:13px"></textarea>
+    <div class="g2x"><div><label class="f" for="erd">Дата (если в строке нет)</label><input id="erd" type="date" value="${tday()}"></div><div></div></div>
+    <div id="erp" style="margin-top:6px"></div>
+    <button class="btn g big" id="erok" style="width:100%;margin-top:8px">📥 РАЗНЕСТИ</button><div id="erres" style="margin-top:6px"></div>
+    <div id="erw" style="margin-top:8px"></div></div>
    <div class="card" id="fqcard"><h3 style="margin-top:0">⚡ Быстрый ввод — вставьте строки из Excel</h3>
     <label class="row" style="gap:8px;align-items:center;margin:0 0 8px;font-weight:600"><input type="checkbox" id="fqonly" style="width:22px;height:22px"> Только завести, без выдачи <span class="muted" style="font-weight:400;font-size:13px">— выдача потом через «🔎 Выдача по номеру»</span></label>
     <div class="muted" style="margin:-4px 0 6px;font-size:13px">Колонки по порядку: <b>№ заявки · материал · кол-во · ед. · кому</b> (можно ещё · кто выдал · дата). Можно со строкой заголовков. Нет заявки — создастся сама, нет позиции — добавится.</div>
@@ -6632,6 +6639,7 @@ async function vForeign(id,changed){
     oc.onchange=()=>{lsS("vs_fqonly",oc.checked?"1":"0");sync();fqPreview()};   /* 1.9.104 */
     $("#fqpf").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)act(null,()=>fqPdf(f))};   /* 1.9.105 */
     const fn=$("#fbn");fn.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();fbLoad()}};$("#fbgo").onclick=()=>fbLoad();
+    const et=$("#ert");et.oninput=()=>{clearTimeout(FG.et);FG.et=setTimeout(erPreview,500)};$("#erd").onchange=()=>erPreview();$("#erok").onclick=e=>act(e.target,erApply);erPending();   /* 1.9.109 */
     if(FG.focusNo){FG.focusNo=0;setTimeout(()=>{fn.focus();fn.scrollIntoView({block:"center"})},50)}}
   await Promise.all([fgList(),fgOpen(),W?fgMail():null])}
 // 1.9.95: ✉ письма «Чужая» — строки выдачи ждут проверки и кнопки «Записать выдачу»
@@ -6685,8 +6693,8 @@ function fgFilter(){const f=[];const qq=s=>s.replace(/["\\]/g,"");
   if(FG.from)f.push(`date>="${FG.from}"`);if(FG.to)f.push(`date<="${FG.to}"`);if(FG.keeper)f.push(`keeper~"${qq(FG.keeper)}"`);if(FG.q)f.push(`(number~"${qq(FG.q)}"||material~"${qq(FG.q)}")`);return f.join("&&")}
 async function fgList(){const box=$("#fgl");if(!box)return;let L=[];try{L=await all("foreign_issues",fgFilter(),"-created")}catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
   if(!$("#fgl"))return;FG.rows=L;const M=can.manage();
-  box.innerHTML=L.length?`<div class="tw"><table><tr><th>Дата</th><th>Кладовщик</th><th>Заявка</th><th>Поз.</th><th>Материал</th><th>Выдано</th><th>Всего / заказано</th><th>Фото</th><th>Внёс</th><th></th></tr>${L.slice(0,500).map(x=>{const ov=num(x.issued_after)>num(x.ordered)+1e-9;
-    return `<tr><td style="white-space:nowrap">${dmy(x.date)}</td><td>${esc(x.keeper||"—")}</td><td><a href="#/request/${x.request}"><b>№ ${esc(x.number)}</b></a></td><td>${x.pos}</td><td>${esc(x.material)}</td><td style="white-space:nowrap"><b>${fmtQ(x.qty)}</b> ${esc(x.unit)}</td>
+  box.innerHTML=L.length?`<div class="tw"><table><tr><th>Дата</th><th>Кладовщик</th><th>Заявка</th><th>Поз.</th><th>Материал</th><th>Выдано</th><th>Откуда</th><th>Всего / заказано</th><th>Фото</th><th>Внёс</th><th></th></tr>${L.slice(0,500).map(x=>{const ov=num(x.issued_after)>num(x.ordered)+1e-9;
+    return `<tr><td style="white-space:nowrap">${dmy(x.date)}</td><td>${esc(x.keeper||"—")}</td><td><a href="#/request/${x.request}"><b>№ ${esc(x.number)}</b></a></td><td>${x.pos}</td><td>${esc(x.material)}</td><td style="white-space:nowrap"><b>${fmtQ(x.qty)}</b> ${esc(x.unit)}</td><td>${esc(x.source||"")}</td>
      <td style="white-space:nowrap${ov?";color:#b45309;font-weight:700":""}">${fmtQ(x.issued_after)} / ${fmtQ(x.ordered)}</td><td style="white-space:nowrap">${x.ph_cargo?"🚚 "+x.ph_cargo:""} ${x.ph_doc?"📄 "+x.ph_doc:""}</td><td style="font-size:13px">${esc(x.by_name||"")}<br><span class="muted">${dt(x.created)}</span></td>
      <td>${can.write()&&(M||x.by===S.user.id)?`<button type="button" class="btn sm" data-fgu="${x.id}" title="Отменить — выданное уменьшится обратно" aria-label="Отменить">✕</button>`:""}</td></tr>`}).join("")}</table></div>
      <div class="muted" style="font-size:13px">Строк: ${L.length} · заявок: ${new Set(L.map(x=>x.request)).size}${L.length>500?" · показаны первые 500, в Excel — все":""}</div>`:`<div class="muted">Записей нет${fgFilter()?" по этому фильтру":""}.</div>`;
@@ -6699,6 +6707,29 @@ async function fgOpen(){const box=$("#fgo");if(!box)return;let R=[];try{R=await 
     return `<a class="line" href="#/request/${r.id}" style="color:inherit;text-decoration:none;gap:8px"><div style="flex:1;min-width:0"><b>№ ${esc(r.number)}</b> <span class="pill b">🤝 ${esc(r.keeper)}</span><div class="muted">${esc(r.object||"")}${r.recipient?" · "+esc(r.recipient):""}</div></div>
       <div style="text-align:right;white-space:nowrap"><b>${full} из ${I.length}</b><div class="muted" style="font-size:12px">выдано полностью</div>${can.write()?`<button class="btn sm acc" data-fbo="${esc(r.number)}" style="margin-top:4px">🔎 Выдать</button>`:""}</div></a>`}).join(""):`<div class="muted">Нет. Чужую заявку добавьте кнопкой «＋ Чужая заявка» — укажите кладовщика.</div>`;
   box.querySelectorAll("[data-fbo]").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();const n=$("#fbn");if(!n)return;n.value=b.dataset.fbo;fbLoad();$("#fbcard").scrollIntoView({behavior:"smooth"})})}
+/* ===================== 1.9.109: 📥 ВЕЧЕРНИЙ ОТЧЁТ + ⏳ ЖДУТ ЗАЯВКИ ===================== */
+const erIco=o=>o.err?"❌":o.skip?"—":o.st==="dup"?"⚪":o.st==="own"?"🔵":o.st==="wait"?"🔴":o.over?"🟡":"🟢";
+async function erPreview(){if(FG.eBusy){FG.eAgain=1;return}FG.eBusy=1;try{await erPreview0()}finally{FG.eBusy=0;if(FG.eAgain){FG.eAgain=0;erPreview()}}}
+async function erPreview0(){const ta=$("#ert"),box=$("#erp");if(!ta||!box)return;const t=ta.value.trim();if(!t){box.innerHTML="";return}
+  let j;try{j=await api("POST","/api/vs/foreign/report/preview",{text:t,date:$("#erd").value})}catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
+  if(!$("#ert")||$("#ert").value.trim()!==t)return;const S=j.sum;
+  box.innerHTML=`<div style="font-size:14px;margin-bottom:4px">🟢 запишется: <b>${S.ok}</b>${S.over?` (🟡 больше заявки: ${S.over})`:""} · 🔴 ждут заявки: <b>${S.wait}</b>${S.own?` · 🔵 ваши: ${S.own}`:""}${S.dup?` · ⚪ уже внесено: ${S.dup}`:""}${S.skip?` · — не выдано: ${S.skip}`:""}${S.err?` · <b style="color:var(--r)">❌ не понял: ${S.err}</b>`:""}</div>
+   ${S.need.length?`<div class="banner" style="border-left:4px solid #ef4444">🔴 Заведите заявки: <b>№ ${S.need.map(n=>esc(n.no)).join(", ")}</b> — строки по ним запишутся сами</div>`:""}
+   <div class="tw"><table><tr><th></th><th>№</th><th>Поз.</th><th>Материал</th><th>Выдано</th><th>Откуда</th><th>Дата</th><th></th></tr>${j.rows.map(o=>`<tr${o.err?' style="background:rgba(239,68,68,.12)"':o.st==="dup"||o.skip||o.st==="own"?' style="opacity:.55"':""}><td>${erIco(o)}</td><td><b>${esc(o.no||"")}</b></td><td>${o.pos||""}</td>
+     <td>${esc(o.itemName||o.mat||o.raw||"")}${(o.warn||[]).map(w=>`<br><small style="color:#b45309">⚠ ${esc(w)}</small>`).join("")}</td><td style="white-space:nowrap"><b>${o.qty!=null?fmtQ(o.qty):esc(o.qtyRaw||"")}</b> ${esc(o.itemUnit||o.unit||"")}</td><td>${esc(o.src||"")}</td><td style="white-space:nowrap">${o.date?dmy(o.date):""}</td>
+     <td style="font-size:12px">${o.err?esc(o.err):o.skip?"не выдано":o.st==="dup"?"уже внесено":o.st==="own"?"ваша заявка — в «Заявки»":o.st==="wait"?esc(o.why):""}</td></tr>`).join("")}</table></div>`}
+async function erApply(){const t=$("#ert").value.trim();if(!t)throw new Error("Вставьте текст отчёта.");
+  const j=await api("POST","/api/vs/foreign/report",{text:t,date:$("#erd").value});const S=j.sum;
+  $("#erres").innerHTML=`<div class="banner" style="border-left:4px solid #22c55e">✅ Разнесено: записано ${j.wrote} · ждут заявки ${j.waited}${S.dup?` · ⚪ уже было: ${S.dup}`:""}${S.own?` · 🔵 ваши (не тронуты): ${S.own}`:""}${S.err?` · ❌ не понял: ${S.err}`:""}</div>`;
+  $("#ert").value="";$("#erp").innerHTML="";toast(`📥 Записано ${j.wrote}, ждут заявки ${j.waited}`,"ok");await Promise.all([fgList(),fgOpen(),erPending()])}
+async function erPending(){const box=$("#erw");if(!box)return;let j;try{j=await api("GET","/api/vs/foreign/pending")}catch(e){box.innerHTML="";return}
+  if(!$("#erw"))return;const L=j.rows||[];if(!L.length){box.innerHTML="";return}
+  box.innerHTML=`<div style="border-top:2px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap"><b>⏳ Ждут заявки: ${L.length} стр.</b><button class="btn sm" id="erre">🔄 Проверить снова</button></div>
+   <div class="muted" style="font-size:13px;margin:4px 0">Заведите: ${j.need.map(n=>`<b>№ ${esc(n.no)}</b>${n.has?" (есть, не хватает позиций)":""} — ${n.lines} стр.`).join(" · ")}</div>
+   <div class="tw"><table><tr><th>№</th><th>Поз.</th><th>Материал</th><th>Выдано</th><th>Откуда</th><th>Дата</th><th></th></tr>${L.map(x=>`<tr><td><b>${esc(x.number)}</b></td><td>${x.pos}</td><td>${esc(x.material)}${x.why&&x.why!=="нет заявки"?`<br><small class="muted">${esc(x.why)}</small>`:""}${x.note?`<br><small class="muted">${esc(x.note)}</small>`:""}</td><td style="white-space:nowrap"><b>${fmtQ(x.qty)}</b> ${esc(x.unit)}</td><td>${esc(x.source)}</td><td style="white-space:nowrap">${dmy(x.date)}</td>
+     <td><button type="button" class="btn sm" data-erx="${x.id}" title="Убрать строку" aria-label="Убрать">✕</button></td></tr>`).join("")}</table></div></div>`;
+  $("#erre").onclick=e=>act(e.target,async()=>{const r=await api("POST","/api/vs/foreign/pending/retry",{});toast(`🔄 Записано: ${r.done} · ждут: ${r.left}`,"ok");await Promise.all([erPending(),fgList(),fgOpen()])});
+  box.querySelectorAll("[data-erx]").forEach(b=>b.onclick=()=>{const x=L.find(y=>y.id===b.dataset.erx);if(!confirm(`Убрать строку: № ${x.number} поз. ${x.pos} — ${fmtQ(x.qty)} ${x.unit}?`))return;act(b,async()=>{await api("POST","/api/vs/foreign/pending/del",{id:x.id});await erPending()},"Убрано")})}
 /* ===================== 1.9.104: 🔎 ВЫДАЧА ПО НОМЕРУ ЧУЖОЙ ЗАЯВКИ (как пропуск) ===================== */
 const lsG=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(_){return d}},lsS=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
 const fqOnly=()=>!!($("#fqonly")&&$("#fqonly").checked);
@@ -6778,29 +6809,29 @@ async function fqWrite(){const t=$("#fqt").value.trim();if(!t)throw new Error("�
   toast(only?`✅ Заведено: заявок ${j.made.req}, позиций ${j.made.item}${j.have?` · уже были: ${j.have}`:""}${own}`:`✅ Записано строк: ${j.rows.length} · заявки № ${j.requests.map(r=>r.number).join(", ")}${j.made.req?` · создано заявок: ${j.made.req}`:""}${j.made.item?` · позиций: ${j.made.item}`:""}${own}`,"ok");
   $("#fqt").value="";$("#fqp").innerHTML="";await Promise.all([fgList(),fgOpen()])}
 // чистая таблица: одна строка — одна выдача, без заголовков сверху и объединений (удобно копировать / фильтровать)
-const FGC=["Дата","№ заявки","Материал","Кол-во","Ед.","Кому","Объект","Кто выдал","Примечание"];
+const FGC=["Дата","№ заявки","Материал","Кол-во","Ед.","Откуда","Кому","Объект","Кто выдал","Примечание"];   /* 1.9.109: «Откуда» */
 async function fgCleanRows(){const L=await all("foreign_issues",fgFilter(),"date,created");if(!L.length)throw new Error("Нечего выгружать — журнал по этому фильтру пуст.");
-  return L.map(x=>[dmy(x.date),x.number||"",x.material||"",num(x.qty),x.unit||"",x.recipient||"",x.object||"",x.keeper||"",x.note||""])}
+  return L.map(x=>[dmy(x.date),x.number||"",x.material||"",num(x.qty),x.unit||"",x.source||"",x.recipient||"",x.object||"",x.keeper||"",x.note||""])}
 async function fgClean(){const R=await fgCleanRows();const cl=n=>String.fromCharCode(65+n);
   const rows=[{h:26,c:FGC.map(h=>({v:h,s:XS.head}))}].concat(R.map(r=>r.map((v,i)=>({v,s:i===3?XS.num:XS.txt}))));
-  saveBlob(xlsxBlob([{name:"Чужие заявки",cols:[11,11,46,9,7,24,20,18,24],rows,freeze:1,filter:"A1:"+cl(FGC.length-1)+rows.length}]),"Chuzhie_vydacha_"+tday()+".xlsx")}
+  saveBlob(xlsxBlob([{name:"Чужие заявки",cols:[11,11,46,9,7,16,24,20,18,24],rows,freeze:1,filter:"A1:"+cl(FGC.length-1)+rows.length}]),"Chuzhie_vydacha_"+tday()+".xlsx")}
 async function fgCopy(){const R=await fgCleanRows();const t=[FGC].concat(R.map(r=>r.map(v=>typeof v==="number"?String(v).replace(".",","):String(v).replace(/[\t\n]+/g," ")))).map(r=>r.join("\t")).join("\n");
   try{await navigator.clipboard.writeText(t);toast(`📋 Скопировано строк: ${R.length} — вставьте в Excel или сообщение`,"ok")}
   catch(_){modal(`<h3>📋 Скопируйте</h3><textarea id="fgct2" rows="10" style="width:100%;font-family:monospace;font-size:12px">${esc(t)}</textarea>`,mb=>{const x=$("#fgct2",mb);x.focus();x.select()})}}
 async function fgExcel(){const L=await all("foreign_issues",fgFilter(),"date,created");if(!L.length)throw new Error("Нечего выгружать — журнал по этому фильтру пуст.");
   // 1.9.92: оба наименования из позиции заявки (проектное и в 1С)
   const ids=[...new Set(L.map(x=>x.item).filter(Boolean))];let IT={};for(let i=0;i<ids.length;i+=40){try{(await all("request_items",ids.slice(i,i+40).map(id=>`id="${id}"`).join("||"),"sort")).forEach(it=>IT[it.id]=it)}catch(_){}}
-  const H=["Дата","Кладовщик","№ заявки","Объект","Получатель","Поз.","Материал","Проектное наименование","Наименование в 1С (склад)","Ед.","Заказано","Выдано (эта запись)","Выдано всего","Остаток","Больше заявки","Фото груза","Фото заявки","Примечание","Внёс","Записано"];
+  const H=["Дата","Кладовщик","№ заявки","Объект","Получатель","Поз.","Материал","Проектное наименование","Наименование в 1С (склад)","Ед.","Заказано","Выдано (эта запись)","Откуда","Выдано всего","Остаток","Больше заявки","Фото груза","Фото заявки","Примечание","Внёс","Записано"];
   const per=[FG.from?"с "+dmy(FG.from):"",FG.to?"по "+dmy(FG.to):""].filter(Boolean).join(" ")||"всё время";
   const r1=[[{v:"ВЫДАЧА ПО ЧУЖИМ ЗАЯВКАМ",s:XS.title}],[{v:"Период: "+per+(FG.keeper?" · кладовщик: "+FG.keeper:"")+(FG.q?" · поиск: "+FG.q:"")+" · выгружено "+new Date().toLocaleString("ru-RU"),s:XS.sub}],[],{h:32,c:H.map(h=>({v:h,s:XS.head}))}];
   L.forEach(x=>{const ord=num(x.ordered),aft=num(x.issued_after),ov=aft>ord+1e-9?Math.round((aft-ord)*1000)/1000:0,left=aft<ord?Math.round((ord-aft)*1000)/1000:0;
     r1.push([{v:dmy(x.date),s:XS.txt},{v:x.keeper,s:XS.txt},{v:x.number,s:XS.txt},{v:x.object,s:XS.txt},{v:x.recipient,s:XS.txt},{v:num(x.pos),s:XS.num},{v:x.material,s:XS.txt},{v:(IT[x.item]||{}).project_name||"",s:XS.txt},{v:(IT[x.item]||{}).name1c||"",s:XS.txt},{v:x.unit,s:XS.txt},
-      {v:ord,s:XS.lock},{v:num(x.qty),s:XS.num},{v:aft,s:ov?XS.over:left?XS.part:XS.full},{v:left,s:left?XS.part:XS.full},{v:ov||"",s:ov?XS.sO:XS.txt},{v:num(x.ph_cargo)||"",s:XS.num},{v:num(x.ph_doc)||"",s:XS.num},{v:x.note,s:XS.txt},{v:x.by_name,s:XS.txt},{v:xDate(x.created),s:XS.dt}])});
+      {v:ord,s:XS.lock},{v:num(x.qty),s:XS.num},{v:x.source||"",s:XS.txt},{v:aft,s:ov?XS.over:left?XS.part:XS.full},{v:left,s:left?XS.part:XS.full},{v:ov||"",s:ov?XS.sO:XS.txt},{v:num(x.ph_cargo)||"",s:XS.num},{v:num(x.ph_doc)||"",s:XS.num},{v:x.note,s:XS.txt},{v:x.by_name,s:XS.txt},{v:xDate(x.created),s:XS.dt}])});
   const K={};L.forEach(x=>{const k=x.keeper||"— не указан";const o=K[k]=K[k]||{req:new Set(),n:0,last:""};o.req.add(x.request);o.n++;if(x.date>o.last)o.last=x.date});
   const r2=[[{v:"ПО КЛАДОВЩИКАМ",s:XS.title}],[{v:"Период: "+per,s:XS.sub}],[],{h:28,c:["Кладовщик","Заявок","Строк выдачи","Последняя выдача"].map(h=>({v:h,s:XS.head}))}]
     .concat(Object.keys(K).sort((a,b)=>K[b].n-K[a].n).map(k=>[{v:k,s:XS.txt},{v:K[k].req.size,s:XS.num},{v:K[k].n,s:XS.num},{v:dmy(K[k].last),s:XS.txt}]));
   const cl=n=>{let x="";n++;while(n>0){const m=(n-1)%26;x=String.fromCharCode(65+m)+x;n=Math.floor((n-1)/26)}return x};
-  saveBlob(xlsxBlob([{name:"Выдача",cols:[16,22,14,24,22,6,40,36,36,8,11,13,12,11,12,10,10,24,20,16],rows:r1,freeze:4,merges:["A1:T1","A2:T2"],filter:"A4:"+cl(H.length-1)+r1.length},
+  saveBlob(xlsxBlob([{name:"Выдача",cols:[16,22,14,24,22,6,40,36,36,8,11,13,14,12,11,12,10,10,24,20,16],rows:r1,freeze:4,merges:["A1:U1","A2:U2"],filter:"A4:"+cl(H.length-1)+r1.length},
     {name:"По кладовщикам",cols:[28,10,14,18],rows:r2,freeze:4,merges:["A1:D1"]}]),"Chuzhie_zayavki_"+tday()+".xlsx")}
 </script>
 </body>
