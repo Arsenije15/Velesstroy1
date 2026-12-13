@@ -93,8 +93,8 @@ if os.environ.get("NOUI") != "1":
         br = p.chromium.launch(); ctx = br.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
         pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("dialog", lambda d: d.accept())
         pg.goto(B + "/"); pg.fill("#li", "c110kl"); pg.fill("#lp", "Passw0rd1234"); pg.click("#lb"); pg.wait_for_timeout(3000)
-        ok("💬 в верхней полосе", pg.query_selector("#chab") is not None)
-        pg.click("#chab"); pg.wait_for_timeout(2500)
+        ok("💬 «Чат склада» в меню разделов", pg.query_selector("a[href='#/chat']") is not None)
+        pg.goto(B + "/#/chat"); pg.wait_for_timeout(2500)
         ok("Экран «💬 Чат склада» (chat.js), «сразу разнести» включено", pg.query_selector("#cht") is not None and pg.is_checked("#chap"))
         T5 = f"[13.12.2026, 14:00] Вася{S}: {NA} 2 3 ПЛ 8\n[13.12.2026, 14:05] Вася{S}: надо проверить кран Т{S}"
         pg.fill("#cht", T5); pg.wait_for_timeout(2000); t = pg.inner_text("#chpv")
