@@ -62,6 +62,8 @@ with sync_playwright() as p:
     pg.on("request", lambda r: sent.append(r.url) if r.method != "GET" else None)
     pg.goto(B + "/sverka.html"); pg.wait_for_timeout(800)
     ok("Страница /sverka.html открывается без входа", pg.query_selector("#go") is not None and "Сверка УПД" in pg.title())
+    ok("«Не считать материалы» по умолчанию: цемент, портландцемент, песок, бетон", pg.input_value("#ex") == "цемент, портландцемент, песок, бетон")
+    pg.fill("#ex", "")
     pg.set_input_files("#ecof", vk); pg.set_input_files("#vkf", eco)   # перепутаны местами
     pg.uncheck("#pr"); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=120000)
     ok("Готово; файлы перепутаны — программа сама поменяла местами", "Готово" in pg.inner_text("#st") and "ECO_test" in pg.inner_text("#econ"), pg.inner_text("#st"))
@@ -76,6 +78,10 @@ with sync_playwright() as p:
     ok("«Только проектные» убирает Комус", "40677845" not in pg.evaluate("ST.R.noVk.map(e=>e.no)"))
     pg.fill("#df", "2024-01-01"); pg.dispatch_event("#df", "change"); pg.wait_for_timeout(500)
     ok("Период с 01.01.2024 убирает Щ-77 (2023)", "Щ-77" not in pg.evaluate("ST.R.noVk.map(e=>e.no)"))
+    pg.fill("#ex", "цемент, бетон"); pg.dispatch_event("#ex", "change"); pg.wait_for_timeout(500)
+    R3 = pg.evaluate("({noVk:ST.R.noVk.map(e=>e.no),skipped:ST.R.skipped,eco:ST.R.eco.length})")
+    ok("«Не считать: цемент, бетон» — убраны 00ЦБ-ПР6308 (цемент) и 14521 (бетон)", "00ЦБ-ПР6308" not in R3["noVk"] and R3["skipped"] >= 3, R3)
+    pg.fill("#ex", ""); pg.dispatch_event("#ex", "change"); pg.wait_for_timeout(300)
     with pg.expect_download() as d: pg.click("#xl")
     z = zipfile.ZipFile(d.value.path()); xs = {n: z.read(n).decode() for n in z.namelist() if n.endswith(".xml")}
     allx = "".join(xs.values())

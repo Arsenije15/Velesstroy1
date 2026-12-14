@@ -23,6 +23,7 @@ input[type=date]{font:inherit;padding:6px;border:1px solid #c5ccd6;border-radius
 </div>
 <div class="row"><label class="mut">Дата УПД с <input type="date" id="df"></label><label class="mut">по <input type="date" id="dt"></label>
  <label class="mut"><input type="checkbox" id="pr" checked> ЕСО: только проектные поставки <span class="mut">(непроектные — канцелярия, СИЗ, мебель — во входной контроль обычно не идут; снимите галочку, чтобы видеть всё)</span></label></div>
+<div class="row"><label class="mut" style="flex:1;min-width:280px">Не считать материалы (через запятую): <input id="ex" value="цемент, портландцемент, песок, бетон" style="width:100%;font:inherit;padding:6px;border:1px solid #c5ccd6;border-radius:8px;margin-top:3px"></label></div>
 <div class="row"><button class="big" id="go">🔍 Сравнить</button><span class="mut">Большой файл (20 МБ) — до минуты.</span></div><div id="st"></div></div>
 <div id="res"></div>
 <div class="mut" style="margin:24px 0 8px">Как сравнивается: по номеру УПД / ТОРГ-12 (в ЕСО — колонка «№ (УПД/ ТОРГ-12)», во входном контроле — «№ М-15»). Пробелы, «№», знаки «-», «_», «/», русские и латинские буквы-двойники не мешают. Совпало = тот же номер и дата ±10 дней или тот же поставщик. Короткие номера («230», «68») бывают у разных поставщиков — это разные документы, в «Заметке» видно, что во ВК есть такой номер у другого поставщика. «/1», «/2» в конце номера — часть того же УПД. Номер отличается на 1–2 знака (АГАП… и АГAG…, 14251 и 14521, СММ-ЛРГ… и СМ-ЛРГ…) при том же поставщике (±15 дней) или той же дате — отдельный список «Похоже на опечатку».</div>
@@ -238,10 +239,14 @@ function dl1(a, b) {   /* расстояние Дамерау-Левенштей
   return D[n][m];
 }
 const baseOf = (raw, n) => { const m = String(raw || "").match(/^(.*\S)\s*\/\s*\d{1,2}$/); return m ? norm(m[1]) : n; };   /* «СММ-ЛРГ009165/1» → «СММ-ЛРГ009165» (часть / исправление того же УПД) */
+/* «не считать материалы»: первое слово названия начинается с одного из слов списка (цемент, песок, бетон; «газобетон» и «добавка для бетона» остаются) */
+const exList = (t) => String(t || "").toLowerCase().replace(/ё/g, "е").split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+function exHit(name, L) { if (!L || !L.length) return false; const w = (String(name || "").toLowerCase().replace(/ё/g, "е").match(/[a-zа-я0-9]+/) || [""])[0]; return !!w && L.some((x) => w.startsWith(x)); }
 function compare(E, V, opt) {
   const inP = (d) => !d || ((!opt.from || d >= opt.from) && (!opt.to || d <= opt.to));
   const seen = new Set(), eco = [];
-  E.rows.forEach((e) => { if (!inP(e.date) || (opt.proj && !/^проектн/i.test(e.vp))) return; const k = e.n + "|" + (e.date ? +e.date : "") + "|" + supKey(e.sup).join(" "); if (seen.has(k)) return; seen.add(k); eco.push(e); });
+  let skipped = 0;
+  E.rows.forEach((e) => { if (!inP(e.date) || (opt.proj && !/^проектн/i.test(e.vp))) return; if (exHit(e.kr, opt.ex)) { skipped++; return; } const k = e.n + "|" + (e.date ? +e.date : "") + "|" + supKey(e.sup).join(" "); if (seen.has(k)) return; seen.add(k); eco.push(e); });
   const byV = new Map(); V.docs.forEach((v) => { if (!byV.has(v.n)) byV.set(v.n, []); byV.get(v.n).push(v); });
   const bases = (e) => { const b = baseOf(e.no, e.n); return b !== e.n ? [e.n, b] : [e.n]; };
   const cands = (e) => { const r = []; bases(e).forEach((k) => (byV.get(k) || []).forEach((v) => { if (r.indexOf(v) < 0) r.push(v); })); V.docs.length; return r; };
@@ -255,7 +260,7 @@ function compare(E, V, opt) {
     e.note = C.length ? "во ВК есть № " + C[0].no + " — другой поставщик/дата: " + C.slice(0, 3).map((v) => (v.sup || "?") + " " + v.dates.slice(0, 2).map(dmy).join(",")).join("; ") : "";
     noVk.push(e);
   });
-  const vk = V.docs.filter((v) => !v.dates.length || v.dates.some(inP));
+  const vk = V.docs.filter((v) => (!v.dates.length || v.dates.some(inP)) && !(v.mats.length && v.mats.every((m) => exHit(m, opt.ex))));
   let noEco = vk.filter((v) => !hit.has(v));
   /* опечатки: номер отличается на 1–2 знака (лишняя/пропущенная/другая буква, переставлены соседние, «/1» в конце), тот же поставщик ±15 дней или дата ±1 день */
   const typo = [], usedV = new Set(), usedE = new Set(), byDay = new Map();
@@ -279,7 +284,7 @@ function compare(E, V, opt) {
     if (vBase.has(p.v) && vBase.get(p.v) !== p.eb) return;   /* один документ ВК — только для частей одного УПД («…/1», «…/2») */
     vBase.set(p.v, p.eb); usedV.add(p.v); usedE.add(p.e); typo.push({ e: p.e, v: p.v });
   });
-  return { eco, vk, ok, noVk: noVk.filter((e) => !usedE.has(e)), noEco: noEco.filter((v) => !usedV.has(v)), typo };
+  return { skipped, eco, vk, ok, noVk: noVk.filter((e) => !usedE.has(e)), noEco: noEco.filter((v) => !usedV.has(v)), typo };
 }
 // ---------- экран ----------
 const ST = { eco: null, vk: null, E: null, V: null, R: null };
@@ -301,11 +306,11 @@ async function run() {
   ST.V = await readVk(B, say); B = null;
   rerun(); say("Готово за " + Math.round((Date.now() - t0) / 1000) + " с. Файлы никуда не отправлялись.");
 }
-function opts() { return { from: toDate($("#df").value), to: toDate($("#dt").value), proj: $("#pr").checked }; }
+function opts() { const ex = exList($("#ex").value); try { localStorage.setItem("vs_sverka_ex", $("#ex").value); } catch (_) {} return { from: toDate($("#df").value), to: toDate($("#dt").value), proj: $("#pr").checked, ex }; }
 function rerun() {
   if (!ST.E || !ST.V) return; const R = ST.R = compare(ST.E, ST.V, opts());
   const tb = (rows, H, f, cls) => `<div class="tw"><table><tr>${H.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.slice(0, 300).map((r) => `<tr class="${cls || ""}">${f(r).map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</table>${rows.length > 300 ? `<div class="mut">Показано 300 из ${rows.length} — все строки в Excel.</div>` : ""}</div>`;
-  $("#res").innerHTML = `<div class="cards"><div class="c"><b>${R.eco.length}</b>УПД в ЕСО<br><small>листы: ${esc(ST.E.sheets.join(", "))}</small></div><div class="c"><b>${R.vk.length}</b>УПД во входном контроле<br><small>строк материалов: ${ST.V.rows}</small></div>
+  $("#res").innerHTML = `<div class="cards"><div class="c"><b>${R.eco.length}</b>УПД в ЕСО<br><small>листы: ${esc(ST.E.sheets.join(", "))}${R.skipped ? ` · не считаю (${esc(opts().ex.join(", "))}): ${R.skipped}` : ""}</small></div><div class="c"><b>${R.vk.length}</b>УПД во входном контроле<br><small>строк материалов: ${ST.V.rows}</small></div>
     <div class="c g"><b>${R.ok}</b>совпало</div><div class="c r"><b>${R.noVk.length}</b>есть в ЕСО — нет во входном контроле</div><div class="c y"><b>${R.noEco.length}</b>есть во входном контроле — нет в ЕСО</div>${R.typo.length ? `<div class="c o"><b>${R.typo.length}</b>похоже на опечатку: номер отличается на 1–2 знака</div>` : ""}</div>
    <div class="row"><button class="big" id="xl">📊 Скачать Excel</button></div>
    <h3>🔴 Есть в ЕСО — нет во входном контроле (${R.noVk.length})</h3>${tb(R.noVk, ["№ УПД", "Дата", "Вид", "Поставщик", "Краткое наименование", "Вид поставки", "Сумма", "Заметка"], (e) => [e.no, dmy(e.date), e.vid, e.sup, e.kr, e.vp, isFinite(+e.sum) && e.sum !== "" ? (+e.sum).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) : e.sum, e.note])}
@@ -315,7 +320,7 @@ function rerun() {
   $("#xl").onclick = () => xl();
 }
 function xl() {
-  const R = ST.R, o = opts(), per = (o.from || o.to ? "период " + (o.from ? dmy(o.from) : "…") + " — " + (o.to ? dmy(o.to) : "…") : "весь период") + (o.proj ? ", ЕСО: только проектные" : "");
+  const R = ST.R, o = opts(), per = (o.from || o.to ? "период " + (o.from ? dmy(o.from) : "…") + " — " + (o.to ? dmy(o.to) : "…") : "весь период") + (o.proj ? ", ЕСО: только проектные" : "") + (o.ex.length ? ", без: " + o.ex.join(", ") : "");
   const head = (t, H, n) => [[{ v: t, s: XS.title }], [{ v: "Сверка от " + new Date().toLocaleString("ru-RU") + " · " + per + " · строк: " + n, s: XS.sub }], [], { h: 30, c: H.map((h) => ({ v: h, s: XS.head })) }];
   const num = (x) => { const s = String(x == null ? "" : x).replace(",", "."); return /^-?\d+(\.\d+)?$/.test(s) ? +s : x; };
   const H1 = ["№ УПД", "Дата", "Вид", "Поставщик", "Краткое наименование", "Вид поставки", "Сумма", "Дата занесения", "Лист ЕСО", "Строка", "Заметка"];
@@ -338,7 +343,8 @@ function xl() {
 window.addEventListener("DOMContentLoaded", () => {
   zone("eco"); zone("vk");
   $("#go").onclick = async () => { const b = $("#go"); b.disabled = true; try { await run(); } catch (e) { say("❌ " + e.message); } finally { b.disabled = false; } };
-  ["#df", "#dt", "#pr"].forEach((s) => $(s).onchange = () => { try { rerun(); } catch (e) { say("❌ " + e.message); } });
+  try { const v = localStorage.getItem("vs_sverka_ex"); if (v != null) $("#ex").value = v; } catch (_) {}
+  ["#df", "#dt", "#pr", "#ex"].forEach((s) => $(s).onchange = () => { try { rerun(); } catch (e) { say("❌ " + e.message); } });
 });
 
 </script></body></html>
