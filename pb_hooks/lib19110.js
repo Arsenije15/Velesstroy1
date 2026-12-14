@@ -109,7 +109,7 @@ function makePass(app, auth, L, ps) {
       const f = L61.findRequest(app, ps.nos[0]); if (f.many) return { err: "по № " + ps.nos[0] + " несколько заявок — сделайте пропуск в программе" };
       const n = app.findRecordsByFilter("request_items", "request = {:r}", "", 0, 0, { r: f.r.id }).length; for (let k = 1; k <= n; k++) if (ps.ex.indexOf(k) < 0) pos.push(k);
     }
-    const r = L61.passDraft(app, auth, L, { nos: ps.nos, pos: ps.nos.length === 1 ? pos : [] });
+    const r = L61.passDraft(app, auth, L, { nos: ps.nos, pos: ps.nos.length === 1 ? pos : [], printWait: true, src: "chat" });
     if (r.many) return { err: "по № " + r.no + " несколько заявок — сделайте пропуск в программе" };
     return { pass: r.pass.id, title: r.pass.title, rows: (r.pass.rows || []).length, existed: !!r.existed };
   } catch (err) { return { err: "заявка не найдена или ошибка: " + String(err && err.message || err).slice(0, 150) }; }

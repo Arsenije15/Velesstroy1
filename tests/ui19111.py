@@ -45,6 +45,7 @@ P1 = get("passes", f"id = '{(m1.get('result') or {}).get('pass', '-')}'")
 ok("Ukrštanje 🎫: черновик пропуска по заявке, 2 строки, «draft»", m1.get("status") == "done" and P1 and P1[0]["status"] == "draft" and len(P1[0]["rows"]) == 2 and N1 in P1[0]["request_nos"], (m1, P1))
 P2 = get("passes", f"id = '{(m2.get('result') or {}).get('pass', '-')}'")
 ok("Две заявки — один пропуск, 6 строк", P2 and len(P2[0]["rows"]) == 6 and N2 in P2[0]["request_nos"], P2)
+ok("1.9.112: пропуск из чата ждёт печати на компьютере («🖨 Ждёт печати», src=chat)", P1 and P1[0]["print_wait"] and P1[0]["src"] == "chat" and P2[0]["print_wait"], (P1 and (P1[0]["print_wait"], P1[0]["src"])))
 ok("Нет заявки — не сделан, причина в сообщении", m3.get("status") == "" and "err" in (m3.get("result") or {}), m3)
 ok("«🎫 Сделать пропуск» позже — понятная ошибка", api("POST", "/api/vs/chat/apply", {"id": m3.get("id", "")}, KL).get("_err") == 400)
 T2 = f"[14.12.2026, 08:10] Арса{S}: пропуск {N2} без 3"

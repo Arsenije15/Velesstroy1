@@ -110,12 +110,15 @@ function passDraft(app, auth, L, b) {
   const numbers = uniq.map((r) => r.getString("number"));
   let p = null, replaced = false, ex = [];
   if (uniq.length === 1) ex = app.findRecordsByFilter("passes", "request = {:r} && status = 'draft' && (request_nos = '' || request_nos = {:n})", "-created", 1, 0, { r: uniq[0].id, n: numbers[0] });
-  if (ex.length) { p = ex[0]; if (pos.length) { p.set("rows", rowsAll); replaced = true; app.save(p); } }
+  if (ex.length) { p = ex[0]; if (pos.length) { p.set("rows", rowsAll); replaced = true; }
+    if (b.printWait && !p.getString("printed_at")) { p.set("print_wait", true); if (!p.getString("src")) p.set("src", String(b.src || "")); }   /* 1.9.112: с телефона (чат) — ждёт печати на компьютере */
+    if (replaced || b.printWait) app.save(p); }
   else {
     p = new Record(app.findCollectionByNameOrId("passes"));
     p.set("title", passTitle(numbers)); p.set("org", ORG); p.set("no", numbers.join(", ")); p.set("request", uniq[0].id); p.set("requests", uniq.map((r) => r.id)); p.set("request_nos", numbers.join(", "));
     p.set("date", L.todayLocal()); p.set("vehicle", veh); p.set("rows", rowsAll); p.set("head", head); p.set("mol", mol || ORG); p.set("resp", resp); p.set("status", "draft");
     p.set("by_name", L.userName(auth)); p.set("created_by", auth.isSuperuser && auth.isSuperuser() ? "" : auth.id);
+    if (b.printWait) { p.set("print_wait", true); p.set("src", String(b.src || "")); }   /* 1.9.112: «🖨 Ждёт печати» на компьютере */
     app.save(p);
     L.log(app, auth, "pass_draft", "passes", p.id, "Пропуск (черновик): " + p.getString("title") + (pos.length ? ", позиции " + pos.join(", ") : ", все позиции"), {});
   }
