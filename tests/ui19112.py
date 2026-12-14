@@ -63,7 +63,7 @@ with sync_playwright() as p:
     pg.on("request", lambda r: sent.append(r.url) if r.method != "GET" else None)
     pg.goto(B + "/sverka.html"); pg.wait_for_timeout(800)
     ok("Страница /sverka.html открывается без входа", pg.query_selector("#go") is not None and "Сверка УПД" in pg.title())
-    ok("По умолчанию: «Не считать материалы» цемент, портландцемент, песок, бетон; спецификации «РБУ»", pg.input_value("#ex") == "цемент, портландцемент, песок, бетон" and pg.input_value("#exs") == "РБУ")
+    ok("По умолчанию (1.9.113): «Не считать материалы» пусто, «только проектные» снято; спецификации «РБУ»", pg.input_value("#ex") == "" and not pg.is_checked("#pr") and pg.input_value("#exs") == "РБУ")
     pg.fill("#ex", ""); pg.fill("#exs", "")
     pg.set_input_files("#ecof", vk); pg.set_input_files("#vkf", eco)   # перепутаны местами
     pg.uncheck("#pr"); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=120000)

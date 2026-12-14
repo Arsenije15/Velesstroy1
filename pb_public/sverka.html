@@ -15,17 +15,18 @@ input[type=date]{font:inherit;padding:6px;border:1px solid #c5ccd6;border-radius
 .c.g{border-color:#22a35a;background:#effaf3}.c.r{border-color:#e14b4b;background:#fdf0f0}.c.y{border-color:#d9a400;background:#fff8e0}.c.o{border-color:#e98a2b;background:#fff3e6}
 .tw{overflow:auto;max-height:480px;background:#fff;border:1px solid #dde1e7;border-radius:10px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:5px 7px;border-bottom:1px solid #eceff3;text-align:left;vertical-align:top}th{background:#1c2430;color:#fff;position:sticky;top:0}
 </style></head><body><main>
-<h1>📊 Сверка УПД: ЕСО ↔ Входной контроль</h1>
+<h1>📊 Сверка УПД: ЕСО ↔ Входной контроль ↔ 1С</h1>
 <div class="mut">🔒 Файлы <b>не отправляются</b> никуда — всё считается здесь, на вашем компьютере. Можно работать даже без интернета, если эта страница сохранена.</div>
 <div class="box"><div class="zs">
  <div class="z" id="ecoz"><b>1. ЕСО — Поступления ТМЦ</b><span class="mut">нажмите или перетащите файл (.xlsx)</span><div id="econ" class="mut" style="margin-top:6px">не выбран</div><input type="file" id="ecof" accept=".xlsx,.xlsm" hidden></div>
  <div class="z" id="vkz"><b>2. Входной контроль</b><span class="mut">нажмите или перетащите файл (.xlsm / .xlsx)</span><div id="vkn" class="mut" style="margin-top:6px">не выбран</div><input type="file" id="vkf" accept=".xlsx,.xlsm" hidden></div>
+ <div class="z" id="c1z"><b>3. 1С — выгрузка УПД</b><span class="mut">необязательно · колонки «Номер вход. документа», «Контрагент», «Пройден ВК»</span><div id="c1n" class="mut" style="margin-top:6px">не выбран</div><input type="file" id="c1f" accept=".xlsx,.xlsm" hidden></div>
 </div>
 <div class="row"><label class="mut">Дата УПД с <input type="date" id="df"></label><label class="mut">по <input type="date" id="dt"></label>
- <label class="mut"><input type="checkbox" id="pr" checked> ЕСО: только проектные поставки <span class="mut">(непроектные — канцелярия, СИЗ, мебель — во входной контроль обычно не идут; снимите галочку, чтобы видеть всё)</span></label></div>
-<div class="row"><label class="mut" style="flex:1;min-width:280px">Не считать материалы (через запятую): <input id="ex" value="цемент, портландцемент, песок, бетон" style="width:100%;font:inherit;padding:6px;border:1px solid #c5ccd6;border-radius:8px;margin-top:3px"></label>
+ <label class="mut"><input type="checkbox" id="pr"> ЕСО: только проектные поставки <span class="mut">(непроектные — канцелярия, СИЗ, мебель — во входной контроль обычно не идут; снимите галочку, чтобы видеть всё)</span></label></div>
+<div class="row"><label class="mut" style="flex:1;min-width:280px">Не считать материалы (через запятую): <input id="ex" value="" style="width:100%;font:inherit;padding:6px;border:1px solid #c5ccd6;border-radius:8px;margin-top:3px"></label>
  <label class="mut" style="min-width:220px">Не считать спецификации, где есть: <input id="exs" value="РБУ" style="width:100%;font:inherit;padding:6px;border:1px solid #c5ccd6;border-radius:8px;margin-top:3px"></label></div>
-<div class="row"><button class="big" id="go">🔍 Сравнить</button><span class="mut">Большой файл (20 МБ) — до минуты.</span></div><div id="st"></div></div>
+<div class="row"><button class="big" id="go">🔍 Сравнить</button><span class="mut">Нужен входной контроль + ЕСО и/или 1С. Файлы можно класть в любое окошко — программа сама поймёт, где какой. Большой файл (20 МБ) — до минуты.</span></div><div id="st"></div></div>
 <div id="res"></div>
 <div class="mut" style="margin:24px 0 8px">Как сравнивается: по номеру УПД / ТОРГ-12 (в ЕСО — колонка «№ (УПД/ ТОРГ-12)», во входном контроле — «№ М-15»). Пробелы, «№», знаки «-», «_», «/», русские и латинские буквы-двойники не мешают. Совпало = тот же номер и дата ±10 дней или тот же поставщик. Короткие номера («230», «68») бывают у разных поставщиков — это разные документы, в «Заметке» видно, что во ВК есть такой номер у другого поставщика. «/1», «/2» в конце номера — часть того же УПД. Номер отличается на 1–2 знака (АГАП… и АГAG…, 14251 и 14521, СММ-ЛРГ… и СМ-ЛРГ…) при том же поставщике (±15 дней) или той же дате — отдельный список «Похоже на опечатку».</div>
 </main>
@@ -290,40 +291,89 @@ function compare(E, V, opt) {
   return { skipped, eco, vk, ok, noVk: noVk.filter((e) => !usedE.has(e)), noEco: noEco.filter((v) => !usedV.has(v)), typo };
 }
 // ---------- экран ----------
-const ST = { eco: null, vk: null, E: null, V: null, R: null };
+const ST = { eco: null, vk: null, c1: null, E: null, V: null, C: null, R: null, R1: null };
 function say(t) { $("#st").textContent = t; }
 function setFile(which, f) { ST[which] = f; $("#" + which + "n").textContent = f ? "📄 " + f.name + " (" + (f.size / 1048576).toFixed(1) + " МБ)" : "не выбран"; $("#" + which + "z").classList.toggle("ok", !!f); }
 function zone(which) {
   const z = $("#" + which + "z"), inp = $("#" + which + "f");
   z.onclick = () => inp.click(); inp.onchange = () => { if (inp.files[0]) setFile(which, inp.files[0]); inp.value = ""; };
   z.ondragover = (e) => { e.preventDefault(); z.classList.add("hov"); }; z.ondragleave = () => z.classList.remove("hov");
-  z.ondrop = (e) => { e.preventDefault(); z.classList.remove("hov"); const fs = [...e.dataTransfer.files]; if (fs.length === 2) { setFile("eco", fs[0]); setFile("vk", fs[1]); } else if (fs[0]) setFile(which, fs[0]); };
+  z.ondrop = (e) => { e.preventDefault(); z.classList.remove("hov"); const fs = [...e.dataTransfer.files]; if (fs.length >= 2) { ["eco", "vk", "c1"].forEach((w, i) => { if (fs[i]) setFile(w, fs[i]); }); } else if (fs[0]) setFile(which, fs[0]); };
+}
+function is1c(H) { return !!findCol(H, /^номер вход/) && !!findCol(H, /^контрагент/); }
+async function read1c(book, say) {
+  const sh = book.sheets[0]; const H = await headOf(book, sh);
+  const f = (re) => findCol(H, re), hN = f(/^номер вход/), hr = hN ? hN.row : 1, col = (re) => { const x = f(re); return x ? x.col : -1; };
+  const cN = hN.col, cD = col(/^дата вход/), cS = col(/^контрагент/), cP = col(/^приложение к договору/), cPr = col(/^проектная/), cVk = col(/^пройден вк/), cSum = col(/^сумма$/), cR = col(/^ответствен/);
+  const C = []; say("Читаю 1С…");
+  await eachRow(book, sh, (rn, c) => { if (rn <= hr) return; const v = c[cN]; if (v == null || String(v).trim() === "") return;
+    const sp = String(c[cP] || ""); const m = sp.match(/№\s*([^\s]+(?:\s*-\s*[^\s]+)?)/);
+    C.push({ sheet: "1С", row: rn, no: String(v).trim(), n: norm(v), date: toDate(String(c[cD] == null ? "" : c[cD]).slice(0, 10)), sup: String(c[cS] || "").trim(), vid: "", sum: c[cSum],
+      vp: /^да/i.test(String(c[cPr] || "").trim()) ? "Проектная" : "Не проектная", spec: m ? m[1] : sp, specFull: sp, vk1c: String(c[cVk] == null ? "" : c[cVk]).trim(), resp: String(c[cR] || "").trim(), kr: "" }); });
+  return { rows: C, sheets: ["1С"] };
 }
 async function run() {
-  if (!ST.eco || !ST.vk) throw new Error("Выберите оба файла: ЕСО и Входной контроль.");
-  const t0 = Date.now(); $("#res").innerHTML = "";
-  let A = await openBook(ST.eco, say), B = await openBook(ST.vk, say);
-  if (!isEco(A) && isEco(B)) { [A, B] = [B, A]; const f = ST.eco; setFile("eco", ST.vk); setFile("vk", f); }   /* перепутали местами — сами поменяем */
-  if (!isEco(A)) throw new Error("В файле «" + A.file.name + "» нет листов «Приход…» — это не ЕСО.");
-  ST.E = await readEco(A, say); A = null;
-  ST.V = await readVk(B, say); B = null;
+  const fs = [ST.eco, ST.vk, ST.c1].filter(Boolean);
+  if (fs.length < 2) throw new Error("Нужно минимум два файла: входной контроль и ЕСО (и/или 1С).");
+  const t0 = Date.now(); $("#res").innerHTML = ""; ST.E = ST.V = ST.C = null;
+  let eB = null, vB = null, cB = null;
+  for (const f of fs) { const b = await openBook(f, say); if (isEco(b)) { eB = b; continue; } const H = await headOf(b, b.sheets[0]); if (is1c(H)) cB = b; else vB = b; }
+  if (!vB) throw new Error("Не нашёл входной контроль (лист с колонкой «№ М-15») — проверьте файлы.");
+  if (!eB && !cB) throw new Error("Кроме входного контроля нужен ЕСО или 1С.");
+  if (eB) setFile("eco", eB.file); else setFile("eco", null); setFile("vk", vB.file); if (cB) setFile("c1", cB.file); else setFile("c1", null);   /* перепутали окошки — сами разложим */
+  if (eB) { ST.E = await readEco(eB, say); eB = null; }
+  ST.V = await readVk(vB, say); vB = null;
+  if (cB) { ST.C = await read1c(cB, say); cB = null; }
   rerun(); say("Готово за " + Math.round((Date.now() - t0) / 1000) + " с. Файлы никуда не отправлялись.");
 }
-function opts() { const ex = exList($("#ex").value), exs = exList($("#exs").value); try { localStorage.setItem("vs_sverka_ex", $("#ex").value); localStorage.setItem("vs_sverka_exs", $("#exs").value); } catch (_) {} return { from: toDate($("#df").value), to: toDate($("#dt").value), proj: $("#pr").checked, ex, exs }; }
+function opts() { const ex = exList($("#ex").value), exs = exList($("#exs").value); try { localStorage.setItem("vs_sverka_ex2", $("#ex").value); localStorage.setItem("vs_sverka_exs", $("#exs").value); } catch (_) {} return { from: toDate($("#df").value), to: toDate($("#dt").value), proj: $("#pr").checked, ex, exs }; }
 function rerun() {
-  if (!ST.E || !ST.V) return; const R = ST.R = compare(ST.E, ST.V, opts());
-  const tb = (rows, H, f, cls) => `<div class="tw"><table><tr>${H.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.slice(0, 300).map((r) => `<tr class="${cls || ""}">${f(r).map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</table>${rows.length > 300 ? `<div class="mut">Показано 300 из ${rows.length} — все строки в Excel.</div>` : ""}</div>`;
-  $("#res").innerHTML = `<div class="cards"><div class="c"><b>${R.eco.length}</b>УПД в ЕСО<br><small>листы: ${esc(ST.E.sheets.join(", "))}${R.skipped ? ` · не считаю (${esc(opts().ex.concat(opts().exs.map((x) => "спец. " + x.toUpperCase())).join(", "))}): ${R.skipped}` : ""}</small></div><div class="c"><b>${R.vk.length}</b>УПД во входном контроле<br><small>строк материалов: ${ST.V.rows}</small></div>
+  if (!ST.V || (!ST.E && !ST.C)) return; ST.R = ST.R1 = null; let html = "";
+  if (ST.E) html += rerunEco();
+  if (ST.C) html += rerun1c();
+  $("#res").innerHTML = html + `<div class="row"><button class="big" id="xl">📊 Скачать Excel</button></div>`;
+  $("#xl").onclick = () => xl();
+}
+const tb = (rows, H, f, cls) => `<div class="tw"><table><tr>${H.map((h) => `<th>${h}</th>`).join("")}</tr>${rows.slice(0, 300).map((r) => `<tr class="${cls || ""}">${f(r).map((x) => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</table>${rows.length > 300 ? `<div class="mut">Показано 300 из ${rows.length} — все строки в Excel.</div>` : ""}</div>`;
+function calc1c() {
+  const o = opts(), C = ST.C.rows, V = ST.V, R = compare(ST.C, V, Object.assign({}, o, { proj: false }));
+  const okSpec = (x) => !specHit(x.spec, o.exs) && !exHit(x.kr, o.ex);
+  const inP = (d) => !d || ((!o.from || d >= o.from) && (!o.to || d <= o.to));
+  const sameD = (a, b) => (a.date && b.date ? days(a.date, b.date) <= 10 : true) || supAlike(a.sup, b.sup);
+  const hitV = new Map(); V.docs.forEach((v) => { if (!hitV.has(v.n)) hitV.set(v.n, []); hitV.get(v.n).push(v); });
+  const noVkYes = R.noVk.filter((c) => /^да/i.test(c.vk1c));
+  const inVkNo = R.eco.filter((c) => /^нет/i.test(c.vk1c) && (hitV.get(c.n) || []).some((v) => (c.date && v.dates.length ? v.dates.some((d) => days(d, c.date) <= 10) : true) || supAlike(c.sup, v.sup)));
+  let cNoE = [], eNoC = [];
+  if (ST.E) {
+    const E2 = ST.E.rows.filter((e) => inP(e.date) && okSpec(e)), C2 = R.eco;
+    const eByN = new Map(); ST.E.rows.forEach((e) => { if (!eByN.has(e.n)) eByN.set(e.n, []); eByN.get(e.n).push(e); });
+    const cByN = new Map(); C.forEach((c) => { if (!cByN.has(c.n)) cByN.set(c.n, []); cByN.get(c.n).push(c); });
+    cNoE = C2.filter((c) => !(eByN.get(c.n) || []).some((e) => sameD(c, e)));
+    const seen = new Set(); eNoC = E2.filter((e) => { const k = e.n + "|" + (e.date ? +e.date : ""); if (seen.has(k)) return false; seen.add(k); return !(cByN.get(e.n) || []).some((c) => sameD(c, e)); });
+  }
+  return ST.R1 = { R, noVkYes, inVkNo, cNoE, eNoC };
+}
+function rerun1c() {
+  const X = calc1c(), R = X.R;
+  return `<h2 style="font-size:18px;margin:26px 0 4px">1С ↔ Входной контроль${ST.E ? " (и 1С ↔ ЕСО)" : ""}</h2><div class="cards"><div class="c"><b>${R.eco.length}</b>УПД в 1С<br><small>${R.skipped ? "не считаю (исключения): " + R.skipped : "все строки"}</small></div>
+    <div class="c g"><b>${R.ok}</b>совпало с ВК</div><div class="c r"><b>${R.noVk.length}</b>есть в 1С — нет во входном контроле<br><small>из них «Пройден ВК = Да»: ${X.noVkYes.length}</small></div><div class="c y"><b>${R.noEco.length}</b>есть во входном контроле — нет в 1С</div>${R.typo.length ? `<div class="c o"><b>${R.typo.length}</b>похоже на опечатку</div>` : ""}
+    <div class="c y"><b>${X.inVkNo.length}</b>в 1С «Пройден ВК = Нет», а во входном контроле есть</div>${ST.E ? `<div class="c r"><b>${X.cNoE.length}</b>только в 1С (нет в ЕСО)</div><div class="c y"><b>${X.eNoC.length}</b>только в ЕСО (нет в 1С)</div>` : ""}</div>
+   <h3>🔴 Есть в 1С — нет во входном контроле (${R.noVk.length})</h3>${tb(R.noVk, ["№ УПД", "Дата", "Контрагент", "№ спец.", "Проектная", "«Пройден ВК» в 1С", "Сумма", "Ответственный", "Заметка"], (c) => [c.no, dmy(c.date), c.sup, c.spec, c.vp === "Проектная" ? "Да" : "Нет", c.vk1c, c.sum, c.resp, c.note])}
+   ${R.typo.length ? `<h3>🟠 1С: похоже на опечатку (${R.typo.length})</h3>${tb(R.typo, ["1С: №", "Входной контроль: №", "Дата 1С", "Дата ВК", "Контрагент 1С", "Поставщик ВК"], (x) => [x.e.no, x.v.no, dmy(x.e.date), x.v.dates.map(dmy).join(", "), x.e.sup, x.v.sup])}` : ""}
+   <h3>🟡 Есть во входном контроле — нет в 1С (${R.noEco.length})</h3>${tb(R.noEco, ["№ УПД (№ М-15)", "Дата", "Поставщик", "Строк", "Материалы", "Спецификация"], (v) => [v.no, v.dates.map(dmy).join(", "), v.sup, v.rows, v.mats.join("; "), v.spec])}
+   <h3>🟡 В 1С «Пройден ВК = Нет», а во входном контроле запись есть (${X.inVkNo.length})</h3>${tb(X.inVkNo, ["№ УПД", "Дата", "Контрагент", "№ спец.", "Ответственный"], (c) => [c.no, dmy(c.date), c.sup, c.spec, c.resp])}`;
+}
+function rerunEco() {
+  const R = ST.R = compare(ST.E, ST.V, opts());
+  return `<h2 style="font-size:18px;margin:18px 0 4px">ЕСО ↔ Входной контроль</h2><div class="cards"><div class="c"><b>${R.eco.length}</b>УПД в ЕСО<br><small>листы: ${esc(ST.E.sheets.join(", "))}${R.skipped ? ` · не считаю (${esc(opts().ex.concat(opts().exs.map((x) => "спец. " + x.toUpperCase())).join(", "))}): ${R.skipped}` : ""}</small></div><div class="c"><b>${R.vk.length}</b>УПД во входном контроле<br><small>строк материалов: ${ST.V.rows}</small></div>
     <div class="c g"><b>${R.ok}</b>совпало</div><div class="c r"><b>${R.noVk.length}</b>есть в ЕСО — нет во входном контроле</div><div class="c y"><b>${R.noEco.length}</b>есть во входном контроле — нет в ЕСО</div>${R.typo.length ? `<div class="c o"><b>${R.typo.length}</b>похоже на опечатку: номер отличается на 1–2 знака</div>` : ""}</div>
-   <div class="row"><button class="big" id="xl">📊 Скачать Excel</button></div>
    <h3>🔴 Есть в ЕСО — нет во входном контроле (${R.noVk.length})</h3>${tb(R.noVk, ["№ УПД", "Дата", "Вид", "Поставщик", "№ спец.", "Краткое наименование", "Вид поставки", "Сумма", "Заметка"], (e) => [e.no, dmy(e.date), e.vid, e.sup, e.spec, e.kr, e.vp, isFinite(+e.sum) && e.sum !== "" ? (+e.sum).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) : e.sum, e.note])}
    ${R.typo.length ? `<h3>🟠 Похоже на опечатку — номер отличается на 1–2 знака (${R.typo.length})</h3>${tb(R.typo, ["ЕСО: №", "Входной контроль: №", "Дата ЕСО", "Дата ВК", "Поставщик ЕСО", "Поставщик ВК", "Спец. ЕСО", "Спец. ВК"], (x) => [x.e.no, x.v.no, dmy(x.e.date), x.v.dates.map(dmy).join(", "), x.e.sup, x.v.sup, x.e.spec, x.v.spec])}` : ""}
    <h3>🟡 Есть во входном контроле — нет в ЕСО (${R.noEco.length})</h3>${tb(R.noEco, ["№ УПД (№ М-15)", "Дата", "Поставщик", "Строк", "Материалы", "Спецификация"], (v) => [v.no, v.dates.map(dmy).join(", "), v.sup, v.rows, v.mats.join("; "), v.spec])}
 `;
-  $("#xl").onclick = () => xl();
 }
 function xl() {
-  const R = ST.R, o = opts(), per = (o.from || o.to ? "период " + (o.from ? dmy(o.from) : "…") + " — " + (o.to ? dmy(o.to) : "…") : "весь период") + (o.proj ? ", ЕСО: только проектные" : "") + (o.ex.length ? ", без: " + o.ex.join(", ") : "") + (o.exs.length ? ", без спецификаций: " + o.exs.map((x) => x.toUpperCase()).join(", ") : "");
+  const R = ST.R || { eco: [], vk: [], ok: 0, noVk: [], noEco: [], typo: [] }, o = opts(), per = (o.from || o.to ? "период " + (o.from ? dmy(o.from) : "…") + " — " + (o.to ? dmy(o.to) : "…") : "весь период") + (o.proj ? ", ЕСО: только проектные" : "") + (o.ex.length ? ", без: " + o.ex.join(", ") : "") + (o.exs.length ? ", без спецификаций: " + o.exs.map((x) => x.toUpperCase()).join(", ") : "");
   const head = (t, H, n) => [[{ v: t, s: XS.title }], [{ v: "Сверка от " + new Date().toLocaleString("ru-RU") + " · " + per + " · строк: " + n, s: XS.sub }], [], { h: 30, c: H.map((h) => ({ v: h, s: XS.head })) }];
   const num = (x) => { const s = String(x == null ? "" : x).replace(",", "."); return /^-?\d+(\.\d+)?$/.test(s) ? +s : x; };
   const H1 = ["№ УПД", "Дата", "Вид", "Поставщик", "№ спецификации", "Краткое наименование", "Вид поставки", "Сумма", "Дата занесения", "Лист ЕСО", "Строка", "Заметка"];
@@ -337,16 +387,48 @@ function xl() {
     [{ v: "Есть в ЕСО — нет во входном контроле", s: XS.lbl }, { v: R.noVk.length, s: XS.sR }], [{ v: "Есть во входном контроле — нет в ЕСО", s: XS.lbl }, { v: R.noEco.length, s: XS.sY }], [{ v: "Похоже на опечатку (номер отличается на 1–2 знака)", s: XS.lbl }, { v: R.typo.length, s: XS.sO }],
     [],
     [{ v: "Сравнение по номеру УПД/ТОРГ-12 (без пробелов, «№», русские и латинские буквы-двойники считаются одинаковыми). Совпало = номер тот же и дата ±10 дней или тот же поставщик. Короткие номера («230», «68») бывают у разных поставщиков — тогда это разные документы, см. «Заметка».", s: XS.sub }]];
-  const blob = xlsxBlob([{ name: "Итог", cols: [52, 14], rows: s0 },
+  let SH = ST.R ? [{ name: "Итог", cols: [52, 14], rows: s0 },
     { name: "Нет во входном контроле", cols: [20, 11, 9, 32, 14, 30, 14, 14, 13, 14, 8, 50], rows: s1, freeze: 4, filter: "A4:L" + (s1.length) },
     { name: "Нет в ЕСО", cols: [20, 22, 32, 8, 60, 14, 10], rows: s2, freeze: 4, filter: "A4:G" + (s2.length) },
-    { name: "Опечатки", cols: [20, 22, 12, 14, 32, 32, 12, 12, 10, 10], rows: s3, freeze: 4 }]);
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "Sverka_UPD_" + new Date().toISOString().slice(0, 10) + ".xlsx"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    { name: "Опечатки", cols: [20, 22, 12, 14, 32, 32, 12, 12, 10, 10], rows: s3, freeze: 4 }] : [];
+  if (ST.R1) SH = SH.concat(xl1c(per, head, num));
+  const blob = xlsxBlob(SH);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (ST.R1 ? (ST.R ? "Sverka_ECO_VK_1C_" : "Sverka_1C_VK_") : "Sverka_UPD_") + new Date().toISOString().slice(0, 10) + ".xlsx"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+function xl1c(per, head, num) {
+  const X = ST.R1, R = X.R, T = dmy, L = XS.lbl;
+  const H1 = ["№ УПД (1С)", "Дата УПД", "Контрагент", "№ спец.", "Приложение к договору", "Проектная", "«Пройден ВК» в 1С", "Сумма", "Ответственный", "Строка 1С", "Заметка"];
+  const r1 = (c, st) => [{ v: c.no, s: st }, { v: T(c.date), s: XS.txt }, { v: c.sup, s: XS.txt }, { v: c.spec, s: XS.txt }, { v: c.specFull, s: XS.txt }, { v: c.vp === "Проектная" ? "Да" : "Нет", s: XS.txt }, { v: c.vk1c, s: /^да/i.test(c.vk1c) ? XS.sO : XS.txt }, { v: num(c.sum), s: XS.num }, { v: c.resp, s: XS.txt }, { v: c.row, s: XS.txt }, { v: c.note || "", s: c.note ? XS.sO : XS.txt }];
+  const s1 = head("1С — ЕСТЬ, ВО ВХОДНОМ КОНТРОЛЕ — НЕТ", H1, R.noVk.length).concat(R.noVk.map((c) => r1(c, XS.sR)));
+  const H2 = ["№ УПД (№ М-15)", "Дата", "Поставщик", "Строк", "Материалы (первые)", "Спецификация", "Строка в ВК"];
+  const s2 = head("ВХОДНОЙ КОНТРОЛЬ — ЕСТЬ, В 1С — НЕТ", H2, R.noEco.length).concat(R.noEco.map((v) => [{ v: v.no, s: XS.sY }, { v: v.dates.map(dmy).join(", "), s: XS.txt }, { v: v.sup, s: XS.txt }, { v: v.rows, s: XS.num }, { v: v.mats.join("; "), s: XS.txt }, { v: v.spec, s: XS.txt }, { v: v.first, s: XS.txt }]));
+  const H3 = ["1С: № УПД", "ВК: № М-15", "Дата 1С", "Дата ВК", "Контрагент 1С", "Поставщик ВК", "Спец. 1С", "Спец. ВК", "Строка 1С", "Строка ВК"];
+  const s3 = head("1С: ПОХОЖЕ НА ОПЕЧАТКУ — НОМЕР ОТЛИЧАЕТСЯ НА 1–2 ЗНАКА", H3, R.typo.length).concat(R.typo.map((x) => [{ v: x.e.no, s: XS.sO }, { v: x.v.no, s: XS.sO }, { v: T(x.e.date), s: XS.txt }, { v: x.v.dates.map(dmy).join(", "), s: XS.txt }, { v: x.e.sup, s: XS.txt }, { v: x.v.sup, s: XS.txt }, { v: x.e.spec || "", s: XS.txt }, { v: x.v.spec || "", s: XS.txt }, { v: x.e.row, s: XS.txt }, { v: x.v.first, s: XS.txt }]));
+  const s4 = head("В 1С «ПРОЙДЕН ВК = НЕТ», А ВО ВХОДНОМ КОНТРОЛЕ ЗАПИСЬ ЕСТЬ", H1, X.inVkNo.length).concat(X.inVkNo.map((c) => r1(c, XS.sY)));
+  const out = [];
+  const s0 = [[{ v: "СВЕРКА 1С ↔ ВХОДНОЙ КОНТРОЛЬ" + (ST.E ? " (и 1С ↔ ЕСО)" : ""), s: XS.title }], [{ v: per + " · " + new Date().toLocaleString("ru-RU"), s: XS.sub }], [],
+    [{ v: "УПД в 1С (в сверке)", s: L }, { v: R.eco.length, s: XS.num }], [{ v: "— не считаю (исключения)", s: L }, { v: R.skipped, s: XS.num }], [{ v: "Совпало с входным контролем", s: L }, { v: R.ok, s: XS.sG }],
+    [{ v: "1С есть — во входном контроле нет", s: L }, { v: R.noVk.length, s: XS.sR }], [{ v: "   из них в 1С «Пройден ВК = Да»", s: L }, { v: X.noVkYes.length, s: XS.sO }],
+    [{ v: "Входной контроль есть — в 1С нет", s: L }, { v: R.noEco.length, s: XS.sY }], [{ v: "Похоже на опечатку (1–2 знака)", s: L }, { v: R.typo.length, s: XS.sO }],
+    [{ v: "В 1С «Пройден ВК = Нет», а во входном контроле есть", s: L }, { v: X.inVkNo.length, s: XS.sY }]];
+  if (ST.E) s0.push([], [{ v: "1С ↔ ЕСО:", s: L }], [{ v: "только в 1С", s: L }, { v: X.cNoE.length, s: XS.sR }], [{ v: "только в ЕСО", s: L }, { v: X.eNoC.length, s: XS.sY }]);
+  out.push({ name: "Итог 1С", cols: [56, 14], rows: s0 },
+    { name: "1С есть, ВК нет", cols: [20, 11, 32, 14, 34, 10, 12, 14, 24, 9, 50], rows: s1, freeze: 4, filter: "A4:K" + s1.length },
+    { name: "ВК есть, 1С нет", cols: [20, 22, 32, 8, 60, 14, 10], rows: s2, freeze: 4, filter: "A4:G" + s2.length },
+    { name: "Опечатки 1С", cols: [20, 22, 12, 14, 32, 32, 12, 12, 10, 10], rows: s3, freeze: 4 },
+    { name: "Пройден ВК=Нет, а в ВК есть", cols: [20, 11, 32, 14, 34, 10, 12, 14, 24, 9, 30], rows: s4, freeze: 4, filter: "A4:K" + s4.length });
+  if (ST.E) {
+    const H5 = ["Где есть", "№ УПД", "Дата", "Контрагент / поставщик", "№ спец.", "Проектная", "Материал", "Сумма"];
+    const s5 = head("1С ↔ ЕСО: РАСХОЖДЕНИЯ", H5, X.cNoE.length + X.eNoC.length).concat(X.cNoE.map((c) => [{ v: "только в 1С", s: XS.sR }, { v: c.no, s: XS.txt }, { v: T(c.date), s: XS.txt }, { v: c.sup, s: XS.txt }, { v: c.spec, s: XS.txt }, { v: c.vp === "Проектная" ? "Да" : "Нет", s: XS.txt }, { v: "", s: XS.txt }, { v: num(c.sum), s: XS.num }]))
+      .concat(X.eNoC.map((e) => [{ v: "только в ЕСО", s: XS.sY }, { v: e.no, s: XS.txt }, { v: T(e.date), s: XS.txt }, { v: e.sup, s: XS.txt }, { v: e.spec || "", s: XS.txt }, { v: /^проектн/i.test(e.vp) ? "Да" : "Нет", s: XS.txt }, { v: e.kr, s: XS.txt }, { v: num(e.sum), s: XS.num }]));
+    out.push({ name: "1С ↔ ЕСО", cols: [14, 20, 11, 32, 14, 10, 22, 14], rows: s5, freeze: 4, filter: "A4:H" + s5.length });
+  }
+  return out;
 }
 window.addEventListener("DOMContentLoaded", () => {
-  zone("eco"); zone("vk");
+  zone("eco"); zone("vk"); zone("c1");
   $("#go").onclick = async () => { const b = $("#go"); b.disabled = true; try { await run(); } catch (e) { say("❌ " + e.message); } finally { b.disabled = false; } };
-  try { const v = localStorage.getItem("vs_sverka_ex"); if (v != null) $("#ex").value = v; const w = localStorage.getItem("vs_sverka_exs"); if (w != null) $("#exs").value = w; } catch (_) {}
+  try { const v = localStorage.getItem("vs_sverka_ex2"); if (v != null) $("#ex").value = v; const w = localStorage.getItem("vs_sverka_exs"); if (w != null) $("#exs").value = w; } catch (_) {}
   ["#df", "#dt", "#pr", "#ex", "#exs"].forEach((s) => $(s).onchange = () => { try { rerun(); } catch (e) { say("❌ " + e.message); } });
 });
 
