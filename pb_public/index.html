@@ -6582,6 +6582,7 @@ async function shRep(day,days){const t=await api("GET","/api/vs/ship/report?day=
 QK_ACT.shrep=["📊","Отгрузки за сегодня — Excel","Машины, заявки, что погрузили, фото, пропуск",()=>act(null,()=>shRep("today",1)),()=>can.write()||role()==="viewer"];
 /* ===================== 1.9.81: 🤝 ЧУЖИЕ ЗАЯВКИ — заявки коллег; выдача строкой «заявка позиция количество», фото груза и заявки, журнал → Excel ===================== */
 const FG={from:"",to:"",keeper:"",q:"",cargo:[],docs:{},pv:null,t:0};
+QK_ACT.sverka=["📊","Сверка УПД: ЕСО ↔ ВК","Два Excel — что есть в одном и нет в другом (считается на компьютере)",()=>{window.open("/sverka.html","_blank")},()=>!!S.user&&!S.user.scope];   /* 1.9.112 */
 QK_ACT.chat=["💬","Чат склада","Вставить переписку — выдачи и задачи сами",()=>{location.hash="#/chat"},()=>!!S.user&&!S.user.scope&&role()!=="coord"];   /* 1.9.110 */
 QK_ACT.foreign=["🤝","Чужие заявки","Строкой «7015 2 15», фото, Excel",()=>{location.hash="#/foreign"},()=>can.write()||role()==="viewer"];
 QK_ACT.fgnum=["🔎","Выдача по чужой заявке","Номер → позиции → количество",()=>{FG.focusNo=1;if(location.hash==="#/foreign")vForeign();else location.hash="#/foreign"},()=>can.write()];   /* 1.9.104 */

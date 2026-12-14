@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+# VELESSTROY 1.9.112 — /sverka.html: сверка УПД ЕСО ↔ Входной контроль прямо в браузере (файлы не уходят на сервер).
+# Синтетические файлы (openpyxl) по образцу настоящих: ЕСО «Приход собств» (шапка стр.4, «№ (УПД/ ТОРГ-12)»), «Приход давал» (№/Дата под «Документ поставки»),
+# ВК «Отчет» (шапка стр.3, «№ М-15», «дата М-15», «Закачик/ Подрядчик»). Проверки: совпало, нет в ВК, нет в ЕСО, опечатка, один номер у разных поставщиков,
+# знаки «-» «/», русские/латинские буквы, файлы перепутаны местами, период, «только проектные», Excel. Ukrštanje: плитка «📊 Сверка УПД» на «🚀 Быстро».
+import os, time, zipfile, datetime, tempfile, urllib.request, urllib.parse, urllib.error, json
+os.environ["no_proxy"] = "*"
+B = os.environ.get("B", "http://127.0.0.1:8099"); RES = []
+def ok(n, c, i=""): RES.append((n, bool(c))); print(("PASS " if c else "FAIL ") + n + ("" if c else "  ← " + str(i)[:700]), flush=True)
+import openpyxl
+D = lambda s: datetime.datetime.strptime(s, "%d.%m.%Y")
+tmp = tempfile.mkdtemp()
+wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Приход собств"
+ws.cell(1, 9, "РЕЕСТР ПРИЕМА -ПЕРЕДАЧИ"); ws.cell(2, 1, "ЕДИНЫЙ СВОДНЫЙ ОТЧЕТ")
+H = ["№\nп/п", "ПРОЕКТ", "Дата\nзанесения\nпоставки", "Вид\nпоставки", "Краткое \nнаименование\n", "Организация\n(поставщик)\n/", "№ Договора", "Дата договора", "№ спецификации ", "Дата спец-ии", "№ эл,\nДокумента\nв 1С отгр", "Вид\n(УПД/ ТОРГ-12)", "№ \n(УПД/ ТОРГ-12)", "Дата\n(УПД/ ТОРГ-12)", "Сумма \n(УПД/ ТОРГ-12)"]
+for k, h in enumerate(H): ws.cell(4, k + 1, h); ws.cell(5, k + 1, k + 1)
+E = [("Проектная", "арматура", "А ГРУПП ООО (ОП в г.Краснодар)", "УПД", "АГАG0110-239", "01.10.2024", 1629340.89),   # совпадёт (ВК: АГАG0110-239 кириллица)
+     ("Проектная", "бетон", "Юг-Бетон-Сервис ООО", "УПД", "14521", "03.12.2024", 50000),              # опечатка: ВК 14251
+     ("Проектная", "цемент", "НордПромКомплект ООО", "УПД", "230", "25.11.2024", 1000),              # во ВК 230 — другой поставщик → нет в ВК + заметка
+     ("Проектная", "металл", "ЭВЕРЕСТ ООО ПКФ", "УПД", "СТ-34670/1", "29.05.2026", 2000),           # ВК «СТ/34670/1» — совпадёт
+     ("Не проектная", "кофемашина", "Комус ООО", "УПД", "40677845", "07.11.2024", 167500),          # непроектная, нет в ВК
+     ("Проектная", "щебень", "Карьер ООО", "ТОРГ-12", "Щ-77", "10.01.2023", 100),                    # вне периода (при фильтре)
+     ("Проектная", "труба", "Северсталь ПАО", "УПД", "100064258", "19.03.2025", 300)]               # опечатка: ВК 100054258
+for i, (vp, kr, sup, vid, no, d, sm) in enumerate(E):
+    r = 6 + i; ws.cell(r, 1, "ГМ-%06d" % (i + 1)); ws.cell(r, 2, "Геленджик Марина"); ws.cell(r, 3, D(d)); ws.cell(r, 4, vp); ws.cell(r, 5, kr); ws.cell(r, 6, sup)
+    ws.cell(r, 12, vid); ws.cell(r, 13, no); ws.cell(r, 14, D(d)); ws.cell(r, 15, sm)
+w2 = wb.create_sheet("Приход давал"); w2.cell(5, 5, "Документ поставки"); w2.cell(5, 2, "Дата\nпринятия\nгруза"); w2.cell(5, 3, "Наименование ТМЦ"); w2.cell(5, 4, "Заказчик")
+for k, h in enumerate(["Наим-ние", "№", "Дата", "Сумма", "Вид\nдок-та"]): w2.cell(6, 5 + k, h)
+for k in range(1, 12): w2.cell(7, k, k)
+w2.cell(8, 3, "Кабель"); w2.cell(8, 4, "АО «Черномортранснефть»"); w2.cell(8, 5, "ТН"); w2.cell(8, 6, "ДВ-15"); w2.cell(8, 7, D("05.06.2025"))
+eco = os.path.join(tmp, "ECO_test.xlsx"); wb.save(eco)
+wv = openpyxl.Workbook(); a = wv.active; a.title = "Чек-Лист ВК"; a.cell(1, 1, "Отчет"); v = wv.create_sheet("Отчет")
+v.cell(2, 28, "Спецификация"); v.cell(2, 30, "Поступление ")
+for c, h in {1: "№ п/п\n", 2: "Проект", 28: "Номер", 29: "дата", 30: "Закачик/\nПодрядчик", 31: "№ М-15", 32: "дата М-15", 33: "Фактическая дата поступления"}.items(): v.cell(3, c, h)
+V = [("Угол 50х50", "А ГРУПП", "АГАG0110-239", "01.10.2024"), ("Труба 40х40", "А ГРУПП", "АГАG0110-239", "01.10.2024"),
+     ("Бетон В25", "Юг Бетон Сервис", "14251", "03.12.2024"), ("Кабель", "ТД Энергетические системы", "230", "13.03.2026"),
+     ("Лист", "ЭВЕРЕСТ", "СТ/34670/1", "29.05.2026"), ("Труба 159", "Северсталь", "100054258", "19.03.2025"),
+     ("Плита", "Блок-ЮГ", "ЦБ-527", "18.02.2025"), ("Кабель ВВГ", "Черномортранснефть", "ДВ-15", "05.06.2025")]
+for i, (m, sup, no, d) in enumerate(V):
+    r = 4 + i; v.cell(r, 1, i + 1); v.cell(r, 2, m); v.cell(r, 28, "82"); v.cell(r, 30, sup); v.cell(r, 31, no); v.cell(r, 32, D(d)); v.cell(r, 33, D(d))
+vk = os.path.join(tmp, "VK_test.xlsm"); wv.save(vk)
+from playwright.sync_api import sync_playwright
+with sync_playwright() as p:
+    br = p.chromium.launch(); ctx = br.new_context(accept_downloads=True, viewport={"width": 1280, "height": 900}); pg = ctx.new_page()
+    errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); sent = []
+    pg.on("request", lambda r: sent.append(r.url) if r.method != "GET" else None)
+    pg.goto(B + "/sverka.html"); pg.wait_for_timeout(800)
+    ok("Страница /sverka.html открывается без входа", pg.query_selector("#go") is not None and "Сверка УПД" in pg.title())
+    pg.set_input_files("#ecof", vk); pg.set_input_files("#vkf", eco)   # перепутаны местами
+    pg.uncheck("#pr"); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=120000)
+    ok("Готово; файлы перепутаны — программа сама поменяла местами", "Готово" in pg.inner_text("#st") and "ECO_test" in pg.inner_text("#econ"), pg.inner_text("#st"))
+    R = pg.evaluate("({eco:ST.R.eco.length,vk:ST.R.vk.length,ok:ST.R.ok,noVk:ST.R.noVk.map(e=>e.no),noEco:ST.R.noEco.map(v=>v.no),typo:ST.R.typo.map(x=>[x.e.no,x.v.no]),notes:ST.R.noVk.map(e=>e.note||'')})")
+    ok("ЕСО: 8 документов (7 «Приход собств» + 1 «Приход давал»), ВК: 7 документов (2 строки одного УПД — один)", R["eco"] == 8 and R["vk"] == 7, R)
+    ok("Совпало 3: кириллица/латиница «АГАG», знаки «СТ-34670/1» = «СТ/34670/1», давальческий «ДВ-15»", R["ok"] == 3, R)
+    ok("Опечатки: 14521 ↔ 14251, 100064258 ↔ 100054258", sorted(map(tuple, R["typo"])) == [("100064258", "100054258"), ("14521", "14251")], R["typo"])
+    ok("Нет во входном контроле: 230 (другой поставщик), Комус, Щ-77", sorted(R["noVk"]) == sorted(["230", "40677845", "Щ-77"]), R["noVk"])
+    ok("Заметка: «во ВК есть № 230 — другой поставщик»", any("другой поставщик" in n and "Энергетические" in n for n in R["notes"]), R["notes"])
+    ok("Нет в ЕСО: ЦБ-527 и 230 другого поставщика", sorted(R["noEco"]) == ["230", "ЦБ-527"], R["noEco"])
+    pg.check("#pr"); pg.wait_for_timeout(500)
+    ok("«Только проектные» убирает Комус", "40677845" not in pg.evaluate("ST.R.noVk.map(e=>e.no)"))
+    pg.fill("#df", "2024-01-01"); pg.dispatch_event("#df", "change"); pg.wait_for_timeout(500)
+    ok("Период с 01.01.2024 убирает Щ-77 (2023)", "Щ-77" not in pg.evaluate("ST.R.noVk.map(e=>e.no)"))
+    with pg.expect_download() as d: pg.click("#xl")
+    z = zipfile.ZipFile(d.value.path()); xs = {n: z.read(n).decode() for n in z.namelist() if n.endswith(".xml")}
+    allx = "".join(xs.values())
+    ok("Excel: 4 листа (Итог, Нет во входном контроле, Нет в ЕСО, Опечатки), цветной, с номерами", len([n for n in xs if n.startswith("xl/worksheets/")]) == 4 and "Опечатки" in allx and "14251" in allx and "ЦБ-527" in allx and "fill" in xs.get("xl/styles.xml", ""))
+    ok("Файлы никуда не отправлялись (ни одного POST/PUT)", not sent, sent)
+    pg.goto(B + "/sverka.html"); pg.set_input_files("#ecof", eco); pg.set_input_files("#vkf", eco); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=60000)
+    ok("Два раза ЕСО — понятная ошибка про лист «№ М-15»", "М-15" in pg.inner_text("#st"), pg.inner_text("#st"))
+    bad = os.path.join(tmp, "bad.xlsx"); open(bad, "wb").write(b"PK\x03\x04garbage" * 100)
+    pg.goto(B + "/sverka.html"); pg.set_input_files("#ecof", bad); pg.set_input_files("#vkf", vk); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=60000)
+    ok("Повреждённый файл — понятная ошибка", "❌" in pg.inner_text("#st") and ("не открывается" in pg.inner_text("#st") or "повреждён" in pg.inner_text("#st")), pg.inner_text("#st"))
+    ok("Bez JS grešaka", not errs, errs)
+    # ukrštanje: плитка в приложении
+    SU = json.loads(urllib.request.urlopen(urllib.request.Request(B + "/api/collections/_superusers/auth-with-password", data=json.dumps({"identity": "root@t.local", "password": "Passw0rd1234"}).encode(), headers={"Content-Type": "application/json"})).read())["token"]
+    def apij(m, p, b=None, tok=None):
+        h = {"Content-Type": "application/json"}; h.update({"Authorization": tok} if tok else {})
+        try: return json.loads(urllib.request.urlopen(urllib.request.Request(B + p, data=json.dumps(b).encode() if b is not None else None, method=m, headers=h)).read() or b"{}")
+        except urllib.error.HTTPError as e: return {"_err": e.code}
+    if not apij("GET", "/api/collections/users/records?filter=" + urllib.parse.quote('username="c112kl"'), None, SU).get("items"):
+        apij("POST", "/api/collections/users/records", {"username": "c112kl", "email": "c112kl@m.local", "name": "C112", "role": "storekeeper", "active": True, "password": "Passw0rd1234", "passwordConfirm": "Passw0rd1234"}, SU)
+    pg.goto(B + "/"); pg.fill("#li", "c112kl"); pg.fill("#lp", "Passw0rd1234"); pg.click("#lb"); pg.wait_for_timeout(3000)
+    ok("Ukrštanje 🚀 Быстро: плитка «📊 Сверка УПД» есть в списке плиток", pg.evaluate("!!(QK_ACT.sverka&&QK_ACT.sverka[4]())"))
+    br.close()
+print(f"\nИТОГ 1.9.112: {sum(1 for _, c in RES if c)} из {len(RES)}")
