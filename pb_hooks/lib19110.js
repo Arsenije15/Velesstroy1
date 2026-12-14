@@ -90,7 +90,7 @@ function analyze(app, L, b, me) {
     o.key = rkeyOf(o);
     o.dup = !!seen[o.key] || app.findRecordsByFilter("chat_msgs", "rkey = {:k}", "", 1, 0, { k: o.key }).length > 0; seen[o.key] = 1;
     const tsv = tsvOf(o);
-    if (tsv) { const p = L9.preview(app, L, { text: tsv, date: o.at.slice(0, 10) }); o.issues = p.rows.map((r) => ({ no: r.no, pos: r.pos, qty: r.qty, unit: r.itemUnit || r.unit, src: r.src, st: r.err ? "err" : r.skip ? "skip" : r.st, why: r.err || r.why || "", warn: r.warn || [], name: r.itemName || "" })); o.tsv = tsv; }
+    if (tsv) { const p = L9.preview(app, L, { text: tsv, date: o.at.slice(0, 10), add: 1 }); o.issues = p.rows.map((r) => ({ no: r.no, pos: r.pos, qty: r.qty, unit: r.itemUnit || r.unit, src: r.src, st: r.err ? "err" : r.skip ? "skip" : r.st, why: r.err || r.why || "", warn: r.warn || [], name: r.itemName || "" })); o.tsv = tsv; }
     const ps = passOf(o.text);
     if (ps) { o.pass = ps; delete o.issues; delete o.tsv; }
     o.task = !o.issues && !o.pass && isTask(o.text, C.task);
@@ -131,7 +131,7 @@ function save(app, e, L, auth) {
     if (i === A.msgs.length - 1 && files.length) r.set("files", files);   /* файлы — к последнему сообщению */
     const res = {};
     if (doApply && o.kind === "issue" && o.tsv) {
-      const a = require(`${__hooks}/lib19109.js`).apply(app, auth, L, { text: o.tsv, date: o.at.slice(0, 10) });
+      const a = require(`${__hooks}/lib19109.js`).apply(app, auth, L, { text: o.tsv, date: o.at.slice(0, 10), add: 1 });
       res.wrote = a.wrote; res.waited = a.waited; res.dup = a.sum.dup; res.err = a.sum.err; res.need = a.sum.need.map((x) => x.no); R.wrote += a.wrote; R.waited += a.waited;
     }
     if (doApply && o.kind === "pass") { Object.assign(res, makePass(app, auth, L, o.pass)); if (res.pass) R.passes = (R.passes || 0) + 1; }
@@ -165,7 +165,7 @@ function applyOne(app, L, auth, id) {
   const o = { author: r.getString("author"), at: r.getString("at"), text: r.getString("text") }, res = {};
   const tsv = tsvOf(o), kind = r.getString("kind");
   if (kind === "pass") { Object.assign(res, makePass(app, auth, L, passOf(o.text))); if (!res.pass) throw new BadRequestError("Пропуск не сделан: " + (res.err || "")); }
-  else if (kind === "issue" && tsv) { const a = require(`${__hooks}/lib19109.js`).apply(app, auth, L, { text: tsv, date: o.at.slice(0, 10) }); res.wrote = a.wrote; res.waited = a.waited; res.dup = a.sum.dup; res.need = a.sum.need.map((x) => x.no); }
+  else if (kind === "issue" && tsv) { const a = require(`${__hooks}/lib19109.js`).apply(app, auth, L, { text: tsv, date: o.at.slice(0, 10), add: 1 }); res.wrote = a.wrote; res.waited = a.waited; res.dup = a.sum.dup; res.need = a.sum.need.map((x) => x.no); }
   else {
     const d = new Record(app.findCollectionByNameOrId("diary")); d.set("user", auth.id); d.set("cat", "todo");
     d.set("text", ("💬 " + o.author + " (" + o.at.slice(8, 10) + "." + o.at.slice(5, 7) + " " + o.at.slice(11) + "): " + o.text).slice(0, 20000)); app.save(d); res.task = d.id; r.set("kind", "task");

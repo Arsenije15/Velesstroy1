@@ -55,7 +55,7 @@ function seen(app, key) {
     app.findRecordsByFilter("foreign_pending", "rkey = {:k} && status != 'del'", "", 1, 0, { k: key }).length > 0;
 }
 // классификация строк (без записи)
-function classify(app, rows) {
+function classify(app, rows, add) {   /* add = прибавкой (чат: «выдал 5»), иначе — «всего на листе» (вечерний отчёт) */
   const cache = {}, batchSeen = {};
   rows.forEach((o) => {
     if (o.err || o.skip) return;
@@ -72,14 +72,14 @@ function classify(app, rows) {
     if (!it) { o.st = "wait"; o.why = "в заявке " + c.its.length + " поз., нет поз. " + o.pos; return; }
     o.item = it.id; o.itemName = it.getString("material"); o.itemUnit = it.getString("unit"); o.ordered = it.getFloat("qty_ordered"); o.issued = it.getFloat("qty_issued");
     /* 1.9.113: на листе — всего; пишем разницу с уже записанным (и с предыдущими строками этой же вставки) */
-    c.used = c.used || {}; const base = r3(o.issued + (c.used[it.id] || 0)); o.total = o.qty; o.base = base;
-    if (o.total <= base + 1e-9) { o.st = "dup"; o.less = o.total < base - 1e-9; return; }
-    o.qty = r3(o.total - base); c.used[it.id] = r3((c.used[it.id] || 0) + o.qty);
+    c.used = c.used || {}; const base = r3(o.issued + (c.used[it.id] || 0));
+    if (!add) { o.total = o.qty; o.base = base; if (o.total <= base + 1e-9) { o.st = "dup"; o.less = o.total < base - 1e-9; return; } o.qty = r3(o.total - base); }
+    c.used[it.id] = r3((c.used[it.id] || 0) + o.qty);
     o.st = "ok"; o.warn = [];
     if (o.mat && !alike(o.mat, o.itemName + " " + it.getString("project_name") + " " + it.getString("name1c"))) o.warn.push("материал не похож: в заявке «" + o.itemName + "»");
     if (o.unit && o.itemUnit && o.unit.toLowerCase().replace(/[.\s]/g, "") !== o.itemUnit.toLowerCase().replace(/[.\s]/g, "")) o.warn.push("ед. в отчёте «" + o.unit + "», в заявке «" + o.itemUnit + "»");
     if (o.closed) o.warn.push("заявка закрыта — запишется всё равно");
-    const after = o.total;
+    const after = add ? r3(base + o.qty) : o.total;
     if (after > o.ordered + 1e-9) { o.over = r3(after - o.ordered); o.warn.push("больше заявки на " + o.over); }
   });
   return rows;
@@ -91,7 +91,7 @@ function summary(rows) {
   return S;
 }
 function preview(app, L, b) {
-  const rows = classify(app, parse(b.text, isoDate(b.date, L.todayLocal())));
+  const rows = classify(app, parse(b.text, isoDate(b.date, L.todayLocal())), !!b.add);
   if (rows.length > 3000) throw new BadRequestError("Строк больше 3000 — вставьте частями.");
   return { rows: rows, sum: summary(rows) };
 }
@@ -110,8 +110,8 @@ function writeIssue(tx, auth, L, r, its, pos, o, batch, tag) {
 }
 const newBatch = () => "t" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
 function apply(app, auth, L, b) {
-  const rows = classify(app, parse(b.text, isoDate(b.date, L.todayLocal())));
-  const batch = newBatch(), who = L.userName(auth), at = L.fmt(new Date()); let wrote = 0, waited = 0;
+  const rows = classify(app, parse(b.text, isoDate(b.date, L.todayLocal())), !!b.add);
+  const batch = (b.add ? "e" : "t") + newBatch().slice(1), who = L.userName(auth), at = L.fmt(new Date()); let wrote = 0, waited = 0;
   app.runInTransaction((tx) => {
     const R = {};
     rows.forEach((o) => {
