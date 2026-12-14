@@ -34,7 +34,7 @@ T = "\n".join(["#ВЕЧЕРНИЙ ОТЧЁТ 12.12.2026", "№ заявки\tП�
     f"{NOWN}\t1\tСвой материал\t2\tшт\t\t\t\t",
     f"{P}7\t1\tНепонятное\tабв\tшт\t\t\t\t",
     f"{NA} 3 1 Ангар",
-    f"{NA}\t1\tСовсем другое изделие\t1\tкомпл\t\t\t\t"])
+    f"{NA}\t1\tСовсем другое изделие\t5\tкомпл\t\t\t\t"])   # 1.9.113: «выдано» = всего на листе → 5 после 4 = +1
 pv = api("POST", "/api/vs/foreign/report/preview", {"text": T, "date": "2026-12-12"}, VW); s = pv.get("sum", {})
 ok("Просмотр (наблюдатель может): ok 4, ждут 3, своя 1, «—» 1, ошибка 1", (s.get("ok"), s.get("wait"), s.get("own"), s.get("skip"), s.get("err")) == (4, 3, 1, 1, 1), s)
 R = {(o.get("no"), o.get("pos"), o.get("qtyRaw")): o for o in pv.get("rows", [])}
@@ -44,8 +44,8 @@ ok("Заголовок и «#…» пропущены, дата из строк�
 ok("Короткая строка «№ поз кол-во откуда» понята", R.get((NA, 3, "1"), {}).get("src") == "Ангар" and R.get((NA, 3, "1"), {}).get("st") == "ok", R.get((NA, 3, "1")))
 o9 = R.get((NA, 9, "5"), {}); ob = R.get((NB, 1, "7"), {})
 ok("Нет позиции 9 → ждёт («в заявке 3 поз.»), нет заявки NB → ждёт; список «завести» = только NB", o9.get("st") == "wait" and "3 поз" in o9.get("why", "") and ob.get("why") == "нет заявки" and s.get("need") == [{"no": NB, "lines": 2}], (o9, s.get("need")))
-ox = R.get((NA, 1, "1"), {})
-ok("Другой материал и ед. → ⚠ в строке (не запрет)", ox.get("st") == "ok" and any("не похож" in x for x in ox.get("warn", [])) and any("ед." in x for x in ox.get("warn", [])), ox)
+ox = R.get((NA, 1, "5"), {})
+ok("Другой материал и ед. → ⚠ в строке (не запрет); 1.9.113: на листе 5, было 4 → +1", ox.get("st") == "ok" and ox.get("qty") == 1 and ox.get("base") == 4 and any("не похож" in x for x in ox.get("warn", [])) and any("ед." in x for x in ox.get("warn", [])), ox)
 ok("Наблюдатель не записывает", api("POST", "/api/vs/foreign/report", {"text": T}, VW).get("_err") in (401, 403))
 ap = api("POST", "/api/vs/foreign/report", {"text": T, "date": "2026-12-12"}, KL)
 ok("Записано 4, ждут 3", ap.get("wrote") == 4 and ap.get("waited") == 3, {k: ap.get(k) for k in ("wrote", "waited", "_body")})
@@ -98,7 +98,7 @@ if os.environ.get("NOUI") != "1":
         pg.goto(B + "/"); pg.fill("#li", "r109kl"); pg.fill("#lp", "Passw0rd1234"); pg.click("#lb"); pg.wait_for_timeout(3000)
         pg.goto(B + "/#/foreign"); pg.wait_for_timeout(3000)
         ok("Экран: карточка «📥 Вечерний отчёт», дата = сегодня", pg.query_selector("#ercard") is not None and len(pg.input_value("#erd")) == 10)
-        T4 = "\n".join([f"{NA}\t1\tРевизия\t2\tшт\tАнгар\t\t\t", f"{P}6\t1\tКран Т{S}\t4\tшт\tПЛ 8\t\t\t", f"{P}6\t2\tКран2 Т{S}\t—\tшт\t\t\t\t"])
+        T4 = "\n".join([f"{NA}\t1\tРевизия\t7\tшт\tАнгар\t\t\t", f"{P}6\t1\tКран Т{S}\t4\tшт\tПЛ 8\t\t\t", f"{P}6\t2\tКран2 Т{S}\t—\tшт\t\t\t\t"])
         pg.fill("#ert", T4); pg.wait_for_timeout(1500); t = pg.inner_text("#erp")
         ok("Просмотр: 🟢 1, 🔴 ждут 1, «—» 1, «Заведите заявки: № …6»", "🟢" in t and "🔴" in t and (P + "6") in t and "Заведите" in t, t[:500])
         pg.click("#erok"); pg.wait_for_timeout(2500); t = pg.inner_text("#erres")

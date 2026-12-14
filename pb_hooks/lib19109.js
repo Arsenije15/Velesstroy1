@@ -1,6 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
 // VELESSTROY 1.9.109 — 📥 Вечерний отчёт: строки «№ · поз · материал · выдано · ед · откуда · кто выдал · дата · заметка»
 // 🟢 заявка есть → журнал «🤝 Чужие» (поле «Откуда»); 🔴 заявки нет → «⏳ Ждут заявки», запишется само, когда заявку заведут
+// 1.9.113: «выдано» в отчёте = ВСЕГО выдано по позиции (переписывают то, что стоит на заявке сейчас) → записывается только разница
+//          с уже записанным («было 5 → на листе 9 → +4»); на листе столько же или меньше — ничего не пишется (⚪), без блокировок
 const r3 = (x) => Math.round(x * 1000) / 1000;
 const normNo = (no) => String(no || "").toUpperCase().replace(/[^0-9A-ZА-ЯЁ]/g, "");
 const DASH = /^[\s—–\-−_.]*$/;
@@ -69,11 +71,15 @@ function classify(app, rows) {
     const it = c.its[o.pos - 1];
     if (!it) { o.st = "wait"; o.why = "в заявке " + c.its.length + " поз., нет поз. " + o.pos; return; }
     o.item = it.id; o.itemName = it.getString("material"); o.itemUnit = it.getString("unit"); o.ordered = it.getFloat("qty_ordered"); o.issued = it.getFloat("qty_issued");
+    /* 1.9.113: на листе — всего; пишем разницу с уже записанным (и с предыдущими строками этой же вставки) */
+    c.used = c.used || {}; const base = r3(o.issued + (c.used[it.id] || 0)); o.total = o.qty; o.base = base;
+    if (o.total <= base + 1e-9) { o.st = "dup"; o.less = o.total < base - 1e-9; return; }
+    o.qty = r3(o.total - base); c.used[it.id] = r3((c.used[it.id] || 0) + o.qty);
     o.st = "ok"; o.warn = [];
     if (o.mat && !alike(o.mat, o.itemName + " " + it.getString("project_name") + " " + it.getString("name1c"))) o.warn.push("материал не похож: в заявке «" + o.itemName + "»");
     if (o.unit && o.itemUnit && o.unit.toLowerCase().replace(/[.\s]/g, "") !== o.itemUnit.toLowerCase().replace(/[.\s]/g, "")) o.warn.push("ед. в отчёте «" + o.unit + "», в заявке «" + o.itemUnit + "»");
     if (o.closed) o.warn.push("заявка закрыта — запишется всё равно");
-    const after = r3(o.issued + (c.used = c.used || {}, c.used[it.id] = r3((c.used[it.id] || 0) + o.qty)));
+    const after = o.total;
     if (after > o.ordered + 1e-9) { o.over = r3(after - o.ordered); o.warn.push("больше заявки на " + o.over); }
   });
   return rows;
@@ -102,7 +108,7 @@ function writeIssue(tx, auth, L, r, its, pos, o, batch, tag) {
     " (было " + old + "; " + tag + (kp ? ", кладовщик " + kp : "") + (o.src ? ", откуда: " + o.src : "") + ", " + o.date.split("-").reverse().join(".") + ")", { item: it.id, foreign: f.id });
   return f;
 }
-const newBatch = () => "e" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+const newBatch = () => "t" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
 function apply(app, auth, L, b) {
   const rows = classify(app, parse(b.text, isoDate(b.date, L.todayLocal())));
   const batch = newBatch(), who = L.userName(auth), at = L.fmt(new Date()); let wrote = 0, waited = 0;
@@ -111,7 +117,7 @@ function apply(app, auth, L, b) {
     rows.forEach((o) => {
       if (o.st === "ok") {
         const n = normNo(o.no); if (!R[n]) { const r = reqOf(tx, o.no); R[n] = { r: r, its: itemsOf(tx, r) }; }
-        writeIssue(tx, auth, L, R[n].r, R[n].its, o.pos, o, batch, "📥 вечерний отчёт"); wrote++;
+        writeIssue(tx, auth, L, R[n].r, R[n].its, o.pos, o, batch, "📥 вечерний отчёт" + (o.base ? ", на листе всего " + o.total : "")); wrote++;
       } else if (o.st === "wait") {
         const p = new Record(tx.findCollectionByNameOrId("foreign_pending"));
         p.set("number", o.no); p.set("number_norm", normNo(o.no)); p.set("pos", o.pos); p.set("material", o.mat); p.set("qty", o.qty); p.set("unit", o.unit); p.set("source", o.src);
@@ -134,7 +140,10 @@ function applyPending(app, auth, L, n) {
     P.forEach((p0) => {
       const p = tx.findRecordById("foreign_pending", p0.id); if (p.getString("status") !== "wait") return;
       const pos = p.getInt("pos"); if (pos < 1 || pos > its.length) { p.set("why", "в заявке " + its.length + " поз., нет поз. " + pos); tx.save(p); return; }
-      const f = writeIssue(tx, auth, L, r, its, pos, { qty: p.getFloat("qty"), kp: p.getString("keeper"), date: p.getString("date"), note: p.getString("note"), src: p.getString("source"), key: p.getString("rkey") }, batch, "📥 из «ждут заявки»");
+      /* 1.9.113: строки из отчётов с 1.9.113 (партия «t…») — «всего на листе», пишем разницу; старые («e…») — как было, прибавкой */
+      let q = p.getFloat("qty");
+      if (/^t/.test(p.getString("batch"))) { const done0 = its[pos - 1].getFloat("qty_issued"); if (q <= done0 + 1e-9) { p.set("status", "done"); p.set("done_at", L.fmt(new Date())); p.set("why", "уже внесено (на листе " + q + ", записано " + done0 + ")"); tx.save(p); return; } q = r3(q - done0); }
+      const f = writeIssue(tx, auth, L, r, its, pos, { qty: q, kp: p.getString("keeper"), date: p.getString("date"), note: p.getString("note"), src: p.getString("source"), key: p.getString("rkey") }, batch, "📥 из «ждут заявки»");
       p.set("status", "done"); p.set("issue", f.id); p.set("done_at", L.fmt(new Date())); p.set("why", ""); tx.save(p); done++;
     });
   });

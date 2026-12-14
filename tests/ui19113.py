@@ -20,6 +20,35 @@ C1 = [("А ГРУПП ООО (ОП в г.Краснодар)", "Спец. №82 
 for i, (sup, sp, no, d, pr, vkk) in enumerate(C1):
     r = 2 + i; c1s.cell(r, 1, D(d)); c1s.cell(r, 2, 1000 * (i + 1)); c1s.cell(r, 3, sup); c1s.cell(r, 4, sp); c1s.cell(r, 5, no); c1s.cell(r, 6, D(d)); c1s.cell(r, 7, "Кладовщик Тест"); c1s.cell(r, 8, pr); c1s.cell(r, 9, vkk)
 c1 = os.path.join(tmp, "1C_test.xlsx"); w1.save(c1)
+# ---- 1.9.113: «📥 Вечерний отчёт» — «выдано» = ВСЕГО по позиции (как на листе заявки), пишется только разница ----
+import time as _t
+S = str(int(_t.time()))[-5:]
+def api(m, p, b=None, tok=None):
+    h = {"Content-Type": "application/json"}; h.update({"Authorization": tok} if tok else {})
+    try: return json.loads(urllib.request.urlopen(urllib.request.Request(B + p, data=json.dumps(b).encode() if b is not None else None, method=m, headers=h)).read() or b"{}")
+    except urllib.error.HTTPError as e: return {"_err": e.code, "_body": e.read().decode()[:300]}
+SU = api("POST", "/api/collections/_superusers/auth-with-password", {"identity": "root@t.local", "password": "Passw0rd1234"})["token"]
+def user(un):
+    if not api("GET", "/api/collections/users/records?filter=" + urllib.parse.quote(f'username="{un}"'), None, SU).get("items"):
+        api("POST", "/api/collections/users/records", {"username": un, "email": un + "@m.local", "name": un.upper(), "role": "storekeeper", "active": True, "password": "Passw0rd1234", "passwordConfirm": "Passw0rd1234"}, SU)
+    return api("POST", "/api/collections/users/auth-with-password", {"identity": un, "password": "Passw0rd1234"})["token"]
+KL = user("c113kl"); NA, NW = "73" + S[-3:], "74" + S[-3:]
+api("POST", "/api/vs/foreign/quick", {"text": f"{NA}\tЛоток 600х100 Т{S}\t33\tшт\tНЭЛТ\n{NA}\tЛоток перфорированный Т{S}\t32\tшт\tНЭЛТ", "only": True}, KL)
+r1 = api("POST", "/api/vs/foreign/report", {"text": f"{NA}\t1\tЛоток\t5\tшт\n{NA}\t2\tЛоток перф\t32\tшт", "date": "2026-12-12"}, KL)
+pv = api("POST", "/api/vs/foreign/report/preview", {"text": f"{NA}\t1\tЛоток\t9\tшт\n{NA}\t2\tЛоток перф\t32\tшт\n{NA}\t2\tЛоток перф\t30\tшт", "date": "2026-12-14"}, KL)
+R = pv.get("rows", [])
+ok("Отчёт 12.12 записан (5 и 32); отчёт 14.12 «как на листе»: поз.1 9 → было 5 → +4; поз.2 32 → ⚪ уже внесено; 30 → ⚪ «на листе меньше»",
+   r1.get("wrote") == 2 and len(R) == 3 and R[0].get("st") == "ok" and R[0].get("qty") == 4 and R[0].get("base") == 5 and R[0].get("total") == 9 and R[1].get("st") == "dup" and not R[1].get("less") and R[2].get("st") == "dup" and R[2].get("less"), R)
+r2 = api("POST", "/api/vs/foreign/report", {"text": f"{NA}\t1\tЛоток\t9\tшт\n{NA}\t2\tЛоток перф\t32\tшт", "date": "2026-12-14"}, KL)
+FI = api("GET", "/api/collections/foreign_issues/records?perPage=50&sort=created&filter=" + urllib.parse.quote(f"number='{NA}'"), None, SU).get("items", [])
+IT = api("GET", "/api/collections/request_items/records?sort=sort,created&filter=" + urllib.parse.quote(f"request='{FI[0]['request']}'"), None, SU).get("items", []) if FI else []
+ok("Записано только +4: в заявке поз.1 = 9, поз.2 = 32 (не 64); в журнале «🤝 Чужие» строки 5, 32, 4", r2.get("wrote") == 1 and [x["qty_issued"] for x in IT] == [9, 32] and [x["qty"] for x in FI] == [5, 32, 4], ([x["qty_issued"] for x in IT], [x["qty"] for x in FI]))
+api("POST", "/api/vs/foreign/report", {"text": f"{NW}\t1\tКабель Т{S}\t3\tм", "date": "2026-12-12"}, KL)
+api("POST", "/api/vs/foreign/report", {"text": f"{NW}\t1\tКабель Т{S}\t5\tм", "date": "2026-12-14"}, KL)
+api("POST", "/api/vs/foreign/quick", {"text": f"{NW}\tКабель Т{S}\t10\tм\tНЭЛТ", "only": True}, KL); api("POST", "/api/vs/foreign/pending/retry", {}, KL)
+FW = api("GET", "/api/collections/foreign_issues/records?filter=" + urllib.parse.quote(f"number='{NW}'"), None, SU).get("items", [])
+IW = api("GET", "/api/collections/request_items/records?filter=" + urllib.parse.quote(f"request='{FW[0]['request']}'"), None, SU).get("items", []) if FW else []
+ok("Ukrštanje «⏳ Ждут заявки»: 3 (12.12) и 5 (14.12) до заявки → после заведения выдано 5, не 8", [x["qty_issued"] for x in IW] == [5] and sorted(x["qty"] for x in FW) == [2, 3], ([x["qty_issued"] for x in IW], [x["qty"] for x in FW]))
 def done(pg): pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=120000)
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
@@ -73,6 +102,9 @@ with sync_playwright() as p:
     if not apij("GET", "/api/collections/users/records?filter=" + urllib.parse.quote('username="c113kl"'), None, SU).get("items"):
         apij("POST", "/api/collections/users/records", {"username": "c113kl", "email": "c113kl@m.local", "name": "C113", "role": "storekeeper", "active": True, "password": "Passw0rd1234", "passwordConfirm": "Passw0rd1234"}, SU)
     pg.goto(B + "/"); pg.fill("#li", "c113kl"); pg.fill("#lp", "Passw0rd1234"); pg.click("#lb"); pg.wait_for_timeout(3000)
+    pg.goto(B + "/#/foreign"); pg.wait_for_timeout(3000); pg.fill("#ert", f"{NA}\t1\tЛоток\t12\tшт"); pg.wait_for_timeout(1800); t = pg.inner_text("#erp")
+    ok("Экран: в просмотре «было 9 → +3» и подсказка «Выдано — всего по позиции»", "было 9" in t and "+3" in t and "всего по позиции" in pg.inner_text("#ercard"), t[:300])
+    pg.goto(B + "/"); pg.wait_for_timeout(2500)
     ok("Ukrštanje 🚀 Быстро: плитка «Сверка УПД: ЕСО / 1С ↔ ВК»", pg.evaluate("!!(QK_ACT.sverka&&QK_ACT.sverka[4]()&&/1С/.test(QK_ACT.sverka[1]))"))
     br.close()
 print(f"\nИТОГ 1.9.113: {sum(1 for _, c in RES if c)} из {len(RES)}")
