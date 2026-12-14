@@ -39,6 +39,18 @@ V = [("Угол 50х50", "А ГРУПП", "АГАG0110-239", "01.10.2024"), ("Т
 for i, (m, sup, no, d) in enumerate(V):
     r = 4 + i; v.cell(r, 1, i + 1); v.cell(r, 2, m); v.cell(r, 28, "82"); v.cell(r, 30, sup); v.cell(r, 31, no); v.cell(r, 32, D(d)); v.cell(r, 33, D(d))
 vk = os.path.join(tmp, "VK_test.xlsm"); wv.save(vk)
+vk2 = os.path.join(tmp, "VK_compressed.xlsx")   # как «сжатый» файл: <v xml:space="preserve">, текст прямо в ячейке (t="str"), без sharedStrings
+with zipfile.ZipFile(vk) as zi, zipfile.ZipFile(vk2, "w", zipfile.ZIP_DEFLATED) as zo:
+    import re as _re
+    sst = zi.read("xl/sharedStrings.xml").decode() if "xl/sharedStrings.xml" in zi.namelist() else ""
+    SS = [_re.sub(r"<[^>]+>", "", m) for m in _re.findall(r"<si>(.*?)</si>", sst, _re.S)]
+    for it in zi.infolist():
+        b = zi.read(it.filename)
+        if it.filename.startswith("xl/worksheets/sheet"):
+            x = b.decode()
+            x = _re.sub(r'<c r="([A-Z]+\d+)"([^>]*?) t="s"([^>]*)><v>(\d+)</v></c>', lambda m: f'<c r="{m.group(1)}"{m.group(2)} t="str"{m.group(3)}><v xml:space="preserve">{SS[int(m.group(4))]}</v></c>', x)
+            x = x.replace("<v>", '<v xml:space="preserve">'); b = x.encode()
+        zo.writestr(it, b)
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     br = p.chromium.launch(); ctx = br.new_context(accept_downloads=True, viewport={"width": 1280, "height": 900}); pg = ctx.new_page()
@@ -70,6 +82,9 @@ with sync_playwright() as p:
     bad = os.path.join(tmp, "bad.xlsx"); open(bad, "wb").write(b"PK\x03\x04garbage" * 100)
     pg.goto(B + "/sverka.html"); pg.set_input_files("#ecof", bad); pg.set_input_files("#vkf", vk); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=60000)
     ok("Повреждённый файл — понятная ошибка", "❌" in pg.inner_text("#st") and ("не открывается" in pg.inner_text("#st") or "повреждён" in pg.inner_text("#st")), pg.inner_text("#st"))
+    pg.goto(B + "/sverka.html"); pg.set_input_files("#ecof", eco); pg.set_input_files("#vkf", vk2); pg.uncheck("#pr"); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=60000)
+    R2 = pg.evaluate("({ok:ST.R.ok,typo:ST.R.typo.length,noEco:ST.R.noEco.length,sup:ST.V.docs.filter(v=>v.sup).length})")
+    ok("«Сжатый» файл (xml:space, текст в ячейке) — тот же результат, поставщики прочитаны", R2 == {"ok": 3, "typo": 2, "noEco": 2, "sup": 7}, R2)
     ok("Bez JS grešaka", not errs, errs)
     # ukrštanje: плитка в приложении
     SU = json.loads(urllib.request.urlopen(urllib.request.Request(B + "/api/collections/_superusers/auth-with-password", data=json.dumps({"identity": "root@t.local", "password": "Passw0rd1234"}).encode(), headers={"Content-Type": "application/json"})).read())["token"]

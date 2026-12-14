@@ -170,7 +170,7 @@ async function eachRow(book, sheet, onRow, say) {
       while ((cm = reC.exec(rm[2]))) {
         const a = cm[3] || "", body = cm[4] || ""; let v = "";
         if (/t="inlineStr"/.test(a)) { body.replace(/<t[^>]*>([\s\S]*?)<\/t>/g, (x, y) => { v += y; return x; }); v = unx(v); }
-        else { const vm = body.match(/<v>([\s\S]*?)<\/v>/); if (!vm) continue; v = /t="s"/.test(a) ? (book.ss[+vm[1]] || "") : unx(vm[1]); }
+        else { const vm = body.match(/<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/);   /* <v xml:space="preserve"> — так пишут «сжатые» файлы */ if (!vm) continue; v = /t="s"/.test(a) ? (book.ss[+vm[1]] || "") : unx(vm[1]); }
         if (v !== "") cells[colNum(cm[1])] = v;
       }
       if (onRow(+rm[1], cells) === false) { stop = true; break; }
