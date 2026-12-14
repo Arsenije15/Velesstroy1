@@ -27,6 +27,7 @@ E = [("Проектная", "арматура", "А ГРУПП ООО (ОП в �
 for i, (vp, kr, sup, vid, no, d, sm) in enumerate(E):
     r = 6 + i; ws.cell(r, 1, "ГМ-%06d" % (i + 1)); ws.cell(r, 2, "Геленджик Марина"); ws.cell(r, 3, D(d)); ws.cell(r, 4, vp); ws.cell(r, 5, kr); ws.cell(r, 6, sup)
     ws.cell(r, 12, vid); ws.cell(r, 13, no); ws.cell(r, 14, D(d)); ws.cell(r, 15, sm)
+    ws.cell(r, 9, "23-РБУ" if no == "14521" else "82")   # 14521 (Юг-Бетон-Сервис) — спецификация РБУ
 w2 = wb.create_sheet("Приход давал"); w2.cell(5, 5, "Документ поставки"); w2.cell(5, 2, "Дата\nпринятия\nгруза"); w2.cell(5, 3, "Наименование ТМЦ"); w2.cell(5, 4, "Заказчик")
 for k, h in enumerate(["Наим-ние", "№", "Дата", "Сумма", "Вид\nдок-та"]): w2.cell(6, 5 + k, h)
 for k in range(1, 12): w2.cell(7, k, k)
@@ -41,7 +42,7 @@ V = [("Угол 50х50", "А ГРУПП", "АГАG0110-239", "01.10.2024"), ("Т
      ("Плита", "Блок-ЮГ", "ЦБ-527", "18.02.2025"), ("Кабель ВВГ", "Черномортранснефть", "ДВ-15", "05.06.2025"),
      ("Лист Ст3 14х1500", "НПК СПЕЦИАЛЬНАЯ МЕТАЛЛУРГИЯ", "СМ-ЛРГ009165", "22.06.2026"), ("Цемент ЦЕМ I", "НЦ", "00ЦБ-ПР6309", "20.06.2026")]
 for i, (m, sup, no, d) in enumerate(V):
-    r = 4 + i; v.cell(r, 1, i + 1); v.cell(r, 2, m); v.cell(r, 28, "82"); v.cell(r, 30, sup); v.cell(r, 31, no); v.cell(r, 32, D(d)); v.cell(r, 33, D(d))
+    r = 4 + i; v.cell(r, 1, i + 1); v.cell(r, 2, m); v.cell(r, 28, "20-РБУ" if no == "ЦБ-527" else "82"); v.cell(r, 30, sup); v.cell(r, 31, no); v.cell(r, 32, D(d)); v.cell(r, 33, D(d))
 vk = os.path.join(tmp, "VK_test.xlsm"); wv.save(vk)
 vk2 = os.path.join(tmp, "VK_compressed.xlsx")   # как «сжатый» файл: <v xml:space="preserve">, текст прямо в ячейке (t="str"), без sharedStrings
 with zipfile.ZipFile(vk) as zi, zipfile.ZipFile(vk2, "w", zipfile.ZIP_DEFLATED) as zo:
@@ -62,8 +63,8 @@ with sync_playwright() as p:
     pg.on("request", lambda r: sent.append(r.url) if r.method != "GET" else None)
     pg.goto(B + "/sverka.html"); pg.wait_for_timeout(800)
     ok("Страница /sverka.html открывается без входа", pg.query_selector("#go") is not None and "Сверка УПД" in pg.title())
-    ok("«Не считать материалы» по умолчанию: цемент, портландцемент, песок, бетон", pg.input_value("#ex") == "цемент, портландцемент, песок, бетон")
-    pg.fill("#ex", "")
+    ok("По умолчанию: «Не считать материалы» цемент, портландцемент, песок, бетон; спецификации «РБУ»", pg.input_value("#ex") == "цемент, портландцемент, песок, бетон" and pg.input_value("#exs") == "РБУ")
+    pg.fill("#ex", ""); pg.fill("#exs", "")
     pg.set_input_files("#ecof", vk); pg.set_input_files("#vkf", eco)   # перепутаны местами
     pg.uncheck("#pr"); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=120000)
     ok("Готово; файлы перепутаны — программа сама поменяла местами", "Готово" in pg.inner_text("#st") and "ECO_test" in pg.inner_text("#econ"), pg.inner_text("#st"))
@@ -82,17 +83,22 @@ with sync_playwright() as p:
     R3 = pg.evaluate("({noVk:ST.R.noVk.map(e=>e.no),skipped:ST.R.skipped,eco:ST.R.eco.length})")
     ok("«Не считать: цемент, бетон» — убраны 00ЦБ-ПР6308 (цемент) и 14521 (бетон)", "00ЦБ-ПР6308" not in R3["noVk"] and R3["skipped"] >= 3, R3)
     pg.fill("#ex", ""); pg.dispatch_event("#ex", "change"); pg.wait_for_timeout(300)
+    pg.fill("#exs", "РБУ"); pg.dispatch_event("#exs", "change"); pg.wait_for_timeout(400)
+    R4 = pg.evaluate("({typo:ST.R.typo.map(x=>x.e.no),noEco:ST.R.noEco.map(v=>v.no),spec:(ST.R.noVk.find(e=>e.no==='230')||{}).spec})")
+    ok("«Не считать спецификации: РБУ» — 14521 (23-РБУ) убран из ЕСО, ЦБ-527 (20-РБУ) из ВК; № спецификации в списке", "14521" not in R4["typo"] and "ЦБ-527" not in R4["noEco"] and R4["spec"] == "82", R4)
+    ok("Колонка «№ спец.» на экране", "№ спец." in pg.inner_text("#res"))
+    pg.fill("#exs", ""); pg.dispatch_event("#exs", "change"); pg.wait_for_timeout(300)
     with pg.expect_download() as d: pg.click("#xl")
     z = zipfile.ZipFile(d.value.path()); xs = {n: z.read(n).decode() for n in z.namelist() if n.endswith(".xml")}
     allx = "".join(xs.values())
-    ok("Excel: 4 листа (Итог, Нет во входном контроле, Нет в ЕСО, Опечатки), цветной, с номерами", len([n for n in xs if n.startswith("xl/worksheets/")]) == 4 and "Опечатки" in allx and "14251" in allx and "ЦБ-527" in allx and "fill" in xs.get("xl/styles.xml", ""))
+    ok("Excel: 4 листа (Итог, Нет во входном контроле, Нет в ЕСО, Опечатки), цветной, с номерами и «№ спецификации»", len([n for n in xs if n.startswith("xl/worksheets/")]) == 4 and "Опечатки" in allx and "14251" in allx and "ЦБ-527" in allx and "№ спецификации" in allx and "fill" in xs.get("xl/styles.xml", ""))
     ok("Файлы никуда не отправлялись (ни одного POST/PUT)", not sent, sent)
     pg.goto(B + "/sverka.html"); pg.set_input_files("#ecof", eco); pg.set_input_files("#vkf", eco); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=60000)
     ok("Два раза ЕСО — понятная ошибка про лист «№ М-15»", "М-15" in pg.inner_text("#st"), pg.inner_text("#st"))
     bad = os.path.join(tmp, "bad.xlsx"); open(bad, "wb").write(b"PK\x03\x04garbage" * 100)
     pg.goto(B + "/sverka.html"); pg.set_input_files("#ecof", bad); pg.set_input_files("#vkf", vk); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=60000)
     ok("Повреждённый файл — понятная ошибка", "❌" in pg.inner_text("#st") and ("не открывается" in pg.inner_text("#st") or "повреждён" in pg.inner_text("#st")), pg.inner_text("#st"))
-    pg.goto(B + "/sverka.html"); pg.set_input_files("#ecof", eco); pg.set_input_files("#vkf", vk2); pg.uncheck("#pr"); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=60000)
+    pg.goto(B + "/sverka.html"); pg.set_input_files("#ecof", eco); pg.set_input_files("#vkf", vk2); pg.uncheck("#pr"); pg.fill("#ex", ""); pg.fill("#exs", ""); pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=60000)
     R2 = pg.evaluate("({ok:ST.R.ok,typo:ST.R.typo.length,noEco:ST.R.noEco.length,sup:ST.V.docs.filter(v=>v.sup).length})")
     ok("«Сжатый» файл (xml:space, текст в ячейке) — тот же результат, поставщики прочитаны", R2 == {"ok": 4, "typo": 4, "noEco": 2, "sup": 9}, R2)
     ok("Bez JS grešaka", not errs, errs)
