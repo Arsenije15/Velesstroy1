@@ -6769,15 +6769,17 @@ async function fqPreview0(){const t=$("#fqt")&&$("#fqt").value.trim();const box=
 // 1.9.105: 📄 склеенный PDF с чужими заявками → строки в быстрый ввод (сервер читает таблицы по колонкам; сканы — списком)
 async function fqPdf(file){const box=$("#fqpdf");box.innerHTML=`<div class="muted">⏳ Загружаю PDF…</div>`;
   const fd=new FormData();fd.append("uploaded_by",S.user.id);fd.append("file",file);
-  let j;try{const up=await api("POST","/api/collections/request_ocr/records",fd,true);box.innerHTML=`<div class="muted">⏳ Читаю заявки… до минуты на большой файл</div>`;j=await api("POST","/api/vs/foreign/quick/pdf",{upload:up.id})}
+  let j;try{const up=await api("POST","/api/collections/request_ocr/records",fd,true);box.innerHTML=`<div class="muted">⏳ Читаю заявки… текст — до минуты, сканы — до 30 с на страницу</div>`;j=await api("POST","/api/vs/foreign/quick/pdf",{upload:up.id})}
   catch(e){box.innerHTML=`<div class="banner red">${esc(e.message)}</div>`;return}
   const Z=j.zayavki||[],N=Z.filter(z=>z.notes&&z.notes.length),sc=j.scans||[];
   box.innerHTML=`<div class="banner" style="border-left:4px solid #22c55e">📄 Прочитано: заявок <b>${Z.length}</b>, строк <b>${Z.reduce((a,z)=>a+z.rows,0)}</b> из ${j.pages} стр.</div>
    ${N.length?`<div class="banner" style="border-left:4px solid #f59e0b">⚠ Проверьте:<br>${N.map(z=>`№ ${esc(z.no)}: ${z.notes.map(esc).join(" ")}`).join("<br>")}</div>`:""}
-   ${(j.check_left||[]).length?`<div class="banner" style="border-left:4px solid #3b82f6">🖼 Сканы сверх 15 страниц не распознавались — стр. ${j.check_left.join(", ")}: отправьте их отдельным PDF.</div>`:""}
+   ${(j.check_left||[]).length?`<div class="banner" style="border-left:4px solid #3b82f6">🖼 Сканы сверх 20 страниц не распознавались — стр. ${j.check_left.join(", ")}: отправьте их отдельным PDF.</div>`:""}
    <div id="fqchk"></div>`;
   $("#fqt").value=j.text;fqPreview();fqCheck(j.check||[]);($("#fqchk .card")||$("#fqt")).scrollIntoView({behavior:"smooth",block:"center"})}
 // 1.9.106: сканы — распознано бесплатно на сервере, но цифры со скана путаются (7→1, 3,9→39): каждую строку подтвердить глазами по картинке
+function fqRotImg(b){const im=b.parentElement.nextElementSibling.querySelector("img");const d=((+im.dataset.rimg||0)+(+b.dataset.rotp)+360)%360;im.dataset.rimg=d;
+  im.style.transform=d?`rotate(${d}deg)`+(d%180?` scale(${Math.min(1,im.naturalHeight/im.naturalWidth||1)})`:""):"";im.style.margin=d%180?"8% 0":""}   /* 1.9.111: ⟲ ⟳ лист боком */
 function fqCheck(G){const box=$("#fqchk");if(!box)return;FG.chk=G;if(!G.length){box.innerHTML="";return}
   const junk=r=>!(String(r.material).match(/[А-Яа-яЁёA-Za-z]{3,}/g)||[]).length||(String(r.material).match(/[А-Яа-яЁёA-Za-z]{3,}/g)||[]).length<2&&!r.qty;
   const row=(gi,ri,r)=>`<div class="line" style="display:block;padding:8px 0;border-top:1px solid var(--line)" data-ck="${gi}-${ri}">
@@ -6790,11 +6792,12 @@ function fqCheck(G){const box=$("#fqchk");if(!box)return;FG.chk=G;if(!G.length){
     ${G.map((g,gi)=>`<div style="margin-top:10px;padding-top:8px;border-top:2px solid var(--line)" data-ckg="${gi}">
       <div class="g2x"><div><label class="f">№ заявки (стр. ${g.pages.join(", ")})</label><input data-ckn value="${esc(g.no)}" inputmode="numeric" style="${g.no?"":"background:#fef3c7"}" placeholder="впишите номер"></div>
        <div><label class="f">Кому</label><input data-ckw value="${esc(g.who)}" placeholder="организация — ФИО"></div></div>
-      ${g.rows.length?"":`<div class="banner">Таблица на скане не распознана — введите строки вручную по картинке.</div>${(g.previews||[]).map(b=>`<img src="data:image/jpeg;base64,${b}" alt="страница" style="width:100%;max-width:1100px;border:1px solid var(--line)">`).join("")}`}
+      ${g.rows.length?"":`<div class="banner">Таблица на скане не распознана — введите строки вручную по картинке.</div>${(g.previews||[]).map(b=>`<div class="row noprint" style="gap:6px;margin:4px 0"><button type="button" class="btn sm" data-rotp="-90" title="Повернуть влево">⟲</button><button type="button" class="btn sm" data-rotp="90" title="Повернуть вправо">⟳</button><span class="muted" style="font-size:12px">если лист боком — поверните, чтобы читать</span></div><div style="overflow:hidden"><img data-rimg="0" src="data:image/jpeg;base64,${b}" alt="страница" style="width:100%;max-width:1100px;border:1px solid var(--line);transition:transform .2s"></div>`).join("")}`}
       <div data-ckrows>${g.rows.map((r,ri)=>row(gi,ri,r)).join("")}</div>
       <button class="btn sm" data-ckadd="${gi}">＋ Добавить строку</button></div>`).join("")}
     <div id="ckerr" style="color:var(--r);font-size:13px;margin-top:6px"></div>
     <button class="btn g big" id="ckok" style="width:100%;margin-top:10px">✅ Добавить проверенное в быстрый ввод</button></div>`;
+  box.querySelectorAll("[data-rotp]").forEach(b=>b.onclick=()=>fqRotImg(b));
   box.querySelectorAll("[data-ckadd]").forEach(b=>b.onclick=()=>{const gi=+b.dataset.ckadd,R=box.querySelector(`[data-ckg="${gi}"] [data-ckrows]`);R.insertAdjacentHTML("beforeend",row(gi,R.children.length,{material:"",qty:"",unit:"шт"}));R.lastElementChild.querySelector("[data-ckm]").focus()});
   $("#ckok").onclick=()=>{const L=[],err=[];
     box.querySelectorAll("[data-ckg]").forEach(gd=>{const no=gd.querySelector("[data-ckn]").value.trim(),w=gd.querySelector("[data-ckw]").value.trim().replace(/\t/g," ");

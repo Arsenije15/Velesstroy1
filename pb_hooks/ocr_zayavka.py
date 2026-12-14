@@ -83,6 +83,14 @@ def osd_rotation(img):
     except Exception:
         return 0
 
+def flatten(img):
+    # 1.9.111: фото с телефона — убрать тень и неровный свет (фон делим на размытую копию), поднять контраст. Бесплатно, на сервере.
+    g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+    bg = cv2.medianBlur(cv2.dilate(g, np.ones((7, 7), np.uint8)), 31)
+    n = cv2.normalize(255 - cv2.absdiff(g, bg), None, 0, 255, cv2.NORM_MINMAX)
+    n = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(n)
+    return cv2.cvtColor(n, cv2.COLOR_GRAY2BGR)
+
 def deskew(img):
     # фото с телефона: выровнять небольшой наклон (до ±7°) по длинным линиям таблицы
     g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
@@ -307,6 +315,7 @@ def page_rows(img, first, prev=None):
     clean = g.copy(); clean[lines > 0] = 255
     ys, xs = tb["ys"], tb["xs"]
     bands = [(ys[i], ys[i + 1]) for i in range(len(ys) - 1)]
+    if not bands: return None, [], {}   # 1.9.111: одна линия — не таблица (раньше падало на всём файле)
     start = None
     for i, (a, b) in enumerate(bands):
         if b - a >= 80 and i > 0 and bands[i - 1][1] - bands[i - 1][0] < 65:
@@ -494,11 +503,12 @@ def main(path):
         if magic.startswith(b"%PDF"):
             textpdf = pdf_text_chars(path) > 200
             if textpdf: scans = big_images(path)
-            subprocess.run(["pdftoppm", "-r", "300", "-png", "-l", "6", path, os.path.join(tmp, "p")], check=True, timeout=120)
+            subprocess.run(["pdftoppm", "-r", "300", "-png", "-l", "20" if CROPS[0] else "6", path, os.path.join(tmp, "p")], check=True, timeout=300)   # 1.9.111: проверка сканов — до 20 стр.
             pages = sorted(os.path.join(tmp, x) for x in os.listdir(tmp) if x.endswith(".png"))
         else:
             pages = [path]
         header, items, dbg = {}, [], []
+        docs = [{"header": {}, "pages": []}]   # 1.9.111: в одном PDF несколько заявок (фото подряд) — новая заявка там, где на странице своя шапка таблицы
         prev, prev_rot = None, None
         global WORDS
         for i, p in enumerate(pages):
@@ -520,11 +530,24 @@ def main(path):
             img, skew = deskew(img)
             rot = osd_rotation(img)
             tries = ([prev_rot] if prev_rot is not None else []) + [rot] + [r for r in (0, 90, 270, 180) if r != rot and r != prev_rot]
-            for r in tries:
-                h, its, d = page_rows(rotate(img, r), not header, prev)
-                if not d.get("nohead") and d.get("cols"): rot = r; break
-            else:
-                h, its, d = {}, [], {}
+            first = (not header) or CROPS[0]
+            flat = False
+            for base in (img, None):
+                if base is None:   # 1.9.111: таблица не нашлась — ещё раз по снимку без тени
+                    base = flatten(img); flat = True
+                for r in tries:
+                    h, its, d = page_rows(rotate(base, r), first, prev)
+                    if not d.get("nohead") and d.get("cols"): rot = r; break
+                else:
+                    h, its, d = {}, [], {}
+                if d.get("cols"): break
+            d["flat"] = flat
+            if CROPS[0] and d.get("cols") and not d.get("cont") and any(x.get("doc") == len(docs) - 1 for x in items):
+                docs.append({"header": {}, "pages": []})
+            if CROPS[0]:
+                docs[-1]["pages"].append(i + 1)
+                if h and not docs[-1]["header"]: docs[-1]["header"] = h
+                for it in its: it["doc"] = len(docs) - 1
             if d.get("cols") and not d.get("cont"): prev, prev_rot = {"n": d["n"], "ratios": d["ratios"]}, rot
             elif d.get("cols"): prev_rot = rot
             for it in its: it["page"] = i + 1
@@ -534,6 +557,7 @@ def main(path):
         fix_units(items)
         for it in items: check_doc(it)
         res = {"header": header, "items": items, "pages": len(pages), "ms": int((time.time() - t0) * 1000), "debug": dbg}
+        if CROPS[0]: res["docs"] = docs
         if BLURRY[0]: res["warning"] = BLUR_WARN
         out(res)
     except Exception as e:

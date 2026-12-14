@@ -11,7 +11,7 @@ routerAdd("POST", "/api/vs/chat/save", (e) => {
 routerAdd("GET", "/api/vs/chat/list", (e) => {
   require(`${__hooks}/lib1981.js`).auth(e, ["admin", "manager", "storekeeper", "viewer"]);
   const q = e.request.url.query();
-  return e.json(200, require(`${__hooks}/lib19110.js`).list($app, { q: q.get("q"), days: q.get("days"), who: q.get("who"), kind: q.get("kind") }));
+  return e.json(200, require(`${__hooks}/lib19110.js`).list($app, { q: q.get("q"), days: q.get("days"), who: q.get("who"), kind: q.get("kind"), day: q.get("day") }));
 }, $apis.requireAuth("users"));
 routerAdd("POST", "/api/vs/chat/apply", (e) => {
   const a = require(`${__hooks}/lib1981.js`).auth(e);

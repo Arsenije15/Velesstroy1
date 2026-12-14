@@ -27,15 +27,24 @@ function shortWho(h) {
   return o && p ? o + " — " + p : (o || p);
 }
 function scanCheck(app, path, groups) {
-  const res = [], MAXP = 15; let used = 0, left = [];
+  const res = [], MAXP = 20; let used = 0, left = [];   /* 1.9.111: было 15 */
   (groups || []).forEach((g) => {
     if (used + g.pages.length > MAXP) { left = left.concat(g.pages); return; }
     used += g.pages.length;
-    const j = pyRun(app, [`${__hooks}/zay_ocr_pages.py`, path, g.pages.join(",")], 600);
+    const j = pyRun(app, [`${__hooks}/zay_ocr_pages.py`, path, g.pages.join(",")], 1600);
+    const rowOf = (it) => ({ material: it.material || "", qty: it.qty == null ? "" : String(it.qty).replace(/\.0+$/, "").replace(".", ","), unit: it.unit || "", crop: it.crop || "", struck: !!it.struck, warn: it.warn || [] });
+    const D = j.docs || [];
+    if (D.length > 1) {   /* 1.9.111: несколько заявок в одной пачке фото — каждая своей группой */
+      D.forEach((dd, k) => {
+        if (!dd.pages || !dd.pages.length) return;
+        const h = dd.header || {};
+        res.push({ no: String(h.number || (k === 0 ? g.no : "") || ""), who: shortWho(h), pages: dd.pages, error: "", rows: (j.items || []).filter((it) => it.doc === k).map(rowOf), previews: [] });
+      });
+      return;
+    }
     const h = j.header || {};
     res.push({ no: String(h.number || g.no || ""), who: shortWho(h), pages: g.pages, error: j.error || "",
-      rows: (j.items || []).map((it) => ({ material: it.material || "", qty: it.qty == null ? "" : String(it.qty).replace(/\.0+$/, "").replace(".", ","), unit: it.unit || "", crop: it.crop || "", struck: !!it.struck, warn: it.warn || [] })),
-      previews: j.previews || [] });
+      rows: (j.items || []).map(rowOf), previews: j.previews || [] });
   });
   return { check: res, left: left };
 }

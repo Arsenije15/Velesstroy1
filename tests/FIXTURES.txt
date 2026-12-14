@@ -94,3 +94,4 @@ Alatke van repoa: rclone u PATH (/usr/local/bin), /tmp/dl/bundletool.jar i /tmp/
 /home/claude/pbtest/zmix28.pdf — 1.9.105: заявки 7248–7272 (сканы стр. 10, 13, 21, 22, 25)
 /home/claude/pbtest/zmix_expected.json — 1.9.105: проверенные вручную строки всех 68 заявок (для сравнения)
 /home/claude/pbtest/z7227scan.pdf — sken zajavke 7227 (5 str., ГСН1, poz. 25 precrtana); besplatni OCR: 6 grešaka u 37 redova (12.12.2026)
+  ztwoscan.pdf   (1.9.111: 7262 kao slika, 1 str. + z7227scan.pdf 5 str. — dve zajavke u jednom paketu skenova; pravi se: pdftoppm -r 200 7262.pdf → PIL u PDF → pdfunite sa z7227scan.pdf)
