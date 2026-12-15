@@ -219,13 +219,15 @@ async function readVk(book, say) {
     const H = await headOf(book, sh);
     const no = findCol(H, /^№\s*м-?\s*15/); if (!no) continue;
     const dt = findCol(H, /^дата\s*м-?\s*15/), sup = findCol(H, /^зак[а]?чик|^заказчик|подрядчик/), fact = findCol(H, /фактическая дата/), mat = 1;
+    const rOf = findCol(H, /^соответствие проверил/), rVk = findCol(H, /^визуальный и инструментальный/);   /* 1.9.114: ответственные из ЖВК — для листа «Опечатки» (Кристина) */
     const spec = Object.keys(H[no.row]).map(Number).filter((k) => k < no.col && /^номер$/.test(low(H[no.row][k]))).pop();
     const docs = new Map(); let rows = 0;
     await eachRow(book, sh, (rn, c) => {
       if (rn <= no.row) return;
       const v = c[no.col]; if (v == null || String(v).trim() === "") return;
       rows++; const n = norm(v), d = toDate(dt ? c[dt.col] : ""), sp = sup ? String(c[sup.col] || "").trim() : "", key = n + "|" + (supKey(sp)[0] || "");   /* один номер у разных поставщиков — разные документы */
-      let o = docs.get(key); if (!o) { o = { no: String(v).trim(), n, dates: [], sup: sup ? String(c[sup.col] || "").trim() : "", rows: 0, mats: [], spec: spec != null ? String(c[spec] || "") : "", fact: fact ? toDate(c[fact.col]) : null, first: rn }; docs.set(key, o); }
+      let o = docs.get(key); if (!o) { o = { no: String(v).trim(), n, dates: [], sup: sup ? String(c[sup.col] || "").trim() : "", rows: 0, mats: [], spec: spec != null ? String(c[spec] || "") : "", fact: fact ? toDate(c[fact.col]) : null, first: rn, rOf: "", rVk: "" }; docs.set(key, o); }
+      if (!o.rOf && rOf && c[rOf.col]) o.rOf = String(c[rOf.col]).trim(); if (!o.rVk && rVk && c[rVk.col]) o.rVk = String(c[rVk.col]).trim();
       o.rows++; if (d && !o.dates.some((x) => +x === +d)) o.dates.push(d); if (o.mats.length < 3 && c[mat]) o.mats.push(String(c[mat]).slice(0, 80));
       if (!o.sup && sup && c[sup.col]) o.sup = String(c[sup.col]).trim();
     }, say);
@@ -364,7 +366,7 @@ function rerun1c() {
     <div class="c g"><b>${R.ok}</b>совпало с ВК</div><div class="c r"><b>${R.noVk.length}</b>есть в 1С — нет во входном контроле<br><small>из них «Пройден ВК = Да»: ${X.noVkYes.length}</small></div><div class="c y"><b>${R.noEco.length}</b>есть во входном контроле — нет в 1С</div>${R.typo.length ? `<div class="c o"><b>${R.typo.length}</b>похоже на опечатку</div>` : ""}
     <div class="c y"><b>${X.inVkNo.length}</b>в 1С «Пройден ВК = Нет», а во входном контроле есть</div>${ST.E ? `<div class="c r"><b>${X.cNoE.length}</b>только в 1С (нет в ЕСО)</div><div class="c y"><b>${X.eNoC.length}</b>только в ЕСО (нет в 1С)</div>` : ""}</div>
    <h3>🔴 Есть в 1С — нет во входном контроле (${R.noVk.length})</h3>${tb(R.noVk, ["№ УПД", "Дата", "Контрагент", "№ спец.", "Проектная", "«Пройден ВК» в 1С", "Сумма", "Ответственный", "Заметка"], (c) => [c.no, dmy(c.date), c.sup, c.spec, c.vp === "Проектная" ? "Да" : "Нет", c.vk1c, c.sum, c.resp, c.note])}
-   ${R.typo.length ? `<h3>🟠 1С: похоже на опечатку (${R.typo.length})</h3>${tb(R.typo, ["1С: №", "Входной контроль: №", "Дата 1С", "Дата ВК", "Контрагент 1С", "Поставщик ВК"], (x) => [x.e.no, x.v.no, dmy(x.e.date), x.v.dates.map(dmy).join(", "), x.e.sup, x.v.sup])}` : ""}
+   ${R.typo.length ? `<h3>🟠 1С: похоже на опечатку (${R.typo.length})</h3>${tb(R.typo, ["1С: №", "Входной контроль: №", "Дата 1С", "Дата ВК", "Контрагент 1С", "Поставщик ВК", "Отв. 1С", "ЖВК: оформил"], (x) => [x.e.no, x.v.no, dmy(x.e.date), x.v.dates.map(dmy).join(", "), x.e.sup, x.v.sup, x.e.resp || "", x.v.rOf || ""])}` : ""}
    <h3>🟡 Есть во входном контроле — нет в 1С (${R.noEco.length})</h3>${tb(R.noEco, ["№ УПД (№ М-15)", "Дата", "Поставщик", "Строк", "Материалы", "Спецификация"], (v) => [v.no, v.dates.map(dmy).join(", "), v.sup, v.rows, v.mats.join("; "), v.spec])}
    <h3>🟡 В 1С «Пройден ВК = Нет», а во входном контроле запись есть (${X.inVkNo.length})</h3>${tb(X.inVkNo, ["№ УПД", "Дата", "Контрагент", "№ спец.", "Ответственный"], (c) => [c.no, dmy(c.date), c.sup, c.spec, c.resp])}`;
 }
@@ -373,7 +375,7 @@ function rerunEco() {
   return `<h2 style="font-size:18px;margin:18px 0 4px">ЕСО ↔ Входной контроль</h2><div class="cards"><div class="c"><b>${R.eco.length}</b>УПД в ЕСО<br><small>листы: ${esc(ST.E.sheets.join(", "))}${R.skipped ? ` · не считаю (${esc(opts().ex.concat(opts().exs.map((x) => "спец. " + x.toUpperCase())).join(", "))}): ${R.skipped}` : ""}</small></div><div class="c"><b>${R.vk.length}</b>УПД во входном контроле<br><small>строк материалов: ${ST.V.rows}</small></div>
     <div class="c g"><b>${R.ok}</b>совпало</div><div class="c r"><b>${R.noVk.length}</b>есть в ЕСО — нет во входном контроле</div><div class="c y"><b>${R.noEco.length}</b>есть во входном контроле — нет в ЕСО</div>${R.typo.length ? `<div class="c o"><b>${R.typo.length}</b>похоже на опечатку: номер отличается на 1–2 знака</div>` : ""}</div>
    <h3>🔴 Есть в ЕСО — нет во входном контроле (${R.noVk.length})</h3>${tb(R.noVk, ["№ УПД", "Дата", "Вид", "Поставщик", "№ спец.", "Краткое наименование", "Вид поставки", "Сумма", "Заметка"], (e) => [e.no, dmy(e.date), e.vid, e.sup, e.spec, e.kr, e.vp, isFinite(+e.sum) && e.sum !== "" ? (+e.sum).toLocaleString("ru-RU", { maximumFractionDigits: 2 }) : e.sum, e.note])}
-   ${R.typo.length ? `<h3>🟠 Похоже на опечатку — номер отличается на 1–2 знака (${R.typo.length})</h3>${tb(R.typo, ["ЕСО: №", "Входной контроль: №", "Дата ЕСО", "Дата ВК", "Поставщик ЕСО", "Поставщик ВК", "Спец. ЕСО", "Спец. ВК"], (x) => [x.e.no, x.v.no, dmy(x.e.date), x.v.dates.map(dmy).join(", "), x.e.sup, x.v.sup, x.e.spec, x.v.spec])}` : ""}
+   ${R.typo.length ? `<h3>🟠 Похоже на опечатку — номер отличается на 1–2 знака (${R.typo.length})</h3>${tb(R.typo, ["ЕСО: №", "Входной контроль: №", "Дата ЕСО", "Дата ВК", "Поставщик ЕСО", "Поставщик ВК", "Спец. ЕСО", "Спец. ВК", "ЖВК: оформил"], (x) => [x.e.no, x.v.no, dmy(x.e.date), x.v.dates.map(dmy).join(", "), x.e.sup, x.v.sup, x.e.spec, x.v.spec, x.v.rOf || ""])}` : ""}
    <h3>🟡 Есть во входном контроле — нет в ЕСО (${R.noEco.length})</h3>${tb(R.noEco, ["№ УПД (№ М-15)", "Дата", "Поставщик", "Строк", "Материалы", "Спецификация"], (v) => [v.no, v.dates.map(dmy).join(", "), v.sup, v.rows, v.mats.join("; "), v.spec])}
 `;
 }
@@ -385,8 +387,8 @@ function xl() {
   const s1 = head("ЕСТЬ В ЕСО — НЕТ ВО ВХОДНОМ КОНТРОЛЕ", H1, R.noVk.length).concat(R.noVk.map((e) => [{ v: e.no, s: XS.sR }, { v: dmy(e.date), s: XS.txt }, { v: e.vid, s: XS.txt }, { v: e.sup, s: XS.txt }, { v: e.spec || "", s: XS.txt }, { v: e.kr, s: XS.txt }, { v: e.vp, s: XS.txt }, { v: num(e.sum), s: XS.num }, { v: dmy(e.dz), s: XS.txt }, { v: e.sheet, s: XS.txt }, { v: e.row, s: XS.txt }, { v: e.note || "", s: e.note ? XS.sO : XS.txt }]));
   const H2 = ["№ УПД (№ М-15)", "Дата", "Поставщик", "Строк", "Материалы (первые)", "Спецификация", "Строка в ВК"];
   const s2 = head("ЕСТЬ ВО ВХОДНОМ КОНТРОЛЕ — НЕТ В ЕСО", H2, R.noEco.length).concat(R.noEco.map((v) => [{ v: v.no, s: XS.sY }, { v: v.dates.map(dmy).join(", "), s: XS.txt }, { v: v.sup, s: XS.txt }, { v: v.rows, s: XS.num }, { v: v.mats.join("; "), s: XS.txt }, { v: v.spec, s: XS.txt }, { v: v.first, s: XS.txt }]));
-  const H3 = ["ЕСО: № УПД", "Входной контроль: № М-15", "Дата ЕСО", "Дата ВК", "Поставщик ЕСО", "Поставщик ВК", "Спец. ЕСО", "Спец. ВК", "Строка ЕСО", "Строка ВК"];
-  const s3 = head("ПОХОЖЕ НА ОПЕЧАТКУ — НОМЕР ОТЛИЧАЕТСЯ НА 1–2 ЗНАКА", H3, R.typo.length).concat(R.typo.map((x) => [{ v: x.e.no, s: XS.sO }, { v: x.v.no, s: XS.sO }, { v: dmy(x.e.date), s: XS.txt }, { v: x.v.dates.map(dmy).join(", "), s: XS.txt }, { v: x.e.sup, s: XS.txt }, { v: x.v.sup, s: XS.txt }, { v: x.e.spec || "", s: XS.txt }, { v: x.v.spec || "", s: XS.txt }, { v: x.e.row, s: XS.txt }, { v: x.v.first, s: XS.txt }]));
+  const H3 = ["ЕСО: № УПД", "Входной контроль: № М-15", "Дата ЕСО", "Дата ВК", "Поставщик ЕСО", "Поставщик ВК", "Спец. ЕСО", "Спец. ВК", "Строка ЕСО", "Строка ВК", "ЖВК: соответствие проверил / оформил", "ЖВК: ВК провёл"];
+  const s3 = head("ПОХОЖЕ НА ОПЕЧАТКУ — НОМЕР ОТЛИЧАЕТСЯ НА 1–2 ЗНАКА", H3, R.typo.length).concat(R.typo.map((x) => [{ v: x.e.no, s: XS.sO }, { v: x.v.no, s: XS.sO }, { v: dmy(x.e.date), s: XS.txt }, { v: x.v.dates.map(dmy).join(", "), s: XS.txt }, { v: x.e.sup, s: XS.txt }, { v: x.v.sup, s: XS.txt }, { v: x.e.spec || "", s: XS.txt }, { v: x.v.spec || "", s: XS.txt }, { v: x.e.row, s: XS.txt }, { v: x.v.first, s: XS.txt }, { v: x.v.rOf || "", s: XS.sY }, { v: x.v.rVk || "", s: XS.txt }]));
   const s0 = [[{ v: "СВЕРКА УПД: ЕСО ↔ ВХОДНОЙ КОНТРОЛЬ", s: XS.title }], [{ v: per + " · " + new Date().toLocaleString("ru-RU"), s: XS.sub }], [],
     [{ v: "УПД в ЕСО", s: XS.lbl }, { v: R.eco.length, s: XS.num }], [{ v: "УПД во входном контроле", s: XS.lbl }, { v: R.vk.length, s: XS.num }], [{ v: "Совпало", s: XS.lbl }, { v: R.ok, s: XS.sG }],
     [{ v: "Есть в ЕСО — нет во входном контроле", s: XS.lbl }, { v: R.noVk.length, s: XS.sR }], [{ v: "Есть во входном контроле — нет в ЕСО", s: XS.lbl }, { v: R.noEco.length, s: XS.sY }], [{ v: "Похоже на опечатку (номер отличается на 1–2 знака)", s: XS.lbl }, { v: R.typo.length, s: XS.sO }],
@@ -395,7 +397,7 @@ function xl() {
   let SH = ST.R ? [{ name: "Итог", cols: [52, 14], rows: s0 },
     { name: "Нет во входном контроле", cols: [20, 11, 9, 32, 14, 30, 14, 14, 13, 14, 8, 50], rows: s1, freeze: 4, filter: "A4:L" + (s1.length) },
     { name: "Нет в ЕСО", cols: [20, 22, 32, 8, 60, 14, 10], rows: s2, freeze: 4, filter: "A4:G" + (s2.length) },
-    { name: "Опечатки", cols: [20, 22, 12, 14, 32, 32, 12, 12, 10, 10], rows: s3, freeze: 4 }] : [];
+    { name: "Опечатки", cols: [20, 22, 12, 14, 32, 32, 12, 12, 10, 10, 28, 24], rows: s3, freeze: 4 }] : [];
   if (ST.R1) SH = SH.concat(xl1c(per, head, num));
   const blob = xlsxBlob(SH);
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = (ST.R1 ? (ST.R ? "Sverka_ECO_VK_1C_" : "Sverka_1C_VK_") : "Sverka_UPD_") + new Date().toISOString().slice(0, 10) + ".xlsx"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
@@ -407,8 +409,8 @@ function xl1c(per, head, num) {
   const s1 = head("1С — ЕСТЬ, ВО ВХОДНОМ КОНТРОЛЕ — НЕТ", H1, R.noVk.length).concat(R.noVk.map((c) => r1(c, XS.sR)));
   const H2 = ["№ УПД (№ М-15)", "Дата", "Поставщик", "Строк", "Материалы (первые)", "Спецификация", "Строка в ВК"];
   const s2 = head("ВХОДНОЙ КОНТРОЛЬ — ЕСТЬ, В 1С — НЕТ", H2, R.noEco.length).concat(R.noEco.map((v) => [{ v: v.no, s: XS.sY }, { v: v.dates.map(dmy).join(", "), s: XS.txt }, { v: v.sup, s: XS.txt }, { v: v.rows, s: XS.num }, { v: v.mats.join("; "), s: XS.txt }, { v: v.spec, s: XS.txt }, { v: v.first, s: XS.txt }]));
-  const H3 = ["1С: № УПД", "ВК: № М-15", "Дата 1С", "Дата ВК", "Контрагент 1С", "Поставщик ВК", "Спец. 1С", "Спец. ВК", "Строка 1С", "Строка ВК"];
-  const s3 = head("1С: ПОХОЖЕ НА ОПЕЧАТКУ — НОМЕР ОТЛИЧАЕТСЯ НА 1–2 ЗНАКА", H3, R.typo.length).concat(R.typo.map((x) => [{ v: x.e.no, s: XS.sO }, { v: x.v.no, s: XS.sO }, { v: T(x.e.date), s: XS.txt }, { v: x.v.dates.map(dmy).join(", "), s: XS.txt }, { v: x.e.sup, s: XS.txt }, { v: x.v.sup, s: XS.txt }, { v: x.e.spec || "", s: XS.txt }, { v: x.v.spec || "", s: XS.txt }, { v: x.e.row, s: XS.txt }, { v: x.v.first, s: XS.txt }]));
+  const H3 = ["1С: № УПД", "ВК: № М-15", "Дата 1С", "Дата ВК", "Контрагент 1С", "Поставщик ВК", "Спец. 1С", "Спец. ВК", "Строка 1С", "Строка ВК", "Ответственный 1С", "ЖВК: соответствие проверил / оформил", "ЖВК: ВК провёл"];
+  const s3 = head("1С: ПОХОЖЕ НА ОПЕЧАТКУ — НОМЕР ОТЛИЧАЕТСЯ НА 1–2 ЗНАКА", H3, R.typo.length).concat(R.typo.map((x) => [{ v: x.e.no, s: XS.sO }, { v: x.v.no, s: XS.sO }, { v: T(x.e.date), s: XS.txt }, { v: x.v.dates.map(dmy).join(", "), s: XS.txt }, { v: x.e.sup, s: XS.txt }, { v: x.v.sup, s: XS.txt }, { v: x.e.spec || "", s: XS.txt }, { v: x.v.spec || "", s: XS.txt }, { v: x.e.row, s: XS.txt }, { v: x.v.first, s: XS.txt }, { v: x.e.resp || "", s: XS.txt }, { v: x.v.rOf || "", s: XS.sY }, { v: x.v.rVk || "", s: XS.txt }]));
   const s4 = head("В 1С «ПРОЙДЕН ВК = НЕТ», А ВО ВХОДНОМ КОНТРОЛЕ ЗАПИСЬ ЕСТЬ", H1, X.inVkNo.length).concat(X.inVkNo.map((c) => r1(c, XS.sY)));
   const out = [];
   const s0 = [[{ v: "СВЕРКА 1С ↔ ВХОДНОЙ КОНТРОЛЬ" + (ST.E ? " (и 1С ↔ ЕСО)" : ""), s: XS.title }], [{ v: per + " · " + new Date().toLocaleString("ru-RU"), s: XS.sub }], [],
@@ -420,7 +422,7 @@ function xl1c(per, head, num) {
   out.push({ name: "Итог 1С", cols: [56, 14], rows: s0 },
     { name: "1С есть, ВК нет", cols: [20, 11, 32, 14, 34, 10, 12, 14, 24, 9, 50], rows: s1, freeze: 4, filter: "A4:K" + s1.length },
     { name: "ВК есть, 1С нет", cols: [20, 22, 32, 8, 60, 14, 10], rows: s2, freeze: 4, filter: "A4:G" + s2.length },
-    { name: "Опечатки 1С", cols: [20, 22, 12, 14, 32, 32, 12, 12, 10, 10], rows: s3, freeze: 4 },
+    { name: "Опечатки 1С", cols: [20, 22, 12, 14, 32, 32, 12, 12, 10, 10, 24, 28, 24], rows: s3, freeze: 4 },
     { name: "Пройден ВК=Нет, а в ВК есть", cols: [20, 11, 32, 14, 34, 10, 12, 14, 24, 9, 30], rows: s4, freeze: 4, filter: "A4:K" + s4.length });
   if (ST.E) {
     const H5 = ["Где есть", "№ УПД", "Дата", "Контрагент / поставщик", "№ спец.", "Проектная", "Материал", "Сумма"];
