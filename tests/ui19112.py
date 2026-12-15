@@ -58,7 +58,7 @@ with zipfile.ZipFile(vk) as zi, zipfile.ZipFile(vk2, "w", zipfile.ZIP_DEFLATED) 
         zo.writestr(it, b)
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
-    br = p.chromium.launch(); ctx = br.new_context(accept_downloads=True, viewport={"width": 1280, "height": 900}); pg = ctx.new_page()
+    br = p.chromium.launch(); ctx = br.new_context(accept_downloads=True, viewport={"width": 1280, "height": 900}); ctx.add_init_script("try{localStorage.setItem('vs_sverka_exp','')}catch(e){}"); pg = ctx.new_page()   # 1.9.114: без исключения поставщиков (его проверяет ui19114)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); sent = []
     pg.on("request", lambda r: sent.append(r.url) if r.method != "GET" else None)
     pg.goto(B + "/sverka.html"); pg.wait_for_timeout(800)

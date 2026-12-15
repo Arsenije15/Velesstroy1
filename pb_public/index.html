@@ -482,6 +482,7 @@ function calcHtml(){return modRun.call(this,"calc","calcHtml",arguments)}calcHtm
 function diaQuick(){return modRun.call(this,"diary","diaQuick",arguments)}diaQuick.__stub=1;
 function vDiary(){return modRun.call(this,"diary","vDiary",arguments)}vDiary.__stub=1;
 function vChat(){return modRun.call(this,"chat","vChat",arguments)}vChat.__stub=1;   /* 1.9.110 */
+function vUpdDay(){return modRun.call(this,"updday","vUpdDay",arguments)}vUpdDay.__stub=1;   /* 1.9.114: 📥 УПД за день */
 function vFields(){return modRun.call(this,"fields","vFields",arguments)}vFields.__stub=1;
 function vHistory(){return modRun.call(this,"history","vHistory",arguments)}vHistory.__stub=1;
 function holesCfg(){return modRun.call(this,"holes","holesCfg",arguments)}holesCfg.__stub=1;
@@ -836,7 +837,7 @@ function render(changedCols,force){
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.n===(p==="receipt"?"receive":p==="request"||p==="leftovers"||p==="fstock"||p==="foreign"?"requests":/^(upd|updedit|skkact|skkactedit|oper)$/.test(p)?"skk":p==="topic"?"topics":p)));
   document.body.classList.toggle("wide",p==="dash");
   if(document.body.classList.contains("rail")&&/^(oper|mpz|zreg|ureg|inbox|fstock|leftovers|tables|uchet|aidocs)$/.test(p))document.querySelectorAll('nav a[data-n="tables"]').forEach(a=>a.classList.add("on"));
-  const V={sleep:vSleep,holes:vHoles,diary:vDiary,chat:vChat,quick:vQuick,foreign:vForeign,aidocs:vAiDocs,uchet:vUchet,stask:vStask,tables:vTables,dash:vDash,mzzay:vMzZay,inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,aged:vAged,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
+  const V={updday:vUpdDay,sleep:vSleep,holes:vHoles,diary:vDiary,chat:vChat,quick:vQuick,foreign:vForeign,aidocs:vAiDocs,uchet:vUchet,stask:vStask,tables:vTables,dash:vDash,mzzay:vMzZay,inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,aged:vAged,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
   if((p==="users"||p==="fields")&&!can.admin())return vHome();
   const key=S.route;if(key!==lastKey){window.scrollTo(0,0);lastKey=key;dirty.clear();const mm=$("#main");if(mm){mm.classList.remove("fxin");void mm.offsetWidth;mm.classList.add("fxin");setTimeout(()=>mm.classList.remove("fxin"),400)}}
   // Обновление пришло, пока человек вводит данные: сохраняем введённое, фокус и курсор
@@ -963,7 +964,7 @@ function vReceive(_i,changed){
   if(changed&&$("#rcns")&&!changed.some(c=>["receipts","rules","approvals"].includes(c)))return;   // 1.9.59: чужие изменения в других разделах — не перерисовываем
   const sup=[...new Set((S.data.rules||[]).map(r=>r.supplier).concat((S.data.receipts||[]).map(r=>r.supplier)).filter(Boolean))];
   $("#main").innerHTML=`<h1>Приёмка материалов</h1>
-  ${can.write()?`<div class="row noprint" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="btn acc big grow" id="rcTun" style="width:auto">▶ НОВАЯ ПРИЁМКА — ПО ШАГАМ</button><a class="btn big" href="#/inbox/upd" id="rcInb" style="width:auto">📁 Папка УПД</a></div>`:""}
+  ${can.write()?`<div class="row noprint" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="btn acc big grow" id="rcTun" style="width:auto">▶ НОВАЯ ПРИЁМКА — ПО ШАГАМ</button><a class="btn big" href="#/inbox/upd" id="rcInb" style="width:auto">📁 Папка УПД</a><a class="btn big" href="#/updday" id="rcUdd" style="width:auto">📥 УПД за день</a></div>`:""}
   ${can.write()?`<div class="card"><h2 style="margin-top:0">Новая приёмка <span class="muted" style="font-size:14px;font-weight:400">— быстрая форма (всё сразу)</span></h2>
   <form id="nf"><label class="f">Номер УПД *</label><div class="row" style="gap:8px;flex-wrap:nowrap"><input id="nu" inputmode="text" required placeholder="например 12345" autocomplete="off" style="flex:1">
    <label class="btn acc" style="white-space:nowrap">📄 УПД<input type="file" id="nfu" accept="image/*,application/pdf" multiple hidden></label><label class="btn acc" style="white-space:nowrap">📷 Фото груза<input type="file" id="nfc" accept="image/*" capture="environment" multiple hidden></label></div>
@@ -6583,6 +6584,7 @@ QK_ACT.shrep=["📊","Отгрузки за сегодня — Excel","Маши�
 /* ===================== 1.9.81: 🤝 ЧУЖИЕ ЗАЯВКИ — заявки коллег; выдача строкой «заявка позиция количество», фото груза и заявки, журнал → Excel ===================== */
 const FG={from:"",to:"",keeper:"",q:"",cargo:[],docs:{},pv:null,t:0};
 QK_ACT.sverka=["📊","Сверка УПД: ЕСО / 1С ↔ ВК","Excel ЕСО, 1С и входного контроля — что есть в одном и нет в другом (считается на компьютере)",()=>{window.open("/sverka.html","_blank")},()=>!!S.user&&!S.user.scope];   /* 1.9.112 */
+QK_ACT.updday=["📥","УПД за день","Текст от Claude по всем УПД → «✅ Принять»: каждый УПД — своя приёмка с местом, «принял» и своими страницами PDF",()=>{location.hash="#/updday"},()=>!!S.user&&!S.user.scope&&can.write()];   /* 1.9.114 */
 QK_ACT.chat=["💬","Чат склада","Вставить переписку — выдачи и задачи сами",()=>{location.hash="#/chat"},()=>!!S.user&&!S.user.scope&&role()!=="coord"];   /* 1.9.110 */
 QK_ACT.foreign=["🤝","Чужие заявки","Строкой «7015 2 15», фото, Excel",()=>{location.hash="#/foreign"},()=>can.write()||role()==="viewer"];
 QK_ACT.fgnum=["🔎","Выдача по чужой заявке","Номер → позиции → количество",()=>{FG.focusNo=1;if(location.hash==="#/foreign")vForeign();else location.hash="#/foreign"},()=>can.write()];   /* 1.9.104 */

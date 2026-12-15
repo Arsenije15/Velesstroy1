@@ -52,7 +52,7 @@ ok("Ukrštanje «⏳ Ждут заявки»: 3 (12.12) и 5 (14.12) до зая
 def done(pg): pg.click("#go"); pg.wait_for_function("/Готово|❌/.test(document.querySelector('#st').textContent)", timeout=120000)
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
-    br = p.chromium.launch(); ctx = br.new_context(accept_downloads=True, viewport={"width": 1280, "height": 900}); pg = ctx.new_page()
+    br = p.chromium.launch(); ctx = br.new_context(accept_downloads=True, viewport={"width": 1280, "height": 900}); ctx.add_init_script("try{localStorage.setItem('vs_sverka_exp','')}catch(e){}"); pg = ctx.new_page()   # 1.9.114: без исключения поставщиков (его проверяет ui19114)
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); sent = []
     pg.on("request", lambda r: sent.append(r.url) if r.method != "GET" else None)
     pg.goto(B + "/sverka.html"); pg.evaluate("localStorage.setItem('vs_sverka_ex','цемент, портландцемент, песок, бетон')"); pg.reload(); pg.wait_for_timeout(500)
