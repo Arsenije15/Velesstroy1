@@ -27,7 +27,7 @@ ADM = user("m101adm", "admin"); user("m101kl", "storekeeper")
 html = open(R + "/pb_public/index.html", encoding="utf-8").read()
 mods = sorted(os.path.basename(f)[:-3] for f in glob.glob(R + "/pb_public/m/*.js"))
 ok("index.html manji od 1,2 MB (bio 1,5 MB)", len(html.encode()) < 1200000, len(html.encode()))
-ok("23 dela u pb_public/m/ (1.9.110: + chat)", len(mods) == 23, mods)
+ok("24 dela u pb_public/m/ (1.9.110: + chat, 1.9.114: + updday)", len(mods) == 24, mods)
 stubs = re.findall(r'function (\w+)\(\)\{return modRun\.call\(this,"(\w+)","\w+",arguments\)\}', html)
 ok("Zamene (stub) postoje i svaka pokazuje na postojeći deo", len(stubs) > 30 and all(m in mods for _, m in stubs), [x for x in stubs if x[1] not in mods][:5])
 miss = [(n, m) for n, m in stubs if not re.search(r'(?m)^(async )?function ' + n + r'\(', open(R + "/pb_public/m/" + m + ".js", encoding="utf-8").read())]
@@ -62,7 +62,7 @@ with sync_playwright() as p:
     pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
     # svaki deo se učitava bez greške i zamenjuje sve svoje zamene
     bad = pg.evaluate("""async (ks)=>{const out=[];for(const k of ks){try{await modNeed(k)}catch(e){out.push(k+': '+e.message)}}return out}""", mods)
-    ok("Svih 23 dela se učitavaju bez greške", not bad and not errs, (bad, errs[:3]))
+    ok("Svih 24 dela se učitavaju bez greške", not bad and not errs, (bad, errs[:3]))
     left = pg.evaluate("""(ns)=>ns.filter(n=>!window[n]||window[n].__stub)""", [n for n, _ in stubs])
     ok("Posle učitavanja nijedna zamena nije ostala (sve funkcije prave)", not left, left[:5])
     for k in ["topics", "pult", "stask", "walk", "aged", "history", "resources", "uchet", "report", "tables", "rules", "fields", "bc", "aidocs", "holes", "diary"]:
