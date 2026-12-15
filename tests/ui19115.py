@@ -91,4 +91,4 @@ with sync_playwright() as p:
     ok("Ukrštanje старый формат 1.9.114 (PDF A стр.) читается как раньше", pg.evaluate("(()=>{const g=udParse('X1\\t01.01\\tООО А\\tБолт М8\\t5\\tшт\\tЗимов\\t1 Ангар\\tPDF B стр. 3–4\\t')[0];return g.fl==='B'&&g.pg==='3–4'&&g.acc==='Зимов'&&!g.bad.length})()"))
     ok("Без ошибок JavaScript на странице", not errs, errs[:3])
     br.close()
-print(f"\nИтого: {sum(1 for _, c in RES if c)} из {len(RES)}")
+print(f"\nИТОГ 1.9.115: {sum(1 for _, c in RES if c)} из {len(RES)}")
