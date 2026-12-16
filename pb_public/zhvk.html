@@ -22,9 +22,9 @@ select{font:inherit;font-size:12px;max-width:100%;margin:4px 0;border:1px solid 
 <h1>🧾 УПД → ЖВК</h1>
 <div class="mut">Строки для журнала входного контроля из УПД и шифр проекта из спецификации. Excel читается здесь, в браузере — файлы никуда не уходят. PDF читает программа (нужен вход). Ваш ЖВК не меняется: строки копируются в него.</div>
 <div class="box"><div class="zs">
- <div class="z" id="updz"><b>1 · УПД</b><div class="mut">Excel из ЭДО или PDF · можно несколько</div><div class="mut" id="updn"></div><input type="file" id="updf" multiple hidden accept=".xlsx,.xlsm,.pdf"></div>
- <div class="z" id="specz"><b>2 · Спецификация</b><div class="mut">Excel · можно несколько · по желанию</div><div class="mut" id="specn"></div><input type="file" id="specf" multiple hidden accept=".xlsx,.xlsm"></div>
- <div class="z" id="vkz"><b>3 · Ваш ЖВК</b><div class="mut">по желанию: не повторять то, что уже внесено</div><div class="mut" id="vkn"></div><input type="file" id="vkf" hidden accept=".xlsx,.xlsm"></div>
+ <div class="z" id="updz"><b>1 · УПД</b><div class="mut">Excel из ЭДО или PDF · можно несколько</div><div class="mut" id="updn"></div><input type="file" id="updf" multiple hidden accept=".xlsx,.xlsm,.xls,.pdf"></div>
+ <div class="z" id="specz"><b>2 · Спецификация</b><div class="mut">Excel · можно несколько · по желанию</div><div class="mut" id="specn"></div><input type="file" id="specf" multiple hidden accept=".xlsx,.xlsm,.xls"></div>
+ <div class="z" id="vkz"><b>3 · Ваш ЖВК</b><div class="mut">по желанию: не повторять то, что уже внесено</div><div class="mut" id="vkn"></div><input type="file" id="vkf" hidden accept=".xlsx,.xlsm,.xls"></div>
 </div><div id="st"></div></div>
 <div class="box"><div class="mut" style="margin-bottom:6px">Что заполнять (по желанию — запоминается):</div><div id="opt"></div></div>
 <div id="res"></div>
@@ -393,6 +393,7 @@ async function addFiles(kind, files) {
   try {
     for (const f of files) {
       try {
+        if (/\.xls$/i.test(f.name)) throw new Error("старый формат .xls — откройте файл в Excel → «Файл» → «Сохранить как» → «Книга Excel (*.xlsx)» и загрузите .xlsx");   /* 1.9.117 */
         if (kind === "upd") {
           if (/\.pdf$/i.test(f.name)) { say("Читаю PDF «" + f.name + "» на сервере…"); ST.docs.push(await readUpdPdf(f)); }
           else { const b = await openBook(f, say); ST.docs.push(await readUpdXlsx(b)); }

@@ -93,6 +93,9 @@ with sync_playwright() as p:
     clip = pg.evaluate("navigator.clipboard.readText()")
     first = clip.split("\r\n")[0].split("\t")
     ok("📋 Копировать: табуляция, колонка M = шифр, P = «13», дата «11.12.2026»", first[CI("M") - 1] == "ВС.24.П1-ОВ-01" and first[CI("P") - 1] == "13" and first[CI("AF") - 1] == "11.12.2026" and len(clip.split("\r\n")) == 2, first[:20])
+    XS_ = os.path.join(T, "старый.xls"); open(XS_, "wb").write(b"\xd0\xcf\x11\xe0" + b"0" * 600)
+    pg.set_input_files("#specf", [XS_]); pg.wait_for_timeout(1000)
+    ok("1.9.117: файл .xls — понятная подсказка «Сохранить как … .xlsx»", "Сохранить как" in pg.inner_text("#st") and ".xlsx" in pg.inner_text("#st"), pg.inner_text("#st"))
     # ---------- PDF: только с входом в программу ----------
     pg.reload(); pg.wait_for_selector("#updz")
     pg.evaluate("try{localStorage.removeItem('vs_auth')}catch(e){}")
