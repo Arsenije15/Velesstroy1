@@ -112,7 +112,7 @@ function imp(app, c, mails) {
     if (sk === "fgn") {   // «Чужая»: 1.9.116 — PDF / фото во вложении = чужая заявка (в папку «Заявки», с пометкой 🤝); текст — строки выдачи, если в нём есть № заявки
       list = list.map((f) => ({ path: f.path, name: f.name, fz: true }));
       let tx = ""; try { tx = m.text ? toString($os.readFile(m.text)) : ""; } catch (_) {}
-      if (m.text && W.fgnNumbers(tx).length) list.push({ path: m.text, name: tname("Чужая"), text: true });
+      if (m.text && (!list.length || W.fgnNumbers(tx).length)) list.push({ path: m.text, name: tname("Чужая"), text: true });   // с вложением — текст только если в нём № заявки
     } else if (!list.length && m.text) list.push({ path: m.text, name: tname("Письмо"), text: true });
     const got = [];
     list.forEach((f) => {
