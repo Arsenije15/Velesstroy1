@@ -226,11 +226,17 @@ async function readUpdXlsx(book) {
 }
 // ---------- УПД из PDF: читает наш сервер (pdftotext / распознавание), нужен вход в программу ----------
 async function readUpdPdf(file) {
-  let tok = ""; try { tok = (JSON.parse(localStorage.getItem("vs_auth") || "{}") || {}).t || ""; } catch (_) {}
-  if (!tok) throw new Error("PDF читает программа — войдите в программу в этом браузере и обновите страницу. Excel работает и без входа.");
+  // 1.9.117: устаревший вход обновляется сам; если не вышло — понятное сообщение по-русски
+  const NOAUTH = "PDF читает сервер программы — нужен вход. Откройте программу (194-67-116-206.sslip.io) в этом браузере, войдите и обновите эту страницу (F5). Excel УПД работает и без входа.";
+  let A = {}; try { A = JSON.parse(localStorage.getItem("vs_auth") || "{}") || {}; } catch (_) {}
+  if (!A.t) throw new Error(NOAUTH);
+  try { const rr = await fetch("/api/collections/users/auth-refresh", { method: "POST", headers: { Authorization: A.t } });
+    if (rr.ok) { const jj = await rr.json(); A = { t: jj.token, u: jj.record }; try { localStorage.setItem("vs_auth", JSON.stringify(A)); } catch (_) {} }
+    else if (rr.status === 401 || rr.status === 403) throw new Error(NOAUTH); } catch (e) { if (e.message === NOAUTH) throw e; }
   const fd = new FormData(); fd.append("file", file);
-  const r = await fetch("/api/vs/zhvk/pdf", { method: "POST", headers: { Authorization: tok }, body: fd });
+  const r = await fetch("/api/vs/zhvk/pdf", { method: "POST", headers: { Authorization: A.t }, body: fd });
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403) throw new Error(NOAUTH);
   if (!r.ok) throw new Error((j && j.message) || ("ошибка " + r.status));
   const h = j.header || {};
   return { file: file.name, src: "PDF", no: h.number || "", date: toDate(h.date), seller: h.seller || "", specNo: (j.spec || {}).no || "", specDate: toDate((j.spec || {}).date),
@@ -324,7 +330,7 @@ function paint() {
   ST.docs.forEach((d, di) => {
     const L = R.map((x, i) => [x, i]).filter(([x]) => x.d === d);
     h += `<div class="box"><div class="dh"><b>УПД № ${esc(d.no || "?")}</b> от ${dmy(d.date) || "?"} · ${esc(d.seller || "поставщик?")} · ${L.length} поз. <span class="mut">· ${esc(d.src)} «${esc(d.file)}»${d.specNo ? " · в УПД: спецификация № " + esc(d.specNo) + (d.specDate ? " от " + dmy(d.specDate) : "") : ""}</span>
-      <button class="sm" data-rm="${di}" title="Убрать этот УПД">✕</button></div>${d.warn.map((w) => `<div class="wn">⚠ ${esc(w)}</div>`).join("")}
+      <button class="sm" data-rm="${di}" title="Убрать этот УПД">✕</button></div>${d.warn.map((w) => `<div class="wn">⚠ ${esc(w)}</div>`).join("")}${d.specNo && !ST.specs.some((s) => norm(s.no) === norm(d.specNo)) ? `<div class="wn">⚠ В УПД указана спецификация № ${esc(d.specNo)} — загрузите её в окошко «2 · Спецификация», иначе шифр не подставится.</div>` : ""}
       <table><tr><th></th><th>Наименование для ЖВК</th><th>Шифр объекта</th><th>Кол-во</th><th>Ед.</th><th>Спецификация</th>${OPT.type ? "<th>Тип</th>" : ""}</tr>
       ${L.map(([x, i]) => { const c = x.C[x.pick];
         return `<tr class="${x.on ? "" : "off"}"><td><input type="checkbox" data-on="${i}" ${x.on ? "checked" : ""}></td>
