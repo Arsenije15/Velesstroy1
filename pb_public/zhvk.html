@@ -268,13 +268,13 @@ async function readSpec(book) {
   return out;
 }
 // ---------- ЖВК: колонки по названиям (лист «Отчет»), какие УПД уже есть ----------
-const DEF = { npp: 0, name: 1, type: 2, shifr: 12, qty: 15, unit: 16, oform: 21, specNo: 27, specDate: 28, sup: 29, updNo: 30, updDate: 31, fact: 32 };
+const DEF = { npp: 0, name: 1, type: 2, shifr: 99, qty: 15, unit: 16, oform: 21, specNo: 27, specDate: 28, sup: 29, updNo: 30, updDate: 31, fact: 32 };
 async function readVk(book) {
   const sh = book.sheets.find((s) => /отч[её]т/i.test(s.name)) || book.sheets[0];
   const H = await headOf(book, sh), C = Object.assign({}, DEF), heads = {};
   const pick = (k, re) => { const f = findCol(H, re); if (f) { C[k] = f.col; heads[k] = H[f.row][f.col]; return f; } return null; };
   const no = pick("updNo", /^№\s*м-?\s*15/); pick("updDate", /^дата\s*м-?\s*15/); pick("sup", /^зак[а]?чик|^заказчик|подрядчик/); pick("fact", /фактическая дата/);
-  pick("shifr", /^шифр объекта/); pick("qty", /^кол-?во|^количество/); pick("unit", /^ед\.?\s*изм/); pick("oform", /^соответствие проверил/);
+  if (!pick("shifr", /^рабочая документация/)) C.shifr = DEF.shifr;   // 1.9.118: шифр — в «Рабочая документация» (CV) pick("qty", /^кол-?во|^количество/); pick("unit", /^ед\.?\s*изм/); pick("oform", /^соответствие проверил/);
   const sp = findCol(H, /^спецификац/); if (sp) { C.specNo = sp.col; C.specDate = sp.col + 1; }
   const np = findCol(H, /^№\s*п\/?п/); if (np) { C.npp = np.col; C.name = np.col + 1; }
   if (!no) throw new Error("В файле ЖВК не нашёл колонку «№ М-15» — это лист «Отчет» журнала?");
@@ -325,8 +325,8 @@ function paint() {
   if (!R.length) { box.innerHTML = ST.docs.length ? `<div class="box mut">В УПД нет позиций.</div>` : ""; return; }
   const cnt = (s) => R.filter((x) => x.st === s).length, on = R.filter((x) => x.on).length, dup = R.filter((x) => x.dup).length;
   let h = `<div class="box"><div class="sum">Строк: <b>${R.length}</b> · <span class="pill g">точно ${cnt("ok")}</span> <span class="pill y">выбрать ${cnt("pick")}</span> ${ST.specs.length ? `<span class="pill r">нет в спецификации ${cnt("none")}</span>` : ""}${dup ? ` · <span class="pill n">уже в ЖВК ${dup} — не берём</span>` : ""}${ST.specs.length ? "" : ` · <span class="mut">спецификация не выбрана — шифр не подставится</span>`}</div>
-   <div class="row"><button class="big" id="cp">📋 Копировать для ЖВК (${on})</button><button id="xl">⬇ Excel для ЖВК</button><span class="mut" id="cpok"></span></div>
-   <div class="mut" style="margin-top:6px">В ЖВК: встаньте в колонку <b>A</b> первой пустой строки листа «Отчет» → Вставить. Колонки встанут на свои места${ST.vk ? " (по вашему ЖВК)" : " (A, B, M, P, Q, AB, AC, AD, AE, AF…)"}.</div></div>`;
+   <div class="row"><button class="big" id="cp">📋 1 · Строки (${on})</button><button class="big" id="cp2">📋 2 · Шифры</button><button id="xl">⬇ Excel для ЖВК</button><span class="mut" id="cpok"></span></div>
+   <div class="mut" style="margin-top:6px">В ЖВК, лист «Отчет»: <b>1</b> — встаньте в колонку <b>A</b> первой пустой строки → Вставить. <b>2</b> — в той же строке встаньте в колонку <b>${colL((ST.vk ? ST.vk.cols : DEF).shifr)}</b> («Рабочая документация») → Вставить.</div></div>`;
   ST.docs.forEach((d, di) => {
     const L = R.map((x, i) => [x, i]).filter(([x]) => x.d === d);
     h += `<div class="box"><div class="dh"><b>УПД № ${esc(d.no || "?")}</b> от ${dmy(d.date) || "?"} · ${esc(d.seller || "поставщик?")} · ${L.length} поз. <span class="mut">· ${esc(d.src)} «${esc(d.file)}»${d.specNo ? " · в УПД: спецификация № " + esc(d.specNo) + (d.specDate ? " от " + dmy(d.specDate) : "") : ""}</span>
@@ -350,7 +350,7 @@ function paint() {
   box.querySelectorAll("[data-sp]").forEach((e) => e.onclick = (ev) => { ev.preventDefault(); const x = R[+e.dataset.sp]; x.name = x.C[x.pick].r.name; paint(); });
   box.querySelectorAll("[data-up]").forEach((e) => e.onclick = (ev) => { ev.preventDefault(); const x = R[+e.dataset.up]; x.name = x.it.name; paint(); });
   box.querySelectorAll("[data-rm]").forEach((e) => e.onclick = () => { ST.docs.splice(+e.dataset.rm, 1); rerun(); });
-  $("#cp").onclick = copyRows; $("#xl").onclick = excel;
+  $("#cp").onclick = copyRows; $("#cp2").onclick = copyShifr; $("#xl").onclick = excel;
 }
 // ---------- выход: строки в колонках ЖВК ----------
 function outRows() {
@@ -363,13 +363,20 @@ function outRows() {
     used.forEach((k) => { a[C[k]] = v[k]; }); return { x, a }; }) };
 }
 const cell = (v) => v instanceof Date ? dmy(v) : typeof v === "number" ? fq(v) : String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ");
+const toClip = async (t) => { try { await navigator.clipboard.writeText(t); } catch (_) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); } };
+// 1.9.118: шифр — отдельной вставкой в свою колонку: широкая строка до CV стёрла бы формулы ЖВК (CC, CK, CS)
 async function copyRows() {
   const O = outRows(); if (!O.R.length) { $("#cpok").textContent = "Нет отмеченных строк."; return; }
-  const t = O.lines.map((l) => l.a.map(cell).join("\t")).join("\r\n");
-  try { await navigator.clipboard.writeText(t); } catch (_) { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
-  $("#cpok").textContent = "✅ Скопировано строк: " + O.R.length;
+  const last = Math.max(...O.used.filter((k) => k !== "shifr").map((k) => O.C[k]));
+  await toClip(O.lines.map((l) => l.a.slice(0, last + 1).map((v, i) => i === O.C.shifr ? "" : cell(v)).join("\t")).join("\r\n"));
+  $("#cpok").textContent = "✅ 1 — скопировано строк: " + O.R.length + ". Вставьте в колонку A.";
 }
-const HN = { npp: "№ п/п", name: "Наименование", type: "Тип материала", shifr: "шифр объекта", qty: "колво", unit: "ед изм", oform: "Соответствие проверил. Оформил", specNo: "Спецификация: номер", specDate: "Спецификация: дата", sup: "Закачик/ Подрядчик", updNo: "№ М-15", updDate: "дата М-15", fact: "Фактическая дата поступления" };
+async function copyShifr() {
+  const O = outRows(); if (!O.R.length) return;
+  await toClip(O.lines.map((l) => cell(l.a[O.C.shifr])).join("\r\n"));
+  $("#cpok").textContent = "✅ 2 — скопировано шифров: " + O.R.length + ". Вставьте в колонку " + colL(O.C.shifr) + " той же первой строки.";
+}
+const HN = { npp: "№ п/п", name: "Наименование", type: "Тип материала", shifr: "Рабочая документация (шифр)", qty: "колво", unit: "ед изм", oform: "Соответствие проверил. Оформил", specNo: "Спецификация: номер", specDate: "Спецификация: дата", sup: "Закачик/ Подрядчик", updNo: "№ М-15", updDate: "дата М-15", fact: "Фактическая дата поступления" };
 const colL = (n) => { let s = ""; n++; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
 function excel() {
   const O = outRows(); if (!O.R.length) return;

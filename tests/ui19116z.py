@@ -46,7 +46,7 @@ def spec_xlsx():
 def vk_xlsx():
     wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Отчет"
     ws["AB2"] = "Спецификация"; ws["AD2"] = "Поступление "
-    H = {"A": "№ п/п\n", "B": "Проект", "M": "шифр объекта", "P": "колво", "Q": "ед изм", "V": "Соответствие проверил.\nОформил", "AB": "Номер", "AC": "дата", "AD": "Закачик/ Подрядчик", "AE": "№ М-15", "AF": "дата М-15", "AG": "Фактическая дата поступления"}
+    H = {"A": "№ п/п\n", "B": "Проект", "M": "шифр объекта", "P": "колво", "Q": "ед изм", "V": "Соответствие проверил.\nОформил", "AB": "Номер", "AC": "дата", "AD": "Закачик/ Подрядчик", "AE": "№ М-15", "AF": "дата М-15", "AG": "Фактическая дата поступления", "CC": "x", "CV": "Рабочая документация"}
     for c, v in H.items(): ws[c + "3"] = v
     ws["A4"] = 41; ws["B4"] = "Клапан обратный 1100x1100 (ОКС)"; ws["AE4"] = NO; ws["AD4"] = "ВОЗДУШНЫЕ МАГИСТРАЛИ"
     p = os.path.join(T, "ЖВК.xlsx"); wb.save(p); return p
@@ -81,18 +81,21 @@ with sync_playwright() as p:
     pg.check("#onpp"); pg.check("#ooform"); pg.fill("#oon", "Иванова"); pg.dispatch_event("#oon", "change"); pg.wait_for_timeout(200)
     O = pg.evaluate("(()=>{const O=ZH.outRows();return {last:O.last,L:O.lines.map(l=>l.a.map(v=>v instanceof Date?v.toISOString().slice(0,10):v))}})()")
     a = O["L"][0]
-    ok("Строка в колонках ЖВК: A №41+1, B, M шифр, P кол-во, Q ед., V оформил, AB/AC спека, AD/AE/AF УПД",
-       len(O["L"]) == 2 and a[0] == 42 and a[CI("B") - 1].startswith("Решетка вентиляционная") and a[CI("M") - 1] == "ВС.24.П1-ОВ-01" and a[CI("P") - 1] == 13 and a[CI("Q") - 1] == "шт"
+    ok("Строка в колонках ЖВК: A №41+1, B, CV шифр (Рабочая документация), P кол-во, Q ед., V оформил, AB/AC спека, AD/AE/AF УПД",
+       len(O["L"]) == 2 and a[0] == 42 and a[CI("B") - 1].startswith("Решетка вентиляционная") and a[CI("CV") - 1] == "ВС.24.П1-ОВ-01" and a[CI("M") - 1] == "" and a[CI("P") - 1] == 13 and a[CI("Q") - 1] == "шт"
        and a[CI("V") - 1] == "Иванова" and a[CI("AB") - 1] == "77" and a[CI("AC") - 1] == "2026-11-30" and "ВОЗДУШНЫЕ" in a[CI("AD") - 1] and a[CI("AE") - 1] == NO and a[CI("AF") - 1] == "2026-12-11", O)
     with pg.expect_download() as dl: pg.click("#xl")
     fx = os.path.join(T, "out.xlsx"); dl.value.save_as(fx)
     w = openpyxl.load_workbook(fx); s1 = w["Для ЖВК"]
-    ok("Excel для ЖВК: те же колонки (M5 = шифр, AE5 = № УПД), листы «Для ЖВК» и «Проверка», цвета", s1["M5"].value == "ВС.24.П1-ОВ-01" and str(s1["AE5"].value) == NO and "Проверка" in w.sheetnames and s1["M4"].fill.fgColor.rgb not in (None, "00000000"), (s1["M5"].value, s1["AE5"].value, w.sheetnames))
+    ok("Excel для ЖВК: те же колонки (CV5 = шифр, AE5 = № УПД), листы «Для ЖВК» и «Проверка», цвета", s1["CV5"].value == "ВС.24.П1-ОВ-01" and str(s1["AE5"].value) == NO and "Проверка" in w.sheetnames and s1["CV4"].fill.fgColor.rgb not in (None, "00000000"), (s1["CV5"].value, s1["AE5"].value, w.sheetnames))
     ctx.grant_permissions(["clipboard-read", "clipboard-write"])
     pg.click("#cp"); pg.wait_for_timeout(300)
     clip = pg.evaluate("navigator.clipboard.readText()")
     first = clip.split("\r\n")[0].split("\t")
-    ok("📋 Копировать: табуляция, колонка M = шифр, P = «13», дата «11.12.2026»", first[CI("M") - 1] == "ВС.24.П1-ОВ-01" and first[CI("P") - 1] == "13" and first[CI("AF") - 1] == "11.12.2026" and len(clip.split("\r\n")) == 2, first[:20])
+    ok("📋 1 · Строки: до AG, без шифра (формулы CC/CK/CS не трогает), P = «13», дата «11.12.2026»", len(first) <= CI("AG") and first[CI("P") - 1] == "13" and first[CI("AF") - 1] == "11.12.2026" and len(clip.split("\r\n")) == 2, (len(first), first[:20]))
+    pg.click("#cp2"); pg.wait_for_timeout(300)
+    c2 = pg.evaluate("navigator.clipboard.readText()").split("\r\n")
+    ok("📋 2 · Шифры: один столбец, вставлять в CV", c2[0] == "ВС.24.П1-ОВ-01" and len(c2) == 2 and "CV" in pg.inner_text("#cpok"), (c2, pg.inner_text("#cpok")))
     XS_ = os.path.join(T, "старый.xls"); open(XS_, "wb").write(b"\xd0\xcf\x11\xe0" + b"0" * 600)
     pg.set_input_files("#specf", [XS_]); pg.wait_for_timeout(1000)
     ok("1.9.117: файл .xls — понятная подсказка «Сохранить как … .xlsx»", "Сохранить как" in pg.inner_text("#st") and ".xlsx" in pg.inner_text("#st"), pg.inner_text("#st"))
