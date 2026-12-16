@@ -109,13 +109,14 @@ function imp(app, c, mails) {
     }
     const tname = (p) => p + (subj ? " — " + subj.replace(/[\\\/:*?"<>|]+/g, " ").slice(0, 80) : "") + ".txt";
     let list = (m.files || []).map((f) => ({ path: f.path, name: f.name }));
-    if (sk === "fgn") {   // «Чужая» — берётся только текст письма (строки выдачи)
-      list.forEach((f) => { (m.skipped = m.skipped || []).push(f.name + " (к «Чужая» берётся только текст письма)"); });
-      list = m.text ? [{ path: m.text, name: tname("Чужая"), text: true }] : [];
+    if (sk === "fgn") {   // «Чужая»: 1.9.116 — PDF / фото во вложении = чужая заявка (в папку «Заявки», с пометкой 🤝); текст — строки выдачи, если в нём есть № заявки
+      list = list.map((f) => ({ path: f.path, name: f.name, fz: true }));
+      let tx = ""; try { tx = m.text ? toString($os.readFile(m.text)) : ""; } catch (_) {}
+      if (m.text && W.fgnNumbers(tx).length) list.push({ path: m.text, name: tname("Чужая"), text: true });
     } else if (!list.length && m.text) list.push({ path: m.text, name: tname("Письмо"), text: true });
     const got = [];
     list.forEach((f) => {
-      const kind = sk === "any" ? (f.text ? "zay" : kindOf(f.name, subj)) : sk;
+      const kind = f.fz ? "zay" : sk === "any" ? (f.text ? "zay" : kindOf(f.name, subj)) : sk;
       let no = "";
       if (kind === "fgn") no = W.fgnNumbers(toString($os.readFile(f.path))).join(", ");
       else { no = f.text ? "" : X.parseName(kind, f.name); if (!/\d/.test(no)) no = subjNo(subj) || no; }
@@ -124,12 +125,12 @@ function imp(app, c, mails) {
       r.set("kind", kind); r.set("file", $filesystem.fileFromPath(f.path));
       r.set("name", (f.name + " · ✉ " + (m.from || "?") + (ok ? "" : " ⚠")).slice(0, 300));
       r.set("number", String(no).slice(0, 120)); r.set("number_norm", X.normNo(no).slice(0, 120));
-      r.set("note", ("✉ " + (m.from_name ? m.from_name + " <" + m.from + ">" : m.from) + (subj ? " · «" + subj + "»" : "") + (ok ? "" : " · ⚠ отправитель не в списке — прочитайте кнопкой, если это заявка")).slice(0, 1000));
+      r.set("note", ((f.fz ? "🤝 Чужая · " : "") + "✉ " + (m.from_name ? m.from_name + " <" + m.from + ">" : m.from) + (subj ? " · «" + subj + "»" : "") + (ok ? "" : " · ⚠ отправитель не в списке — прочитайте кнопкой, если это заявка")).slice(0, 1000));
       r.set("by_name", "✉ Почта"); r.set("result", null); r.set("ref", ""); r.set("ref_no", "");
       if (kind === "fgn") { r.set("status", ok ? "ready" : "new"); r.set("read_at", nowIso()); if (ok) res.fgn = (res.fgn || 0) + 1; else res.unknown++; }   // 1.9.95: ждёт «Записать выдачу»
       else if (ok) { r.set("status", "queued"); r.set("queued_at", new Date(t + i++).toISOString().replace("T", " ")); r.set("queued_by", "✉ Почта"); res.queued++; }
       else { r.set("status", "new"); res.unknown++; }
-      app.saveNoValidate(r); res.files++; got.push((kind === "upd" ? "УПД " : kind === "fgn" ? "чужая " : "заявка ") + (no || f.name));
+      app.saveNoValidate(r); res.files++; got.push((kind === "upd" ? "УПД " : kind === "fgn" ? "чужая " : f.fz ? "🤝 чужая заявка " : "заявка ") + (no || f.name));
     });
     (m.skipped || []).forEach((s) => res.skipped.push(s));
     c.log = [{ at: nowIso(), from: m.from, subject: subj.slice(0, 120), files: got.length, what: got.join(", ").slice(0, 300), known: ok, skipped: (m.skipped || []).join(", ").slice(0, 300) }].concat(c.log || []).slice(0, 30);

@@ -13,6 +13,15 @@ function parseName(kind, name) {
   const m = b.match(/^№?\s*([^\s,;()]+)/); return (m ? m[1] : b).replace(/[_\-.]+$/, "").slice(0, 120);
 }
 // чтение заявки (тот же разбор, что «Заполнить со скана»): PDF из Excel — из текста, скан — распознавание; PID → оперативка
+function multiPdf(app, path) {
+  if (!/\.pdf$/i.test(path)) return null;
+  let j = null; try { j = require(`${__hooks}/lib19105.js`).run(app, path); } catch (_) { return null; }
+  const Z = ((j && j.zayavki) || []).filter((z) => z.rows && z.rows.length); if (!Z.length) return null;
+  const z = Z[0], num = (v) => { const x = parseFloat(String(v || "").replace(/\s/g, "").replace(",", ".")); return isFinite(x) ? x : null; };
+  const notes = (z.notes || []).slice(); if (Z.length > 1) notes.push("В файле ещё заявки: " + Z.slice(1).map((x) => x.no).join(", ") + " — их заведите кнопкой «📄 Из PDF».");
+  return { header: { number: z.no || "", recipient: z.who || "" }, pages: j.pages || 0, notes: notes, multi: Z.length,
+    items: z.rows.map((r) => ({ material: r[0], name1c: r[0], project: "", rd: "", objcode: "", unit: r[2] || "", qty: num(r[1]), qty_raw: String(r[1] || ""), supply_doc: "", warn: num(r[1]) == null ? ["qty"] : [], src: "text" })) };
+}
 function zayOcr(app, path, number) {
   // 1.9.94m: письмо без вложений (✉ Почта для заявок) — текст письма, разбор как «Заявка текстом» (1.9.92)
   if (/\.txt$/i.test(path)) return require(`${__hooks}/lib1992.js`).zayText(app, toString($os.readFile(path)));
@@ -20,7 +29,9 @@ function zayOcr(app, path, number) {
   try { txt = toString($os.cmd("timeout", "240", "nice", "-n", "15", "python3", `${__hooks}/ocr_zayavka.py`, path).output()); }
   catch (err) { throw new BadRequestError("Распознавание не запустилось на сервере (запустите install.sh ещё раз): " + String(err).slice(0, 200)); }
   let res = null;
-  try { res = JSON.parse(txt); } catch (_) { throw new BadRequestError("Не удалось прочитать файл — попробуйте другой скан или фото ровнее."); }
+  try { res = JSON.parse(txt); } catch (_) { res = { error: "Не удалось прочитать файл — попробуйте другой скан или фото ровнее." }; }
+  // 1.9.116: заявка другой формы (напр. НЭЛТ: две колонки наименований) — электронный PDF читаем тем же разбором, что «📄 Из PDF» (zay_multi.py)
+  if (res.error || !res.items || !res.items.length) { const m = multiPdf(app, path); if (m) res = m; }
   if (res.error) throw new BadRequestError(res.error);
   delete res.debug;
   if (!res.items || !res.items.length) throw new BadRequestError("В файле не найдена таблица заявки. Сфотографируйте лист целиком, ровно и при хорошем свете.");
@@ -83,6 +94,7 @@ function processNext(app, L) {
       const t0 = Date.now();
       try { const res = zayOcr(app, path, it.getString("number")); const h = res.header || {};
         res.name_no = it.getString("number"); res.dup = dupZay(app, h.number || it.getString("number"));
+        if (/^🤝/.test(it.getString("note"))) res.foreign = 1;   // 1.9.116: из письма «Чужая» — при подтверждении в форме будет поле «кладовщик»
         setSt(app, it.id, "ready", { result: res, error: "", ms: Date.now() - t0 });
         out.did = { id: it.id, kind: "zay", number: it.getString("number"), status: "ready" };
       } catch (err) { setSt(app, it.id, "error", { error: String((err && err.message) || err).replace(/^.*?Error: /, "").slice(0, 500), ms: Date.now() - t0 }); out.did = { id: it.id, kind: "zay", number: it.getString("number"), status: "error" }; }

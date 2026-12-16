@@ -1702,6 +1702,7 @@ async function requestForm(ed,pre){await sugFresh(["object","recipient","materia
       if(pre&&pre.inbox){try{await api("POST","/api/vs/inbox/done",{id:pre.inbox,ref:j.request})}catch(e){toast("Заявка сохранена, но в папке не отмечена: "+e.message,"err")}
         closeModal();await load(["requests"]);if(location.hash==="#/inbox/zay")vInbox("zay");else location.hash="#/inbox/zay";toast("Заявка № "+$("#rn",box).value+" — 📬 на почте. Следующая — в «Ждут подтверждения».","ok");return}
       closeModal();await load(["requests"]);location.hash="#/request/"+j.request},E?"":"Заявка сохранена");
+    if(pre&&!E&&pre.res&&pre.res.foreign){const k=$("#rk",box);if(k&&!k.value){k.value=(typeof FG!=="undefined"&&FG.keeper)||sugList("keeper")[0]||"коллега";k.classList.add("ocrw");k.title="🤝 из письма «Чужая» — проверьте кладовщика"}}   /* 1.9.116 */
     if(pre&&!E){ocrFile=pre.file||null;if((pre.res.items||[]).length)ocrFill(pre.res);else{const h=pre.res.header||{};if(h.number)$("#rn",box).value=h.number}const st=$("#ocrs",box);if(st)st.insertAdjacentHTML("afterbegin",`<div class="banner" style="margin:0 0 6px;font-size:15px">📁 Из папки: <b>${esc(pre.name||"")}</b><small>Проверьте и нажмите «СОХРАНИТЬ ЗАЯВКУ» — она уйдёт 📬 «на почту». Файл приложится к заявке.</small></div>`)}
   });
 }

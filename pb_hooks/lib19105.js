@@ -63,4 +63,4 @@ function fromPdf(app, auth, L, upload) {
   return { text: lines.join("\n"), zayavki: Z.map((z) => ({ no: z.no, who: z.who, rows: (z.rows || []).length, notes: z.notes || [] })), scans: j.scans || [], pages: j.pages || 0,
     check: sc.check, check_left: sc.left };
 }
-module.exports = { fromPdf };
+module.exports = { fromPdf, run };
