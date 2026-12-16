@@ -499,10 +499,10 @@ def table_rows(g, tb, tpl):
         name = fix_name(T.get("name", ""))
         rowall = lc(join_words(words_in(PDFW, xs[0], xs[-1], a, b))) if PDFW is not None else lc(" ".join(T.values()))
         if re.search(r"всего|к\s*оплат|итого", lc(name)) or re.search(r"всего\s*к\s*оплат", lc(T.get("name", ""))) or re.search(r"всего\s*к\s*оплат", rowall):
-            totals = {"sum": money(T.get("sum"))}; break
+            totals = {"sum": money(T.get("sum")), "final": bool(re.search(r"оплат|\(9\)", lc(name) + " " + lc(T.get("name", "")) + " " + rowall)) or not re.search(r"итого", lc(name) + " " + lc(T.get("name", "")) + " " + rowall)}; break   # 1.9.116: «Итого» по листу — не конец документа
         # 1.9.55: фото — «Всего к оплате (9)» прочитано неразборчиво: последняя строка без количества и цены, но с суммой — это итог
         if (a, b) == data[-1] and items and not T.get("qty", "").strip() and not re.search(r"\d", T.get("price", "")) and money(T.get("sum")) and (re.search(r"\(9\)|оплат|сего", lc(name)) or len(name) < 25):
-            totals = {"sum": money(T.get("sum"))}; break
+            totals = {"sum": money(T.get("sum")), "final": bool(re.search(r"оплат|\(9\)", lc(name) + " " + rowall)) or not re.search(r"итого", lc(name) + " " + rowall)}; break   # 1.9.116
         # 1.9.13: подписи под таблицей («Руководитель … уполномоченное лицо», «Основания передачи (сдачи)») — не товар
         if T.get("qty", "").strip() == "" and re.search(r"руководител|уполномоч|индивидуальн|предпринимат|основани[ея]\s+передачи|\(сдачи\)|получени[яе]|главный\s+бухгалтер|подпись|ф\.?\s*и\.?\s*о", lc(name)): continue
         if items and re.search(r"руководител|уполномоч|индивидуальн|\(сдачи\)", lc(name)) and not re.search(r"\d", T.get("price", "") + T.get("sum", "")): continue
@@ -593,7 +593,7 @@ def main(path):
                 dbg.append({"page": pi, "text": True, "cols": tr and tr.get("cols"), "n": tr and len(tr["items"])})
                 try: os.remove(p)
                 except Exception: pass
-                if tot: break
+                if tot and tot.get("final", True): break   # 1.9.116: «Итого» по листу — читаем дальше до «Всего к оплате»
                 continue
             img, skew = deskew(img)
             # поворот: для листов PDF берём поворот предыдущего листа, если таблица находится
