@@ -114,6 +114,12 @@ with sync_playwright() as p:
     tx = os.path.join(T, "a.txt"); open(tx, "w").write("x")
     r = subprocess.run(["curl", "-s", "--noproxy", "*", "-H", "Authorization: " + TK, "-F", "file=@" + tx, B + "/api/vs/zhvk/pdf"], capture_output=True, text=True).stdout
     ok("Ukrštanje сервер: не PDF — «Нужен PDF»", "Нужен PDF" in r, r[:200])
+    for sc, role in (("skk", "skk_view"), ("sklad", "viewer")):   # 1.9.119: по ссылке «СКК» / «Склад» чтение PDF не закрыто
+        un = "zs%s%s" % (sc, S)
+        api("POST", "/api/collections/users/records", {"username": un, "email": un + "@m.local", "name": "Ссылка " + sc, "role": role, "scope": sc, "active": True, "password": "Passw0rd1234", "passwordConfirm": "Passw0rd1234"}, SU)
+        tk = api("POST", "/api/collections/users/auth-with-password", {"identity": un, "password": "Passw0rd1234"}).get("token", "")
+        r = subprocess.run(["curl", "-s", "--noproxy", "*", "-H", "Authorization: " + tk, "-F", "file=@" + tx, B + "/api/vs/zhvk/pdf"], capture_output=True, text=True).stdout
+        ok("1.9.119: вход по ссылке «%s» — чтение PDF доступно (ответ «Нужен PDF», не «только страница»)" % sc, "Нужен PDF" in r, r[:200])
     pg.evaluate("t=>localStorage.setItem('vs_auth', JSON.stringify({t:t}))", TK)
     from reportlab.pdfgen import canvas as _c
     PP = os.path.join(T, "upd_text.pdf"); cv = _c.Canvas(PP); cv.drawString(50, 800, "UPD test"); cv.save()

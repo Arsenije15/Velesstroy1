@@ -236,7 +236,7 @@ async function readUpdPdf(file) {
   const fd = new FormData(); fd.append("file", file);
   const r = await fetch("/api/vs/zhvk/pdf", { method: "POST", headers: { Authorization: A.t }, body: fd });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 || r.status === 403) throw new Error(NOAUTH);
+  if (r.status === 401) throw new Error(NOAUTH);   // 403 — сервер сам пишет, почему (1.9.119)
   if (!r.ok) throw new Error((j && j.message) || ("ошибка " + r.status));
   const h = j.header || {};
   return { file: file.name, src: "PDF", no: h.number || "", date: toDate(h.date), seller: h.seller || "", specNo: (j.spec || {}).no || "", specDate: toDate((j.spec || {}).date),
