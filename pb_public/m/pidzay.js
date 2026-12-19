@@ -14,10 +14,15 @@ async function pzFind(pid){pid=String(pid||"").replace(/\s+/g,"");if(!pid)return
   const j=await api("GET",`/api/collections/oper_rows/records?perPage=100&skipTotal=1&sort=line_no&filter=${f}`);
   const seen=new Set(),out=[];(j.items||[]).forEach(o=>{const k=[o.supplier,o.torg,o.torg_date,o.name_supp,o.unit].join("|");if(seen.has(k))return;seen.add(k);out.push(o)});
   PZ.cand[pid]=out;return out}
+// 1.9.122: ед. изм. — как в остальной программе: unit_c, потом unit (не «0»); несколько УПД в одной ячейке — каждый с новой строки
+const pzUnit=c=>[c&&c.unit_c,c&&c.unit].map(x=>String(x||"").trim()).find(x=>x&&!/^[\d.,\s]+$/.test(x))||"";
+const pzDoc=c=>{let t=String(c.torg||"").trim().replace(/\s*[;,]\s*/g," ");const d=c.torg_date?pzDmy(c.torg_date):"";if(d&&t&&t.indexOf(d)<0)t+=" "+d;
+  return t.replace(/(\d{1,2}\.\d{1,2}\.\d{2,4})\s+(?=\S)/g,"$1\n").trim()};
 function pzItem(r){const c=(PZ.cand[String(r.pid||"").replace(/\s+/g,"")]||[])[r.sel||0];
-  if(!c)return {rd:r.pid,project_name:r.mname||"",name1c:"",objcode:r.obj||"",unit:r.unit||"",qty_ordered:r.qty,supplier:"",supply_doc:""};
-  return {rd:r.pid,project_name:c.name_proj||c.name_1c||c.name_supp||"",name1c:c.name_supp||"",objcode:c.code||c.subobject||"",unit:c.unit||"",qty_ordered:r.qty,
-    supplier:c.supplier||"",supply_doc:(c.torg||"")+(c.torg_date?" от "+pzDmy(c.torg_date):"")}}
+  if(!c)return {rd:r.pid,project_name:r.mname||"",name1c:"",objcode:r.obj||"",unit:r.unit||"",fact_unit:r.unit||"",qty_ordered:r.qty,supplier:"",supply_doc:""};
+  const u=pzUnit(c);
+  return {rd:r.pid,project_name:c.name_proj||c.name_1c||c.name_supp||"",name1c:c.name_1c||c.name_supp||"",objcode:c.code||c.subobject||"",unit:u,fact_unit:u,qty_ordered:r.qty,
+    supplier:c.supplier||"",supply_doc:pzDoc(c)}}
 async function vPidZay(){
   if(!S.user)return;
   if(!PZ.rows){const o=pzLoad();PZ.rows=Array.isArray(o.rows)&&o.rows.length?o.rows:[{pid:"",qty:"",sel:0}];PZ.date=o.date||pzToday();PZ.kind=o.kind||"непроектные";PZ.headLocal=o.headLocal||null}
@@ -29,11 +34,11 @@ async function vPidZay(){
       :!C.length?`<div class="banner yellow" style="margin-top:6px;font-size:14px">ПИД ${esc(pid)} не найден в оперативке — можно вписать вручную.</div>
         <div class="g2x" style="margin-top:6px"><div><label class="f">Наименование МТР</label><input data-pzm="${i}" value="${esc(r.mname||"")}"></div><div><label class="f">Ед. изм.</label><input data-pzu="${i}" value="${esc(r.unit||"")}"></div></div>`
       :`<div style="margin-top:6px;line-height:1.5"><span class="pill g">найдено в оперативке</span>
-        <div><span class="muted">Наименование МТР:</span> ${esc(c.name_proj||c.name_1c||c.name_supp||"")}</div>
-        <div><span class="muted">По номенклатуре поставщика:</span> ${esc(c.name_supp||"")}</div>
-        <div><span class="muted">Ед. изм.:</span> ${esc(c.unit||"")} · <span class="muted">Объект / код подобъекта:</span> ${esc(c.code||c.subobject||"—")}</div></div>
-        ${C.length>1?`<div style="margin-top:6px"><b>Поставок по этому ПИД: ${C.length}</b> — выберите УПД:</div>${C.map((x,k)=>`<label class="row" style="gap:6px;align-items:center;margin-top:4px"><input type="radio" name="pzs${i}" data-pzs="${i}" value="${k}" ${k===(r.sel||0)?"checked":""}> ${esc(x.supplier||"—")} · ${x.torg?"№ "+esc(x.torg):"<span class='pill y'>нет УПД</span>"}${x.torg_date?" от "+esc(pzDmy(x.torg_date)):""}${x.name_supp&&x.name_supp!==(c.name_supp||"")?` · <span class="muted">${esc(x.name_supp)}</span>`:""}</label>`).join("")}`
-          :`<div><span class="muted">Поставщик / УПД:</span> ${esc(c.supplier||"—")} · ${c.torg?"№ "+esc(c.torg):"<span class='pill y'>нет УПД</span>"}${c.torg_date?" от "+esc(pzDmy(c.torg_date)):""}</div>`}`;
+        <div><span class="muted">Проектное наименование:</span> ${esc(c.name_proj||c.name_1c||c.name_supp||"")}</div>
+        <div><span class="muted">В 1С (складское):</span> ${esc(c.name_1c||c.name_supp||"")}</div>
+        <div><span class="muted">Ед. изм.:</span> ${esc(pzUnit(c))} · <span class="muted">Объект / код подобъекта:</span> ${esc(c.code||c.subobject||"—")}</div></div>
+        ${C.length>1?`<div style="margin-top:6px"><b>Поставок по этому ПИД: ${C.length}</b> — выберите УПД:</div>${C.map((x,k)=>`<label class="row" style="gap:6px;align-items:center;margin-top:4px"><input type="radio" name="pzs${i}" data-pzs="${i}" value="${k}" ${k===(r.sel||0)?"checked":""}> ${esc(x.supplier||"—")} · ${x.torg?"№ "+esc(pzDoc(x)).replace(/\n/g,"; "):"<span class='pill y'>нет УПД</span>"}${x.name_supp&&x.name_supp!==(c.name_supp||"")?` · <span class="muted">${esc(x.name_supp)}</span>`:""}</label>`).join("")}`
+          :`<div><span class="muted">Поставщик / УПД:</span> ${esc(c.supplier||"—")} · ${c.torg?"№ "+esc(pzDoc(c)).replace(/\n/g,"; "):"<span class='pill y'>нет УПД</span>"}</div>`}`;
     return `<div class="card" style="padding:10px;margin-top:8px"><div class="row" style="gap:8px;align-items:flex-end">
       <div style="width:130px"><label class="f">ПИД</label><input data-pzp="${i}" value="${esc(r.pid||"")}" inputmode="numeric" placeholder="109635" enterkeyhint="next"></div>
       <div style="width:100px"><label class="f">Количество</label><input data-pzq="${i}" value="${esc(r.qty||"")}" inputmode="decimal"></div>
@@ -45,7 +50,7 @@ async function vPidZay(){
      <div><label class="f" for="pzk">Вид ТМЦ</label><select id="pzk"><option value="непроектные" ${PZ.kind==="непроектные"?"selected":""}>Не проектные</option><option value="проектные" ${PZ.kind==="проектные"?"selected":""}>Проектные</option></select></div></div></div>
    <div id="pzrows">${PZ.rows.map(rowHtml).join("")}</div>
    <div class="row" style="gap:8px;margin-top:10px"><button class="btn grow" id="pzadd">＋ Строка</button><button class="btn p grow" id="pzpdf">🖨 Сохранить PDF</button></div>
-   <div class="muted" style="margin-top:6px">PDF — в форме бумажной заявки (Приложение №1 к приказу №П-897), без номера и без подписей. В окне печати выберите «Сохранить как PDF».</div>
+   <div class="muted" style="margin-top:6px">PDF — в форме бумажной заявки (Приложение №1 к приказу №П-897), без номера; строки подписей внизу — пустые. В окне печати выберите «Сохранить как PDF».</div>
    <div class="row" style="margin-top:8px"><button class="btn sm" id="pzclr">Очистить заявку</button></div>`;
   const keep=()=>{pzSave()};
   $("#pzd").onchange=e=>{PZ.date=e.target.value;keep()};$("#pzk").onchange=e=>{PZ.kind=e.target.value;keep()};
@@ -66,7 +71,7 @@ async function vPidZay(){
     const noq=R.filter(r=>!String(r.qty||"").trim()).length;if(noq&&!confirm(`В ${noq} строк(ах) не указано количество. Всё равно сохранить PDF?`))return;
     const h=pzHead();const r={number:"",req_date:PZ.date,tmc_kind:PZ.kind,object:h.object,planned_date:h.planned_date,from_wh:h.from_wh,to_org:h.to_org,recipient:h.recipient,contract_no:h.contract_no,contract_date:h.contract_date,poa_no:h.poa_no,poa_date:h.poa_date};
     const items=R.map(x=>Object.assign(pzItem(x),{qty_ordered:String(x.qty||"").replace(",",".")}));
-    printRequest(r,items,null,{noSig:true,h2:"Наименование МТР",h3:"Наименование продукции (в соответствии с номенклатурой Поставщика)",hRid:"ПИД"})}}
+    printRequest(r,items,null,{noSrc:true,noTopDate:true})/* 1.9.122: подписи внизу — пустые строки, как на бумаге */}}
 function pzHeadModal(){const h=pzHead(),adm=!S.user.scope&&["admin","manager"].includes(S.user.role);
   modal(`<h3>✎ Шапка заявки</h3><div class="muted">Меняется только в этой заявке на этом устройстве.${adm?" Кнопка «Сохранить по умолчанию» — для всех.":""}</div>
    ${PZ_HF.map(f=>`<label class="f" for="pzf_${f[0]}">${esc(f[1])}</label><input id="pzf_${f[0]}" value="${esc(h[f[0]]||"")}">`).join("")}
@@ -75,7 +80,7 @@ function pzHeadModal(){const h=pzHead(),adm=!S.user.scope&&["admin","manager"].i
     $("#pzfok",box).onclick=()=>{PZ.headLocal=read();pzSave();closeModal();vPidZay()};
     const d=$("#pzfdef",box);if(d)d.onclick=()=>act(d,async()=>{const j=await api("POST","/api/vs/pidzay/head",{head:read()});PZ.head=j.head;PZ.headLocal=null;pzSave();closeModal();vPidZay()},"Шапка по умолчанию сохранена")})}
 
-/* ----- 📓 Дневник Арсения: пишет админ / руководитель, по ссылке «Поиск» — только чтение и фото ----- */
+/* ----- 📓 Дневник работы: пишет админ / руководитель, видят сотрудники в программе (по ссылкам — нет, 1.9.122) ----- */
 const WL={days:14};
 const wlCan=()=>!!S.user&&!S.user.scope&&["admin","manager"].includes(S.user.role);
 async function vWlog(){
@@ -84,10 +89,10 @@ async function vWlog(){
   const ft=L.some(x=>(x.photos||[]).length)?await fileToken().catch(()=>""):"";
   const by={};L.forEach(x=>{const d=dt(x.created).slice(0,10);(by[d]=by[d]||[]).push(x)});
   const ph=x=>(x.photos||[]).map(f=>{const u=`/api/files/work_log/${x.id}/${encodeURIComponent(f)}?token=${ft}`;return `<a href="${u}" target="_blank" rel="noopener" class="wlph"><img src="${u}&thumb=200x200" alt="фото" loading="lazy" style="width:84px;height:84px;object-fit:cover;border-radius:8px;margin:4px 4px 0 0"></a>`}).join("");
-  $("#main").innerHTML=`<h1>📓 Дневник Арсения</h1>
+  $("#main").innerHTML=`<h1>📓 Дневник работы</h1>
    ${wlCan()?`<div class="card"><label class="f" for="wlt">Что сейчас делаю</label><textarea id="wlt" rows="3" placeholder="Принимаю УПД Куб Капитал, 2 машины"></textarea>
     <div class="row" style="gap:8px;margin-top:6px;align-items:center"><label class="btn">📷 Фото<input type="file" id="wlf" accept="image/*" multiple hidden></label><span class="muted grow" id="wlfn"></span><button class="btn p" id="wls">Записать</button></div>
-    <div class="muted" style="margin-top:6px">Видят все, у кого ссылка «Поиск» — только читают и смотрят фото, ответить не могут.</div></div>`
+    <div class="muted" style="margin-top:6px">Видят только сотрудники в программе (не по ссылкам).</div></div>`
     :`<div class="muted" style="margin-bottom:8px">Что сейчас делает склад. Только чтение — фото открываются по нажатию.</div>`}
    <div id="wll">${Object.keys(by).map(d=>`<h2 style="margin-top:14px">${esc(d)}</h2>${by[d].map(x=>`<div class="card" style="padding:10px;margin-top:6px"><div class="row" style="gap:8px"><b>${esc(dt(x.created).slice(12,17))}</b><span class="grow" style="white-space:pre-wrap">${esc(x.text||"")}</span>${wlCan()?`<button class="btn sm" data-wld="${x.id}" aria-label="Удалить запись">🗑</button>`:""}</div>${ph(x)?`<div>${ph(x)}</div>`:""}</div>`).join("")}`).join("")||`<div class="card empty">За ${WL.days} дней записей нет.</div>`}</div>
    ${L.length>=300||WL.days<365?`<div class="row" style="margin-top:10px"><button class="btn grow" id="wlm">Показать раньше</button></div>`:""}`;

@@ -799,7 +799,7 @@ if(APPM&&window.VSApp){   // мост к телефону: сохранение 
   if(!navigator.share)try{navigator.share=d=>{VSApp.share([d&&d.title,d&&d.text,d&&d.url].filter(Boolean).join("\n"));return Promise.resolve()}}catch(_){}
 }
 function shell(){
-  const nav=can.find()?[["find","Поиск","🔎"],["pidzay","Заявка по ПИД","📝"],["wlog","Дневник","📓"]]:can.omts()?[["omts","Согласование ОМТС","✍"]]:can.mz()?[["mz","Склад","▦"],["mzzay","Заявки","📝"],["mzjournal","Журнал","⇅"],["mzdocs","Документы","📄"],["mztasks","Задачи","✓"],["mztopics","Темы","☰"],["mznorms","Нормативы","📐"],["mzlang","Переводчик","🗣"],["mzhelp","Инструкция","📖"]]:appOn()?[["requests","Заявки","▤"],["quick","Быстро","🚀"],["find","Поиск","🔎"],["leftovers","Невыданное","📦"],...(zrOk()?[["zreg","Реестр","📒"]]:[])]:role()==="coord"?NAV.filter(n=>n[0]==="topics"):can.zay()?[["resources","Ресурсы склада","⚙"],["requests","Мои заявки","▤"],["skk","Поиск","🔎"]]:can.linkOnly()?NAV.filter(n=>n[0]==="skk").map(n=>[n[0],skkTitle(),n[2]]):can.skkView()?NAV.filter(n=>n[0]==="skk"||n[0]==="topics"):NAV.filter(n=>n[0]!=="users"||can.admin());   // СКК и наблюдатель — только склад; участник согласований — только темы
+  const nav=can.find()?[["find","Поиск","🔎"],["pidzay","Заявка по ПИД","📝"]]:can.omts()?[["omts","Согласование ОМТС","✍"]]:can.mz()?[["mz","Склад","▦"],["mzzay","Заявки","📝"],["mzjournal","Журнал","⇅"],["mzdocs","Документы","📄"],["mztasks","Задачи","✓"],["mztopics","Темы","☰"],["mznorms","Нормативы","📐"],["mzlang","Переводчик","🗣"],["mzhelp","Инструкция","📖"]]:appOn()?[["requests","Заявки","▤"],["quick","Быстро","🚀"],["find","Поиск","🔎"],["leftovers","Невыданное","📦"],...(zrOk()?[["zreg","Реестр","📒"]]:[])]:role()==="coord"?NAV.filter(n=>n[0]==="topics"):can.zay()?[["resources","Ресурсы склада","⚙"],["requests","Мои заявки","▤"],["skk","Поиск","🔎"]]:can.linkOnly()?NAV.filter(n=>n[0]==="skk").map(n=>[n[0],skkTitle(),n[2]]):can.skkView()?NAV.filter(n=>n[0]==="skk"||n[0]==="topics"):NAV.filter(n=>n[0]!=="users"||can.admin());   // СКК и наблюдатель — только склад; участник согласований — только темы
   const RL=railOk(),rn=RL?railSplit(nav):null;document.body.classList.toggle("rail",RL);
   $("#app").innerHTML=`<header><div class="logo">ВЕЛЕС<b>СТРОЙ</b></div>
   <nav class="top">${RL?rn.main.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}" title="${esc(n[1])}"><i class="rail-i">${n[2]}</i>${esc(n[3]||n[1])}</a>`).join("")+`<button type="button" class="morebtn" id="railMore" aria-label="Ещё разделы"><i class="rail-i">⋯</i>Ещё</button><div class="more">${rn.more.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}"><span>${n[2]}</span>${esc(n[1])}</a>`).join("")}<a href="javascript:void 0" data-thm="1"><span>🎨</span>Оформление (10 тем)</a></div>`
@@ -826,7 +826,7 @@ function route(){if(!S.user)return;if(S.off)return offRoute();const home=can.coo
   if(appOn()&&!/^#\/(requests|request|leftovers|find|zreg|quick|foreign|holes|diary|chat)(\/|$)/.test(location.hash)){location.hash="#/requests";return}   // 1.9.27: приложение — только заявки
   if(can.coord()&&!/^#\/(topics|topic)(\/|$)/.test(location.hash)){location.hash=home;return}
   if(can.zay()&&!/^#\/(resources|requests|request|skk|oper|mpz)(\/|$)/.test(location.hash)){location.hash="#/requests";return}   // 1.9.15: «Склад: заявки»
-  if(can.find()){if(!/^#\/(find|pidzay|wlog)(\/|$)/.test(location.hash)){location.hash="#/find";return}}   // 1.9.120: «Поиск» (Соня) — поиск, заявка по ПИД, дневник
+  if(can.find()){if(!/^#\/(find|pidzay)(\/|$)/.test(location.hash)){location.hash="#/find";return}}   // 1.9.120: «Поиск» (Соня) — поиск и заявка по ПИД (1.9.122: дневник — отдельно, по ссылке не виден)
   else if(can.omts()){if(!/^#\/omts(\/|$)/.test(location.hash)){location.hash="#/omts";return}}   // 1.9.62: ОМТС по ссылке — только согласование заявок
   else if(can.mz()){if(!/^#\/(mz|mzzay|mzitem|mztasks|mztopics|mztopic|mzhelp|mzdocs|mzdoc|mzjournal|mzlang|mznorms)(\/|$)/.test(location.hash)){location.hash="#/mz";return}}   // 1.9.32: «Склад Велесстрой Монтаж»
   else if(can.linkOnly()&&!can.zay()&&!(can.sklad()?/^#\/(skk|upd|oper|mpz)(\/|$)/:/^#\/(skk|upd|updedit|skkact|skkactedit|oper|mpz)(\/|$)/).test(location.hash)){location.hash="#/skk";return}   // 1.9.10: по ссылке — только «Склад / СКК»
@@ -4025,7 +4025,7 @@ async function vSkk(_id,changed){
 async function skkLinkModal(pre){
   // 1.9.12: две ссылки — «Склад / СКК» (УПД, акты СКК) и «Склад» (новый приход, оперативка, МПЗ, журнал актов); друг другу не мешают
   const SC=[["skk","Склад / СКК — УПД, акты СКК, оперативка, МПЗ",["admin","manager","skk"]],["sklad","Склад — новый приход (УПД, фото груза), оперативка, МПЗ, журнал актов",["admin","manager","storekeeper"]],["zay","Склад: заявки — ресурсы склада, поиск (оперативка, МПЗ, журнал актов), свои заявки с проверкой на акт",["admin","manager","storekeeper"]],["mz","Склад Велесстрой Монтаж — свой склад подрядчика (арматура, леса и опалубка, инструмент, расходники, СИЗ, задачи, темы)",["admin","manager"]]].filter(x=>x[2].includes(role()));
-  const SCN={skk:"СКК",sklad:"СКЛАД",zay:"ЗАЯВКИ",mz:"МОНТАЖ",omts:"ОМТС",find:"ПОИСК"};if(!SC.some(x=>x[0]==="find")&&(can.admin()||role()==="manager"))SC.push(["find","Поиск — поиск по всему (только результаты), заявка по ПИД (PDF), дневник Арсения. Только просмотр",["admin","manager"]]);if(!SC.some(x=>x[0]==="omts"))SC.push(["omts","ОМТС — согласование заявок: специалист ОМТС видит открытые заявки и ставит подпись «Согласовано ОМТС»",["admin","manager","storekeeper"]]);
+  const SCN={skk:"СКК",sklad:"СКЛАД",zay:"ЗАЯВКИ",mz:"МОНТАЖ",omts:"ОМТС",find:"ПОИСК"};if(!SC.some(x=>x[0]==="find")&&(can.admin()||role()==="manager"))SC.push(["find","Поиск — поиск по всему (только результаты) и заявка по ПИД (PDF). Только просмотр",["admin","manager"]]);if(!SC.some(x=>x[0]==="omts"))SC.push(["omts","ОМТС — согласование заявок: специалист ОМТС видит открытые заявки и ставит подпись «Согласовано ОМТС»",["admin","manager","storekeeper"]]);
   const draw=async()=>{const j=await api("GET","/api/vs/skk/links");const url=(t,sc)=>location.origin+"/?k="+t+(sc==="zay"?"#/requests":sc==="find"?"#/find":sc==="mz"?"#/mz":sc==="omts"?"#/omts":"#/skk");
     return `<h3>🔗 Ссылка на страницу</h3><div class="muted">Человек открывает ссылку — без пароля и регистрации — и видит <b>только выбранную страницу</b>. Остальные разделы ему недоступны, на работу программы он не влияет.</div>
      ${location.protocol!=="https:"&&!/^(localhost|127\.)/.test(location.hostname)?`<div class="banner yellow" style="margin-top:6px;font-size:14px">Программа открыта по http — без интернета на телефоне работать не будет. Нужен адрес https (на сервере: bash install.sh auto).</div>`:""}
@@ -4599,20 +4599,20 @@ function bindUchet(r,items,refresh){
 }
 
 /* ---------- 1.5: ПЕЧАТЬ в форме бумажной заявки (Приложение №1 к приказу №П-897) ---------- */
-function printRequest(r,items,extra,po){po=po||{};   // 1.9.120: po.noSig — без подписей и строки «Сформировано»; po.h2/h3/hRid — заголовки колонок («Заявка по ПИД»)
+function printRequest(r,items,extra,po){po=po||{};   // 1.9.120: po.noSig — без подписей и строки «Сформировано»; po.h2/h3/hRid — заголовки колонок; 1.9.122: po.noTopDate — дата только «оформления»
   const sig=sigsOf(r),who=k=>sig[k]&&sig[k].who||"",sd=k=>sig[k]?dt(sig[k].at).slice(0,10):"";
   const d10=v=>v?dt(v).slice(0,10):"";
   const doc=s=>{s=String(s||"");const m=s.match(/^(.*?)\s+от\s+(.+)$/i);return m?[m[1],m[2]]:[s,""]};
   const U=(v,cap,st)=>`<div class="pf-u" style="${st||""}"><div class="pf-v">${esc(v||"")}</div>${cap?`<div class="pf-c">${cap}</div>`:""}</div>`;
   const kind=r.tmc_kind==="непроектные"?`<s>проектные</s> / <u>непроектные</u>`:r.tmc_kind==="проектные"?`<u>проектные</u> / <s>непроектные</s>`:`проектные / непроектные`;
   const rows=items.map((it,i)=>{const [no,dd]=doc(it.supply_doc);return `<tr><td>${i+1}</td><td>${esc(it.rd)}</td><td class="l">${esc(it.project_name||it.material)}</td><td class="l">${esc(it.name1c||(it.project_name&&it.material!==it.project_name?it.material:""))}</td>
-    <td>${esc(it.objcode)}</td><td>${esc(it.unit)}</td><td>${fmtQ(it.qty_ordered)}</td><td>${esc(it.supplier)}</td><td>${esc(no)}</td><td>${esc(dd)}</td><td>${esc(it.stock_note)}</td>
+    <td>${esc(it.objcode)}</td><td>${esc(it.unit)}</td><td>${fmtQ(it.qty_ordered)}</td><td>${esc(it.supplier)}</td><td>${esc(no).replace(/\n/g,"<br>")}</td><td>${esc(dd)}</td><td>${esc(it.stock_note)}</td>
     <td>${esc(it.fact_unit)}</td><td>${esc(it.fact_qty)}</td><td>${esc(it.issue_doc)}</td></tr>`}).join("");
   const sigRow=(lab,name,date)=>`<div class="pf-s"><div class="pf-sl">${lab}</div>${U(name,"ФИО (полностью) подпись","flex:3")}${date!==undefined?`<div class="pf-sl" style="width:auto;margin-left:6mm">Дата</div>${U(date,"","flex:1")}`:""}</div>`;
   const html=`<div class="pfbar noprint"><button class="btn acc" id="pfGo">🖨 Печать / сохранить в PDF</button><button class="btn" id="pfX">Закрыть</button><span class="muted" style="color:#fff">В окне печати выберите «Сохранить как PDF»</span></div>
   <div class="pfpage"><div class="pf">
    <div class="pf-tr">Приложение №1 к приказу №П-897 от 21.12.2016г.</div>
-   <div class="pf-title"><b>Заявка на выдачу ТМЦ</b>${U(r.number,"(номер заявки)","width:40mm;flex:none")}${U(d10(r.req_date),"(дата заявки)","width:40mm;flex:none")}</div>
+   <div class="pf-title"><b>Заявка на выдачу ТМЦ</b>${U(r.number,"(номер заявки)","width:40mm;flex:none")}${U(po.noTopDate?"":d10(r.req_date),"(дата заявки)","width:40mm;flex:none")}</div>
    <div class="pf-ln"><span>Обособленное подразделение, проект</span>${U(r.object,"Наименование")}${U(d10(r.req_date),"дата оформления заявки","flex:none;width:45mm")}</div>
    <div class="pf-ln"><span>Планируемая дата получения ТМЦ (не ранее, чем за 7 дней с даты подачи заявки на склад)</span>${U(r.planned_date,"","flex:none;width:45mm")}</div>
    <div class="pf-ln"><span>Со склада</span>${U(r.from_wh,"Наименование склада Отправителя")}<span>для</span>${U(r.to_org,"Наименование Организации/ Склада Получателя")}</div>
@@ -4638,7 +4638,7 @@ function printRequest(r,items,extra,po){po=po||{};   // 1.9.120: po.noSig — б
     <div class="pf-h">ПОДТВЕРЖДЕНИЕ ВЫДАЧИ/ПОЛУЧЕНИЯ ТМЦ:</div>
     <div class="pf-two">${sigRow("Отпустил",who("issued"))}${sigRow("Получил",who("received"))}</div>
    </div>
-   <div class="pf-src">Сформировано в системе ВЕЛЕССТРОЙ ${new Date().toLocaleString("ru-RU")}</div>`}
+   ${po.noSrc?"":`<div class="pf-src">Сформировано в системе ВЕЛЕССТРОЙ ${new Date().toLocaleString("ru-RU")}</div>`}`}
   </div></div>`;
   let box=$("#prt");if(box)box.remove();box=document.createElement("div");box.id="prt";box.innerHTML=extra?html.replace(/<\/div><\/div>\s*$/,"</div></div>"+extra):html;document.body.appendChild(box);
   let st=$("#prtcss");if(!st){st=document.createElement("style");st.id="prtcss";document.head.appendChild(st)}

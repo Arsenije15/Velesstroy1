@@ -91,13 +91,13 @@ routerUse((e) => {
     else if (p.indexOf("/api/collections/") === 0) okp = /^\/api\/collections\/(users|mz_items|mz_moves|mz_tasks|mz_topics|mz_posts|mz_samples|mz_docs|mz_norms|suggestions|broadcasts)\//.test(p);
     if (!okp) throw new ForbiddenError("По этой ссылке доступен только «Склад Велесстрой Монтаж».");
   } else if (sc === "find") {
-    // 1.9.120: «Поиск» (Соня) — только чтение: поиск по всему, заявка по ПИД (печать в PDF у себя), дневник Арсения. Ничего не меняет.
+    // 1.9.120: «Поиск» (Соня) — только чтение: поиск по всему, заявка по ПИД (печать в PDF у себя). Ничего не меняет. 1.9.122: дневник по ссылке закрыт.
     const p = e.request.url.path, m = e.request.method;
     let okp = true;
     if (p.indexOf("/api/vs/") === 0) okp = /^\/api\/vs\/pub(\/|$)/.test(p) || (m === "GET" && /^\/api\/vs\/pidzay\/head$/.test(p));
-    else if (p.indexOf("/api/collections/") === 0) okp = (m === "GET" && /^\/api\/collections\/(users|requests|request_items|request_shipments|upd_docs|skk_acts|acts|receipts|oper_rows|mpz_stock|leftovers|resources|smap_flags|work_log|suggestions|broadcasts)\//.test(p))
+    else if (p.indexOf("/api/collections/") === 0) okp = (m === "GET" && /^\/api\/collections\/(users|requests|request_items|request_shipments|upd_docs|skk_acts|acts|receipts|oper_rows|mpz_stock|leftovers|resources|smap_flags|suggestions|broadcasts)\//.test(p))
       || (m === "POST" && /^\/api\/collections\/users\/auth-refresh$/.test(p));
-    if (!okp) throw new ForbiddenError("По этой ссылке доступны только «Поиск», «Заявка по ПИД» и «Дневник» — только просмотр.");
+    if (!okp) throw new ForbiddenError("По этой ссылке доступны только «Поиск» и «Заявка по ПИД» — только просмотр.");
   } else if (sc === "zay") {
     // 1.9.15: «Склад: заявки» — ресурсы склада (как в программе), поиск (оперативка, МПЗ, журнал актов) и свои заявки (с проверкой на акт)
     const p = e.request.url.path;

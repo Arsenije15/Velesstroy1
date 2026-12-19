@@ -47,9 +47,10 @@ ok("Кладовщик ссылку «Поиск» не выдаёт", api("POST
 PUB = api("POST", "/api/vs/pub/skk/" + L.get("token", ""))
 FT = PUB.get("token", ""); FREC = PUB.get("record", {})
 ok("Вход по ссылке: scope find, роль «просмотр» (даже если просили «работа»)", FREC.get("scope") == "find" and FREC.get("role") == "viewer", FREC)
-for col in ["requests", "request_items", "upd_docs", "oper_rows", "mpz_stock", "leftovers", "work_log", "receipts", "acts", "skk_acts", "smap_flags", "resources", "request_shipments"]:
+for col in ["requests", "request_items", "upd_docs", "oper_rows", "mpz_stock", "leftovers", "receipts", "acts", "skk_acts", "smap_flags", "resources", "request_shipments"]:
     j = api("GET", f"/api/collections/{col}/records?perPage=5&skipTotal=1", None, FT)
     ok(f"По ссылке «Поиск» читается {col}", "_err" not in j, j)
+ok("1.9.122: по ссылке «Поиск» дневник работы не читается", api("GET", "/api/collections/work_log/records", None, FT).get("_err") == 403, "")
 j = api("GET", "/api/collections/request_items/records?perPage=50&skipTotal=1&expand=request&filter=" + q('search_lc~"фланец"'), None, FT)
 ok("По ссылке «Поиск» видна позиция заявки и сама заявка (expand)", any(i.get("expand", {}).get("request", {}).get("id") == RQ["id"] for i in j.get("items", [])), j)
 ok("Шапка заявки по ПИД читается по ссылке", "head" in api("GET", "/api/vs/pidzay/head", None, FT), "")
@@ -106,7 +107,7 @@ with sync_playwright() as p:
     pg.goto(B + "/?k=" + L["token"]); pg.wait_for_timeout(3000)
     ok("Ссылка открывается на «Поиск»", pg.evaluate("location.hash").startswith("#/find"), pg.evaluate("location.hash"))
     nav = pg.evaluate("[...document.querySelectorAll('nav.bottom a')].map(a=>a.dataset.n)")
-    ok("Меню по ссылке: только Поиск, Заявка по ПИД, Дневник", nav == ["find", "pidzay", "wlog"], nav)
+    ok("Меню по ссылке: только Поиск и Заявка по ПИД (1.9.122: дневник — нет)", nav == ["find", "pidzay"], nav)
     pg.fill("#fndq", "фланец 159"); pg.press("#fndq", "Enter"); pg.wait_for_timeout(4000)
     t = pg.inner_text("#fndr")
     ok("Поиск по ссылке находит заявку", "9" + S[-3:] in t or "Фланец" in t, t[:300])
@@ -127,10 +128,10 @@ with sync_playwright() as p:
     pg.click("[data-pzp='0']"); pg.wait_for_timeout(300)
     pg.select_option("#pzk", "проектные")
     pg.click("#pzpdf"); pg.wait_for_selector("#prt", timeout=10000); pt = pg.inner_text("#prt")
-    ok("PDF: форма бумажной заявки (П-897), колонки как на бумаге", "Заявка на выдачу ТМЦ" in pt and "Наименование продукции (в соответствии с номенклатурой Поставщика)" in pt and "ПИД" in pt, pt[:500])
+    ok("PDF: форма бумажной заявки (П-897), колонки как на бумаге (1.9.122: стандартные заголовки, как в заявке 7487)", "Заявка на выдачу ТМЦ" in pt and "Наименование в 1С (складское)" in pt and "Проектное наименование МТР" in pt, pt[:500])
     ok("PDF: выбранная поставка (Куб Капитал № 669 от 25.12.2025), ед. м3, кол-во 10", "Куб Капитал" in pt and "669" in pt and "25.12.2025" in pt and "Брус хвойный 100х100" in pt and "УфаСтрой" not in pt, pt[:900])
     ok("PDF: строка, вписанная вручную", "Гвозди 100 мм" in pt and "кг" in pt, "")
-    ok("PDF: без подписей и без «Сформировано в системе»", "ПРИНЯТО В РАБОТУ" not in pt and "Отпустил" not in pt and "Сформировано в системе" not in pt, "")
+    ok("PDF: строки подписей пустые (1.9.122), без «Сформировано в системе»", "ПРИНЯТО В РАБОТУ" in pt and "Отпустил" in pt and "Сформировано в системе" not in pt, "")
     ok("PDF: «проектные» выбраны (вторая зачёркнута)", pg.evaluate("!!document.querySelector('#prt u')&&document.querySelector('#prt u').textContent==='проектные'"), "")
     ok("PDF: шапка по умолчанию (договор, доверенность 121)", "23-24-ВС/01-ОРСО" in pt and "121" in pt, "")
     pg.click("#pfX") if pg.locator("#pfX").count() else None
@@ -140,10 +141,8 @@ with sync_playwright() as p:
     pg.fill("#pzf_poa_no", "555"); pg.click("#pzfok"); pg.wait_for_timeout(800)
     ok("Шапка изменена в этой заявке", "дов. 555" in pg.inner_text("#main"), pg.inner_text("#main")[:200])
     # дневник по ссылке
-    pg.goto(B + "/#/wlog"); pg.wait_for_timeout(2500); t = pg.inner_text("#main")
-    ok("Дневник по ссылке: записи видны", "Принимаю УПД Куб Капитал" in t and "Выдаю по 7283" in t, t[:300])
-    ok("Дневник по ссылке: нет поля ввода и удаления", pg.locator("#wlt").count() == 0 and pg.locator("[data-wld]").count() == 0, "")
-    ok("Дневник по ссылке: фото показываются", pg.evaluate("[...document.querySelectorAll('.wlph img')].some(i=>i.complete&&i.naturalWidth>0)"), "")
+    pg.goto(B + "/#/wlog"); pg.wait_for_timeout(2500)
+    ok("1.9.122: дневник по ссылке не открывается (возврат на «Поиск»)", pg.evaluate("location.hash").startswith("#/find") and "Принимаю УПД Куб Капитал" not in pg.inner_text("#main"), pg.evaluate("location.hash"))
     # админ: дневник, кнопки, обновление
     pg.evaluate("localStorage.removeItem('vs_auth')"); pg.goto(B + "/"); pg.wait_for_selector("#li", timeout=15000); pg.fill("#li", "m120adm"); pg.fill("#lp", "Passw0rd1234"); pg.click("#lb"); pg.wait_for_timeout(2500)
     pg.goto(B + "/#/wlog"); pg.wait_for_selector("#wlt", timeout=15000); pg.fill("#wlt", "Обход склада " + S); pg.click("#wls"); pg.wait_for_timeout(2000)
