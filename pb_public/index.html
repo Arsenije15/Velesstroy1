@@ -1516,8 +1516,8 @@ const lcq=s=>String(s||"").toLowerCase().replace(/ё/g,"е").replace(/["\\]/g,""
 const qWords=q=>lcq(q).replace(/[{}'`]/g," ").split(/\s+/).filter(Boolean).slice(0,8);
 const xv=w=>[...new Set([w,w.replace(/x/g,"х"),w.replace(/х/g,"x")])];
 // 1.9.72: «25-60» — диапазон: найдёт все числа от 25 до 60 («винт 3,9 25-60» → 3,9х25, 3,9х32, 3,9х45 … 3,9х60), для любых материалов
-const rngW=w=>{const m=String(w).match(/^(\d+(?:[.,]\d+)?)-(\d+(?:[.,]\d+)?)$/);if(!m)return null;const a=parseFloat(m[1].replace(",",".")),b=parseFloat(m[2].replace(",","."));return a<b?[a,b]:null};
-const rngVals=w=>{const r=rngW(w);if(!r)return null;const dec=r.some(x=>!Number.isInteger(x)),st=dec?0.1:1;if((r[1]-r[0])/st>200)return [];
+const rngW=w=>{const m=String(w).match(/^(\d+(?:[.,]\d+)?)-(\d+(?:[.,]\d+)?)$/);if(!m)return null;if(/^0\d/.test(m[2]))return null;/* 1.9.123: «111-00456» — это ПИД, не диапазон */const a=parseFloat(m[1].replace(",",".")),b=parseFloat(m[2].replace(",","."));return a<b?[a,b]:null};
+const rngVals=w=>{const r=rngW(w);if(!r)return null;const dec=r.some(x=>!Number.isInteger(x)),st=dec?0.1:1;if((r[1]-r[0])/st>200)return null;/* 1.9.123: слишком широкий «диапазон» (ПИД «71-898173») — ищем как обычный текст */
   const V=[];for(let i=0;r[0]+i*st<=r[1]+1e-9;i++){const v=Math.round((r[0]+i*st)*10)/10;const t=String(v);V.push(t);if(t.includes("."))V.push(t.replace(".",","))}return V};
 // 1.9.77: диаметр — «ф18» = f18 = Ø18 = d18 = д18 = 18мм = 18-А500С = А500С 18 = «арматура 18»; 180 и 1800 — не 18 (так же, как у помощника на сервере)
 const diaW=w=>{const m=String(w).toLowerCase().replace(/[⌀∅]/g,"ø").match(/^(?:фи|ф|fi|f|ø|d|д)=?(\d{1,3}(?:[.,]\d+)?)$|^(\d{1,3}(?:[.,]\d+)?)мм$/);return m?String(parseFloat((m[1]||m[2]).replace(",","."))):null};
@@ -3256,16 +3256,19 @@ function opDate(v){if(typeof v==="number"&&v>20000&&v<80000){const d=new Date(Ma
   const s=xlStr(v);const m=s.match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[3]+"."+m[2]+"."+m[1]:s.replace(/\s+00:00:00$/,"")}
 function parseOper(rows,sheet){
   const N=s=>String(s??"").toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim();
-  const F={pid:/^pid$/,order_no:/внутренний заказ/,object:/^наименование объекта/,subobject:/^(наименование подобъекта|титул)/,svod:/^сводная/,grp:/^группа$/,buyer:/^ответственный/,
-    code:/шифр/,name_proj:/наименование проект|проектное наименование/,name_supp:/по согласованию|наименование поставщика|наименование материала поставщика/,name_1c:/в 1с/,gost:/^гост/,nom_group:/номенклатурн/,
+  const F={pid:/^pid$/,order_no:/внутренний заказ/,object:/^наименование об[ъь]екта/,subobject:/^(наименование подобъекта|титул)/,svod:/^сводная/,grp:/^группа$/,buyer:/^ответственный/,
+    code:/шифр/,name_proj:/наименование проект|проектное наименование/,name_supp:/по согласованию|наименование поставщика|наименование материала поставщика/,name_1c:/^наименование в 1с|в 1с \(склад|^в 1с$/,gost:/^гост/,nom_group:/номенклатурн/,
     stage:/стадия поставки/,stage2:/^статус$/,supplier:/^поставщик$/,contract:/договор/,spec:/спецификац/,torg:/торг|упд|^тн /,torg_date:/^дата торг/,
     plan_mount:/дата монтажа/,plan_ship:/дата отгрузки/,plan_delivery:/дата поставки/,qty_c:/количество контрактации|^законтрактовано$/,qty_shipped:/^отгружено|количество отгруженных/,qty_delivered:/^поставлено$|количество поставленных/};
   let hi=-1,H=[];for(let i=0;i<Math.min(rows.length,40);i++){const h=(rows[i]||[]).map(N);if(h.includes("pid")&&h.filter(x=>/наименование|поставщик|шифр/.test(x)).length>=2){hi=i;H=h;break}}
   if(hi<0)return null;
-  const C={};Object.keys(F).forEach(k=>{C[k]=H.findIndex(h=>h&&F[k].test(h)&&!(k==="torg"&&/^дата/.test(h))&&!(k==="code"&&/лист/.test(h)))});
+  const C={};Object.keys(F).forEach(k=>{C[k]=H.findIndex(h=>h&&F[k].test(h)&&!(k==="torg"&&/^дата/.test(h))&&!(k==="code"&&/лист/.test(h))&&!(k==="name_1c"&&/^дата/.test(h)))});   // 1.9.123: «дата внесения потребности в 1С» — не наименование
   if(C.stage<0)C.stage=C.stage2;
   const units=H.map((h,i)=>/^ед\.? ?изм/.test(h)?i:-1).filter(i=>i>=0),qtys=H.map((h,i)=>/^кол-во|^количество по рд|^количество$/.test(h)?i:-1).filter(i=>i>=0);
   C.unit=units[0]??-1;C.unit_c=units[1]??-1;C.qty=qtys[0]??-1;if(C.qty_c<0)C.qty_c=qtys[1]??-1;
+  // 1.9.123 (КВ «ОП Марина»): ед. контрактации — своя колонка; РД1 пусто/0 → количество и ед. из РД2
+  {const uc=H.findIndex(h=>/^ед\.? ?изм.*контрактац/.test(h));if(uc>=0)C.unit_c=uc}
+  C.qty2=H.findIndex(h=>/^количество по рд ?2/.test(h));C.unit2=H.findIndex(h=>/^ед\.? ?изм.*рд ?2/.test(h));
   const notes=H.map((h,i)=>/^примечание/.test(h)?i:-1).filter(i=>i>=0);
   const out=[];const v=(r,i)=>i>=0?r[i]:null;
   for(let i=hi+1;i<rows.length;i++){const r=rows[i];if(!r)continue;const x={sheet,line_no:i+1};
@@ -3274,6 +3277,8 @@ function parseOper(rows,sheet){
     ["plan_mount","plan_ship","plan_delivery","torg_date"].forEach(k=>x[k]=opDate(v(r,C[k])));
     ["qty","qty_c","qty_shipped","qty_delivered"].forEach(k=>{const q=v(r,C[k]);x[k]=typeof q==="number"?q:num(q)||0});
     if(x.torg==="0")x.torg="";if(x.torg_date==="0")x.torg_date="";
+    if(C.qty2>=0&&C.qty2!==C.qty&&!(x.qty>0)){const q2=v(r,C.qty2),n2=typeof q2==="number"?q2:num(q2)||0;if(n2>0){x.qty=n2;const u2=C.unit2>=0?xlStr(v(r,C.unit2)):"";if(u2&&u2!=="0")x.unit=u2}}
+    if(x.unit==="0")x.unit="";if(x.unit_c==="0")x.unit_c="";
     x.note=notes.map(j=>xlStr(r[j])).filter(Boolean).join(" · ");
     if(!x.pid&&!x.name_proj&&!x.name_supp&&!x.name_1c)continue;
     if(!x.pid&&/^итого|^всего/i.test(x.name_proj||x.object))continue;
@@ -3907,7 +3912,7 @@ async function fndRun(){const my=++FND.seq;const q=FND.q;const W=qWords(q);if(FN
   const mfP=NO?E():L("smap_flags",sf,"-updated",60);   // 1.9.35: флажки на карте склада
   const [its,rqs,upd,sk,ja,rc,op,mp,lf,shv]=await Promise.all([
     L("request_items",wfilF(q,["search_lc","request.search_lc"]),"-created",300,"request"),L("requests",sf,"-created",100),
-    NO?E():L("upd_docs","status!='draft'&&("+sf+")","-created",60),NO?E():L("skk_acts",sf,"-created",60),NO?E():L("acts",sf,"-created",60),NO?E():L("receipts",sf,"-created",60),
+    NO||!sf?E():L("upd_docs","status!='draft'&&("+sf+")","-created",60),NO?E():L("skk_acts",sf,"-created",60),NO?E():L("acts",sf,"-created",60),NO?E():L("receipts",sf,"-created",60),
     NO?E():L("oper_rows",sf,"pid,line_no",300),NO?E():L("mpz_stock",sf,"name,warehouse",300),L("leftovers",sf,"-created",60),
     L("request_shipments",wfilF(q,["vehicle","driver","note"],true),"-created",60,"request")]);
   if(my!==FND.seq)return;
