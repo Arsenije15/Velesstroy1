@@ -3,8 +3,8 @@
 routerAdd("POST", "/api/vs/skk/links/create", (e) => {
   const L = require(`${__hooks}/lib.js`);
   const b = e.requestInfo().body || {};
-  const scope = b.scope === "sklad" ? "sklad" : b.scope === "zay" ? "zay" : b.scope === "mz" ? "mz" : b.scope === "omts" ? "omts" : "skk";   // omts (1.9.62) — «ОМТС: согласование заявок»   // mz (1.9.32) — «Склад Велесстрой Монтаж»   // zay (1.9.15) — «Склад: заявки»: ресурсы склада, поиск, свои заявки   // 1.9.12: «Склад» — новый приход, оперативка, МПЗ, журнал актов
-  const a = L.requireRole(e, scope === "skk" ? ["admin", "manager", "skk"] : scope === "mz" ? ["admin", "manager"] : ["admin", "manager", "storekeeper"]);
+  const scope = b.scope === "sklad" ? "sklad" : b.scope === "zay" ? "zay" : b.scope === "mz" ? "mz" : b.scope === "omts" ? "omts" : b.scope === "find" ? "find" : "skk";   // find (1.9.120) — «Поиск»: поиск по всему, заявка по ПИД, дневник Арсения (только чтение)   // omts (1.9.62) — «ОМТС: согласование заявок»   // mz (1.9.32) — «Склад Велесстрой Монтаж»   // zay (1.9.15) — «Склад: заявки»: ресурсы склада, поиск, свои заявки   // 1.9.12: «Склад» — новый приход, оперативка, МПЗ, журнал актов
+  const a = L.requireRole(e, scope === "skk" ? ["admin", "manager", "skk"] : scope === "mz" || scope === "find" ? ["admin", "manager"] : ["admin", "manager", "storekeeper"]);
   if (a.getString && a.getString("scope")) throw new ForbiddenError("По ссылке нельзя выдавать ссылки.");
   const name = L.str(b.name).replace(/\s+/g, " ").trim().slice(0, 120);
   if (name.length < 3) throw new BadRequestError("Напишите, кому ссылка (ФИО или организация).");
@@ -15,14 +15,14 @@ routerAdd("POST", "/api/vs/skk/links/create", (e) => {
     const u = new Record(tx.findCollectionByNameOrId("users"));
     const un = "skk_" + $security.randomStringWithAlphabet(8, "23456789abcdefghjkmnpqrstuvwxyz");
     u.set("username", un); u.set("email", un + "@velesstroy.local"); u.set("name", name);
-    u.set("role", scope === "omts" ? "viewer" : scope !== "skk" ? (mode === "work" ? "storekeeper" : "viewer") : (mode === "work" ? "skk" : "skk_view")); u.set("scope", scope); u.set("tgroup", scope === "skk" ? "skk" : scope === "mz" ? "" : "sklad"); u.set("active", true);
+    u.set("role", scope === "omts" || scope === "find" ? "viewer" : scope !== "skk" ? (mode === "work" ? "storekeeper" : "viewer") : (mode === "work" ? "skk" : "skk_view")); u.set("scope", scope); u.set("tgroup", scope === "skk" ? "skk" : scope === "mz" || scope === "find" ? "" : "sklad"); u.set("active", true);
     u.set("warehouse", L.str(b.company).slice(0, 100)); u.setPassword($security.randomStringWithAlphabet(24, AL)); u.set("verified", true);
     tx.save(u);
     const k = new Record(tx.findCollectionByNameOrId("skk_links"));
     k.set("token", $security.randomStringWithAlphabet(28, AL)); k.set("user", u.id); k.set("label", name); k.set("mode", mode); k.set("scope", scope); k.set("active", true); k.set("views", 0);
     if (L.authId(a)) k.set("created_by", a.id);
     tx.save(k);
-    L.log(tx, a, "skk_link", "skk_links", k.id, "Ссылка на «" + ({ sklad: "Склад", zay: "Склад: заявки", mz: "Склад Велесстрой Монтаж", omts: "ОМТС: согласование заявок" }[scope] || "Склад / СКК") + "» для «" + name + "» (" + (mode === "work" ? "работа" : "просмотр") + ")", {});
+    L.log(tx, a, "skk_link", "skk_links", k.id, "Ссылка на «" + ({ sklad: "Склад", zay: "Склад: заявки", mz: "Склад Велесстрой Монтаж", omts: "ОМТС: согласование заявок", find: "Поиск (поиск, заявка по ПИД, дневник)" }[scope] || "Склад / СКК") + "» для «" + name + "» (" + (mode === "work" ? "работа" : "просмотр") + ")", {});
     out = { id: k.id, token: k.getString("token"), mode: mode, scope: scope, name: name };
   });
   return e.json(200, out);
@@ -90,6 +90,14 @@ routerUse((e) => {
     if (p.indexOf("/api/vs/") === 0) okp = /^\/api\/vs\/(mz|pub|zametki)(\/|$)/.test(p);
     else if (p.indexOf("/api/collections/") === 0) okp = /^\/api\/collections\/(users|mz_items|mz_moves|mz_tasks|mz_topics|mz_posts|mz_samples|mz_docs|mz_norms|suggestions|broadcasts)\//.test(p);
     if (!okp) throw new ForbiddenError("По этой ссылке доступен только «Склад Велесстрой Монтаж».");
+  } else if (sc === "find") {
+    // 1.9.120: «Поиск» (Соня) — только чтение: поиск по всему, заявка по ПИД (печать в PDF у себя), дневник Арсения. Ничего не меняет.
+    const p = e.request.url.path, m = e.request.method;
+    let okp = true;
+    if (p.indexOf("/api/vs/") === 0) okp = /^\/api\/vs\/pub(\/|$)/.test(p) || (m === "GET" && /^\/api\/vs\/pidzay\/head$/.test(p));
+    else if (p.indexOf("/api/collections/") === 0) okp = (m === "GET" && /^\/api\/collections\/(users|requests|request_items|request_shipments|upd_docs|skk_acts|acts|receipts|oper_rows|mpz_stock|leftovers|resources|smap_flags|work_log|suggestions|broadcasts)\//.test(p))
+      || (m === "POST" && /^\/api\/collections\/users\/auth-refresh$/.test(p));
+    if (!okp) throw new ForbiddenError("По этой ссылке доступны только «Поиск», «Заявка по ПИД» и «Дневник» — только просмотр.");
   } else if (sc === "zay") {
     // 1.9.15: «Склад: заявки» — ресурсы склада (как в программе), поиск (оперативка, МПЗ, журнал актов) и свои заявки (с проверкой на акт)
     const p = e.request.url.path;

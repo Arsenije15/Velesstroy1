@@ -225,6 +225,43 @@ elif [ -f "$APP/backup_state/backup.env" ]; then echo "Копия в облак�
 else echo "Копия в облако: ключи ещё не введены — программа → «Пользователи» → «💾 Резервные копии»"; fi
 command -v ufw >/dev/null && ufw status | grep -q active && { ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; }
 
+# 1.9.120: кнопка «🔄 Обновить программу» (только админ). Программа (пользователь velesstroy) кладёт файл-запрос
+# backup_state/update.request, служба velesstroy-update (root) делает то же, что команда в Termius: git pull + bash install.sh.
+# Скрипт лежит в /usr/local/sbin (принадлежит root) — программа не может его изменить. Пишется через mv (новый файл), чтобы не ломать идущее обновление.
+if [ -d "$SRC/.git" ]; then
+  T=$(mktemp)
+  cat > "$T" <<UPD
+#!/bin/bash
+R="$APP/backup_state"; SRC="$SRC"
+rm -f "\$R/update.request"; touch "\$R/update.running"; chown velesstroy:velesstroy "\$R/update.running" 2>/dev/null
+{ echo "=== \$(date -u '+%Y-%m-%d %H:%M:%S') UTC — обновление из программы"; cd "\$SRC" && git pull && bash ./install.sh; } > "\$R/update.log" 2>&1; C=\$?
+H=\$(git -C "\$SRC" log -1 --format='%h %s' 2>/dev/null | tr -d '"\\\\')
+printf '{"at":"%s","ok":%s,"commit":"%s"}\n' "\$(date -u '+%Y-%m-%d %H:%M:%S')" "\$([ \$C = 0 ] && echo true || echo false)" "\$H" > "\$R/update.done"
+rm -f "\$R/update.running"; chown velesstroy:velesstroy "\$R/update.log" "\$R/update.done" 2>/dev/null; chmod 600 "\$R/update.log" "\$R/update.done"
+UPD
+  install -m 755 -o root -g root "$T" /usr/local/sbin/vs-update; rm -f "$T"
+  cat > /etc/systemd/system/velesstroy-update.service <<EOF
+[Unit]
+Description=VELESSTROY: обновление из программы (git pull + install.sh)
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vs-update
+EOF
+  cat > /etc/systemd/system/velesstroy-update.path <<EOF
+[Unit]
+Description=VELESSTROY: ждёт запрос на обновление из программы
+[Path]
+PathExists=$APP/backup_state/update.request
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now velesstroy-update.path >/dev/null 2>&1 || true
+  touch "$APP/backup_state/update.unit"
+  git -C "$SRC" log -1 --format='%h · %s · %cd' --date=format:'%d.%m.%Y %H:%M' > "$APP/backup_state/version.txt" 2>/dev/null || true
+  chown velesstroy:velesstroy "$APP/backup_state/update.unit" "$APP/backup_state/version.txt" 2>/dev/null || true
+fi
+
 # ждём запуска
 for i in $(seq 1 30); do curl --noproxy "*" -fs "http://127.0.0.1:80/api/health" >/dev/null 2>&1 && break; \
   [ -n "$DOMAIN" ] && curl --noproxy "*" -fsk "https://127.0.0.1/api/health" -H "Host: $DOMAIN" >/dev/null 2>&1 && break; sleep 1; done

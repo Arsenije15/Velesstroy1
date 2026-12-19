@@ -475,6 +475,9 @@ function modNeed(k){return MOD[k]||(MOD[k]=new Promise((ok,no)=>{const sc=docume
 function modRun(k,n,a){return modNeed(k).then(()=>{const f=window[n];if(typeof f!=="function"||f.__stub)throw new Error("Нет функции "+n+" в части «"+k+"»");return f.apply(this,a)})}
 /* 1.9.101: заглушки — настоящие функции в pb_public/m/<часть>.js, грузятся при первом вызове */
 function vAged(){return modRun.call(this,"aged","vAged",arguments)}vAged.__stub=1;
+function vPidZay(){return modRun.call(this,"pidzay","vPidZay",arguments)}vPidZay.__stub=1;
+function vWlog(){return modRun.call(this,"pidzay","vWlog",arguments)}vWlog.__stub=1;
+function updModal(){return modRun.call(this,"pidzay","updModal",arguments)}updModal.__stub=1;   // 1.9.120
 function vAiDocs(){return modRun.call(this,"aidocs","vAiDocs",arguments)}vAiDocs.__stub=1;
 function vBc(){return modRun.call(this,"bc","vBc",arguments)}vBc.__stub=1;
 function calcBind(){return modRun.call(this,"calc","calcBind",arguments)}calcBind.__stub=1;
@@ -786,7 +789,7 @@ async function boot(){
 }
 
 /* ---------- Каркас ---------- */
-const NAV=[["dash","Дашборд","◈"],["home","Главная","⌂"],["pult","Пульт","⚡"],["receive","Приёмка","▣"],["requests","Заявки","▤"],["resources","Ресурсы","⚙"],["history","История","☰"],["rules","Инструкции","⚑"],["skk","Склад / СКК","✔"],["topics","Задачи и согласования","☑"],["chat","Чат склада","💬"],["report","Отчёт дня","☰"],["mpz","Остатки МПЗ","▦"],["map","Карта склада","🗺"],["tools","Инструменты","🧰"],["users","Пользователи","👥"]];
+const NAV=[["dash","Дашборд","◈"],["home","Главная","⌂"],["pult","Пульт","⚡"],["receive","Приёмка","▣"],["requests","Заявки","▤"],["resources","Ресурсы","⚙"],["history","История","☰"],["rules","Инструкции","⚑"],["skk","Склад / СКК","✔"],["topics","Задачи и согласования","☑"],["chat","Чат склада","💬"],["report","Отчёт дня","☰"],["mpz","Остатки МПЗ","▦"],["map","Карта склада","🗺"],["tools","Инструменты","🧰"],["wlog","Дневник работы","📓"],["pidzay","Заявка по ПИД","📝"],["users","Пользователи","👥"]];   // 1.9.120: дневник и заявка по ПИД
 /* ----- 1.9.27: приложение для телефона (Android) — только заявки и всё, что с ними связано ----- */
 const APPM=/VSApp\//.test(navigator.userAgent);
 const MOB=APPM||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));   // 1.9.30: телефон/планшет
@@ -796,7 +799,7 @@ if(APPM&&window.VSApp){   // мост к телефону: сохранение 
   if(!navigator.share)try{navigator.share=d=>{VSApp.share([d&&d.title,d&&d.text,d&&d.url].filter(Boolean).join("\n"));return Promise.resolve()}}catch(_){}
 }
 function shell(){
-  const nav=can.omts()?[["omts","Согласование ОМТС","✍"]]:can.mz()?[["mz","Склад","▦"],["mzzay","Заявки","📝"],["mzjournal","Журнал","⇅"],["mzdocs","Документы","📄"],["mztasks","Задачи","✓"],["mztopics","Темы","☰"],["mznorms","Нормативы","📐"],["mzlang","Переводчик","🗣"],["mzhelp","Инструкция","📖"]]:appOn()?[["requests","Заявки","▤"],["quick","Быстро","🚀"],["find","Поиск","🔎"],["leftovers","Невыданное","📦"],...(zrOk()?[["zreg","Реестр","📒"]]:[])]:role()==="coord"?NAV.filter(n=>n[0]==="topics"):can.zay()?[["resources","Ресурсы склада","⚙"],["requests","Мои заявки","▤"],["skk","Поиск","🔎"]]:can.linkOnly()?NAV.filter(n=>n[0]==="skk").map(n=>[n[0],skkTitle(),n[2]]):can.skkView()?NAV.filter(n=>n[0]==="skk"||n[0]==="topics"):NAV.filter(n=>n[0]!=="users"||can.admin());   // СКК и наблюдатель — только склад; участник согласований — только темы
+  const nav=can.find()?[["find","Поиск","🔎"],["pidzay","Заявка по ПИД","📝"],["wlog","Дневник","📓"]]:can.omts()?[["omts","Согласование ОМТС","✍"]]:can.mz()?[["mz","Склад","▦"],["mzzay","Заявки","📝"],["mzjournal","Журнал","⇅"],["mzdocs","Документы","📄"],["mztasks","Задачи","✓"],["mztopics","Темы","☰"],["mznorms","Нормативы","📐"],["mzlang","Переводчик","🗣"],["mzhelp","Инструкция","📖"]]:appOn()?[["requests","Заявки","▤"],["quick","Быстро","🚀"],["find","Поиск","🔎"],["leftovers","Невыданное","📦"],...(zrOk()?[["zreg","Реестр","📒"]]:[])]:role()==="coord"?NAV.filter(n=>n[0]==="topics"):can.zay()?[["resources","Ресурсы склада","⚙"],["requests","Мои заявки","▤"],["skk","Поиск","🔎"]]:can.linkOnly()?NAV.filter(n=>n[0]==="skk").map(n=>[n[0],skkTitle(),n[2]]):can.skkView()?NAV.filter(n=>n[0]==="skk"||n[0]==="topics"):NAV.filter(n=>n[0]!=="users"||can.admin());   // СКК и наблюдатель — только склад; участник согласований — только темы
   const RL=railOk(),rn=RL?railSplit(nav):null;document.body.classList.toggle("rail",RL);
   $("#app").innerHTML=`<header><div class="logo">ВЕЛЕС<b>СТРОЙ</b></div>
   <nav class="top">${RL?rn.main.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}" title="${esc(n[1])}"><i class="rail-i">${n[2]}</i>${esc(n[3]||n[1])}</a>`).join("")+`<button type="button" class="morebtn" id="railMore" aria-label="Ещё разделы"><i class="rail-i">⋯</i>Ещё</button><div class="more">${rn.more.map(n=>`<a href="#/${n[0]}" data-n="${n[0]}"><span>${n[2]}</span>${esc(n[1])}</a>`).join("")}<a href="javascript:void 0" data-thm="1"><span>🎨</span>Оформление (10 тем)</a></div>`
@@ -823,7 +826,8 @@ function route(){if(!S.user)return;if(S.off)return offRoute();const home=can.coo
   if(appOn()&&!/^#\/(requests|request|leftovers|find|zreg|quick|foreign|holes|diary|chat)(\/|$)/.test(location.hash)){location.hash="#/requests";return}   // 1.9.27: приложение — только заявки
   if(can.coord()&&!/^#\/(topics|topic)(\/|$)/.test(location.hash)){location.hash=home;return}
   if(can.zay()&&!/^#\/(resources|requests|request|skk|oper|mpz)(\/|$)/.test(location.hash)){location.hash="#/requests";return}   // 1.9.15: «Склад: заявки»
-  if(can.omts()){if(!/^#\/omts(\/|$)/.test(location.hash)){location.hash="#/omts";return}}   // 1.9.62: ОМТС по ссылке — только согласование заявок
+  if(can.find()){if(!/^#\/(find|pidzay|wlog)(\/|$)/.test(location.hash)){location.hash="#/find";return}}   // 1.9.120: «Поиск» (Соня) — поиск, заявка по ПИД, дневник
+  else if(can.omts()){if(!/^#\/omts(\/|$)/.test(location.hash)){location.hash="#/omts";return}}   // 1.9.62: ОМТС по ссылке — только согласование заявок
   else if(can.mz()){if(!/^#\/(mz|mzzay|mzitem|mztasks|mztopics|mztopic|mzhelp|mzdocs|mzdoc|mzjournal|mzlang|mznorms)(\/|$)/.test(location.hash)){location.hash="#/mz";return}}   // 1.9.32: «Склад Велесстрой Монтаж»
   else if(can.linkOnly()&&!can.zay()&&!(can.sklad()?/^#\/(skk|upd|oper|mpz)(\/|$)/:/^#\/(skk|upd|updedit|skkact|skkactedit|oper|mpz)(\/|$)/).test(location.hash)){location.hash="#/skk";return}   // 1.9.10: по ссылке — только «Склад / СКК»
   if(can.skkView()&&!/^#\/(find|ureg|skk|upd|updedit|skkact|skkactedit|oper|mpz|topics|topic)(\/|$)/.test(location.hash)){location.hash=home;return}
@@ -837,7 +841,7 @@ function render(changedCols,force){
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.n===(p==="receipt"?"receive":p==="request"||p==="leftovers"||p==="fstock"||p==="foreign"?"requests":/^(upd|updedit|skkact|skkactedit|oper)$/.test(p)?"skk":p==="topic"?"topics":p)));
   document.body.classList.toggle("wide",p==="dash");
   if(document.body.classList.contains("rail")&&/^(oper|mpz|zreg|ureg|inbox|fstock|leftovers|tables|uchet|aidocs)$/.test(p))document.querySelectorAll('nav a[data-n="tables"]').forEach(a=>a.classList.add("on"));
-  const V={updday:vUpdDay,sleep:vSleep,holes:vHoles,diary:vDiary,chat:vChat,quick:vQuick,foreign:vForeign,aidocs:vAiDocs,uchet:vUchet,stask:vStask,tables:vTables,dash:vDash,mzzay:vMzZay,inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,aged:vAged,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
+  const V={pidzay:vPidZay,wlog:vWlog,updday:vUpdDay,sleep:vSleep,holes:vHoles,diary:vDiary,chat:vChat,quick:vQuick,foreign:vForeign,aidocs:vAiDocs,uchet:vUchet,stask:vStask,tables:vTables,dash:vDash,mzzay:vMzZay,inbox:vInbox,omts:vOmts,pult:vPult,mznorms:vMzNorms,map:vMap,tools:vTools,mzlang:vMzLang,mzdocs:vMzDocs,mzdoc:vMzDoc,mzjournal:vMzJournal,mz:vMz,mzitem:vMzItem,mztasks:vMzTasks,mztopics:vMzTopics,mztopic:vMzTopic,mzhelp:vMzHelp,ureg:vUreg,walk:vWalk,bc:vBc,zreg:vZreg,backup:vBackup,find:vFind,leftovers:vLeftovers,aged:vAged,fstock:vFstock,fields:vFields,home:vHome,receive:vReceive,receipt:vReceipt,requests:vRequests,request:vRequest,resources:vResources,history:vHistory,rules:vRules,users:vUsers,report:vReport,mpz:vMpz,skk:vSkk,upd:vUpd,updedit:vUpdEdit,skkact:vSkkAct,skkactedit:vSkkActEdit,oper:vOper,topics:vTopics,topic:vTopic}[p]||vHome;
   if((p==="users"||p==="fields")&&!can.admin())return vHome();
   const key=S.route;if(key!==lastKey){window.scrollTo(0,0);lastKey=key;dirty.clear();const mm=$("#main");if(mm){mm.classList.remove("fxin");void mm.offsetWidth;mm.classList.add("fxin");setTimeout(()=>mm.classList.remove("fxin"),400)}}
   // Обновление пришло, пока человек вводит данные: сохраняем введённое, фокус и курсор
@@ -2971,76 +2975,6 @@ async function shareForm(sh,kind){kind=kind==="driver"?"driver":"";const DR=kind
 }
 async function copyText(t){try{await navigator.clipboard.writeText(t)}catch(_){const a=document.createElement("textarea");a.value=t;a.style.position="fixed";a.style.opacity=0;document.body.appendChild(a);a.select();try{document.execCommand("copy")}catch(_){}a.remove()}toast("Скопировано","ok")}
 
-// Задача № N (кран, люди, груз): не хранится на сервере — сообщение + фото в Telegram / WhatsApp
-async function stropForm(sh){
-  const res=S.data.resources||[];const cr=res.filter(r=>r.category==="crane"),wk=res.filter(r=>r.category==="worker");
-  const o=sh?shipObj(sh):{nums:[],objects:[]};const shRes=sh?jarr(sh.resource_ids):[];
-  let last={};try{last=JSON.parse(localStorage.getItem("vs_strop_last")||"{}")}catch(_){}
-  let ph=[];if(sh&&S.curReq){ph=(S.curReq.files||[]).filter(f=>f.shipment===sh.id&&/\.(jpe?g|png|webp)$/i.test(f.file))}
-  let ft="";if(ph.length){try{ft=await fileToken()}catch(_){}}
-  const job=sh?`Погрузка: ${sh.vehicle}${o.nums.length?" (заявка № "+o.nums.join(", ")+")":""}`:"";
-  const load=sh?jarr(sh.lines).map(l=>`${l.material} — ${fmtQ(l.qty)} ${l.unit}`).join("\n"):"";
-  let tno=1;try{tno=(parseInt(localStorage.getItem("vs_task_no"))||0)+1}catch(_){}
-  modal(`<h3 class="row" style="gap:8px">📋 Задача № <input id="sno" type="number" min="1" value="${tno}" style="width:90px;min-height:38px" aria-label="Номер задачи"></h3><div class="muted">Номер идёт по порядку на этом устройстве, можно исправить. Все поля по желанию. На сервере не сохраняется — уходит сообщением.</div>
-   <label class="f">Описание работ</label><textarea id="sj" rows="2" data-sug="strop_job">${esc(job)}</textarea>
-   <label class="f">Машина</label><input id="sv" value="${esc(sh?sh.vehicle:"")}" data-sug="vehicle">
-   <label class="f">Кран</label>${cr.length?`<select id="scs"><option value="">— без крана / вписать —</option>${cr.map(c=>`<option ${shRes.includes(c.id)?"selected":""}>${esc(c.name)}</option>`).join("")}</select>`:""}
-   <input id="sc" placeholder="или вписать кран" style="margin-top:4px">
-   <label class="f">Кто из работников</label>${wk.length?`<div class="row" style="gap:6px">${wk.map(w=>`<label class="btn sm"><input type="checkbox" data-sw value="${esc(w.name)}" ${shRes.includes(w.id)?"checked":""}> ${esc(w.name)}</label>`).join(" ")}</div>`:""}
-   <input id="sw" placeholder="или вписать фамилии" data-sug="strop_who" style="margin-top:4px">
-   <label class="f">Груз / вес</label><textarea id="sl" rows="2">${esc(load)}</textarea>
-   <label class="f">Место</label><div class="row"><input id="sp" class="grow" value="${esc(o.objects.join(", "))}" data-sug="strop_place" style="flex:1"><button class="btn sm" id="sgeo">📍 Где я</button></div><div class="muted" id="sgeoo"></div>
-   <div class="g2x"><div><label class="f">Время</label><input id="st" placeholder="например: 14:00"></div><div><label class="f">Ответственный</label><input id="sr" value="${esc(last.r||S.user.name||S.user.username||"")}" data-sug="strop_resp"></div></div>
-   <label class="f">Примечание</label><textarea id="sn" rows="2"></textarea>
-   <label class="f">Фото груза</label><div class="row"><label class="btn sm acc">📷 Снять<input type="file" accept="image/*" capture="environment" id="sf1" hidden></label><label class="btn sm">Из галереи<input type="file" accept="image/*" id="sf2" hidden></label></div>
-   ${ph.length?`<div class="muted" style="margin-top:6px">или фото этой отгрузки:</div><div class="row" id="sph">${ph.map(f=>`<img data-spf="${f.id}" data-fn="${esc(f.file)}" src="/api/files/request_files/${f.id}/${encodeURIComponent(f.file)}?thumb=100x100&token=${ft}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:pointer;border:3px solid transparent" alt="фото">`).join("")}</div>`:""}
-   <div id="sprev" style="margin-top:6px"></div>
-   <div class="row" style="margin-top:14px"><button class="btn p grow" id="sgo">📤 ОТПРАВИТЬ</button><button class="btn sm" id="stg">Telegram</button><button class="btn sm" id="swa">WhatsApp</button></div>
-   <div class="row" style="margin-top:6px"><button class="btn sm" id="scp">📋 Копировать текст</button><button class="btn sm" id="simg">🖼 Картинка</button><button class="btn sm" data-close>Закрыть</button></div>`,
-  box=>{sugAttach(box);let photo=null,geo="";
-    const setPh=(blob,name)=>{photo=new File([blob],name||"gruz.jpg",{type:blob.type||"image/jpeg"});const u=URL.createObjectURL(photo);
-      $("#sprev",box).innerHTML=`<img src="${u}" style="max-width:100%;max-height:180px;border-radius:8px" alt="фото груза"> <button class="btn sm" id="sphx">Убрать фото</button>`;$("#sphx",box).onclick=()=>{photo=null;$("#sprev",box).innerHTML="";box.querySelectorAll("[data-spf]").forEach(x=>x.style.borderColor="transparent")}};
-    ["#sf1","#sf2"].forEach(s=>$(s,box).onchange=async e=>{const f=e.target.files[0];if(f)setPh(await shrink(f),"gruz.jpg")});
-    box.querySelectorAll("[data-spf]").forEach(im=>im.onclick=()=>act(null,async()=>{const r=await fetch(`/api/files/request_files/${im.dataset.spf}/${encodeURIComponent(im.dataset.fn)}?token=${await fileToken()}`);if(!r.ok)throw new Error("Фото не загрузилось");
-      setPh(await r.blob(),"gruz.jpg");box.querySelectorAll("[data-spf]").forEach(x=>x.style.borderColor="transparent");im.style.borderColor="var(--acc)"}));
-    $("#sgeo",box).onclick=()=>{if(!navigator.geolocation||!window.isSecureContext){$("#sgeoo",box).textContent="Место по GPS работает только на защищённом адресе (https). Впишите место словами.";return}
-      $("#sgeoo",box).textContent="Определяю…";navigator.geolocation.getCurrentPosition(p=>{const la=p.coords.latitude.toFixed(6),lo=p.coords.longitude.toFixed(6);
-        geo=`https://yandex.ru/maps/?pt=${lo},${la}&z=17&l=map`;$("#sgeoo",box).innerHTML=`📍 ${la}, ${lo} · <a href="${geo}" target="_blank" rel="noopener">на карте</a>`},
-        err=>{$("#sgeoo",box).textContent="Не удалось: "+(err.code===1?"нет разрешения на геолокацию":"нет сигнала")},{enableHighAccuracy:true,timeout:15000})};
-    const v=id=>($(id,box)||{value:""}).value.trim();
-    const text=()=>{const crane=[v("#scs"),v("#sc")].filter(Boolean).join(", ");const who=[...box.querySelectorAll("[data-sw]:checked")].map(x=>x.value).concat(v("#sw")?[v("#sw")]:[]).join(", ");
-      try{localStorage.setItem("vs_strop_last",JSON.stringify({r:v("#sr")}))}catch(_){}
-      const no=parseInt(v("#sno"))||tno;try{if(no>(parseInt(localStorage.getItem("vs_task_no"))||0))localStorage.setItem("vs_task_no",String(no))}catch(_){}
-      const L=[["📋 ЗАДАЧА № "+no,""],["Работа",v("#sj")],["Машина",v("#sv")],["Кран",crane],["Работники",who],["Груз",v("#sl")],["Место",v("#sp")],["Карта",geo],["Время",v("#st")],["Ответственный",v("#sr")],["Примечание",v("#sn")]];
-      return L.filter((x,i)=>i===0||x[1]).map((x,i)=>i===0?x[0]+" · "+new Date().toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):x[0]+": "+x[1]).join("\n")};
-    $("#sgo",box).onclick=async()=>{const t=text();
-      if(photo&&navigator.canShare&&navigator.canShare({files:[photo]})){try{await navigator.share({text:t,files:[photo]});return}catch(e){if(e.name==="AbortError")return}}
-      if(navigator.share){try{await navigator.share({text:t});if(photo)toast("Фото отправьте отдельно — телефон не дал приложить","err");return}catch(e){if(e.name==="AbortError")return}}
-      copyText(t);toast(photo?"Текст скопирован. Фото: кнопка «Картинка»":"Текст скопирован — вставьте в мессенджер","ok")};
-    $("#stg",box).onclick=()=>{const t=text();open("https://t.me/share/url?url="+encodeURIComponent(geo||" ")+"&text="+encodeURIComponent(t),"_blank");if(photo)toast("Фото приложите в Telegram отдельно (или «Картинка»)","ok")};
-    $("#swa",box).onclick=()=>{open("https://wa.me/?text="+encodeURIComponent(text()),"_blank");if(photo)toast("Фото приложите в WhatsApp отдельно (или «Картинка»)","ok")};
-    $("#scp",box).onclick=()=>copyText(text());
-    $("#simg",box).onclick=()=>act(null,async()=>{const b=await stropCard(text(),photo);
-      const f=new File([b],"zadacha_"+(parseInt(v("#sno"))||tno)+".jpg",{type:"image/jpeg"});
-      if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==="AbortError")return}}
-      saveBlob(b,f.name)});
-  });
-}
-// Картинка задачи: текст + фото на одном JPEG
-async function stropCard(text,photo){
-  const W=1080,P=48,c=document.createElement("canvas"),x=c.getContext("2d");x.font="36px sans-serif";
-  const wrap=(s,font,max)=>{x.font=font;const out=[];s.split("\n").forEach(par=>{let ln="";par.split(" ").forEach(w=>{const t=ln?ln+" "+w:w;if(x.measureText(t).width>max&&ln){out.push(ln);ln=w}else ln=t});out.push(ln)});return out};
-  const lines=text.split("\n");const head=lines.shift();const body=wrap(lines.join("\n"),"36px sans-serif",W-2*P);
-  let img=null,ih=0;if(photo){img=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=URL.createObjectURL(photo)});if(img)ih=Math.min(1100,Math.round(img.height*(W-2*P)/img.width))}
-  c.width=W;c.height=130+body.length*48+P+(img?ih+P:0)+40;
-  x.fillStyle="#fff";x.fillRect(0,0,W,c.height);x.fillStyle="#14181f";x.fillRect(0,0,W,110);x.fillStyle="#f2b705";x.fillRect(0,110,W,8);
-  x.fillStyle="#fff";x.font="bold 42px sans-serif";x.fillText(head,P,70);
-  let y=170;body.forEach(l=>{const m=l.match(/^([^:]{2,20}):\s(.*)$/);x.fillStyle="#14181f";
-    if(m){x.font="bold 36px sans-serif";x.fillText(m[1]+":",P,y);const w=x.measureText(m[1]+": ").width;x.font="36px sans-serif";x.fillText(m[2],P+w,y)}else{x.font="36px sans-serif";x.fillText(l,P,y)}y+=48});
-  if(img){y+=10;x.drawImage(img,P,y,W-2*P,ih);y+=ih}
-  x.fillStyle="#5b6472";x.font="24px sans-serif";x.fillText("ВЕЛЕССТРОЙ",P,c.height-20);
-  return await new Promise(r=>c.toBlob(r,"image/jpeg",.85));
-}
 
 /* ---------- 1.6: РАСПРЕДЕЛЕНИЕ ПОСТАВЩИКОВ между учётчицами (папки перетаскиваются, файлы не загружаются) ---------- */
 const SPC=["var(--b)","var(--g)","var(--y)","var(--v)","var(--o)"],SPX=()=>[XS.sB,XS.sG,XS.sY,XS.sV,XS.sO];
@@ -3301,7 +3235,7 @@ const qtyUnit=(q,u)=>{const n=numQ(q);return ((n==null?String(q==null?"":q).trim
 can.skk=()=>["admin","skk"].includes(role());can.upd=()=>["admin","manager","storekeeper","skk"].includes(role());
 /* ---------- 1.9: роли, оперативка, поставщики, новый приход, «Задачи и согласования» ---------- */
 can.skkView=()=>["skk","skk_view"].includes(role());
-can.coord=()=>role()==="coord";can.linkOnly=()=>!!(S.user&&S.user.scope);can.sklad=()=>!!(S.user&&S.user.scope==="sklad");can.zay=()=>!!(S.user&&S.user.scope==="zay");can.mz=()=>!!(S.user&&S.user.scope==="mz");can.omts=()=>!!(S.user&&S.user.scope==="omts");can.skkLink=()=>["admin","manager","skk","storekeeper"].includes(role())&&!can.linkOnly();
+can.coord=()=>role()==="coord";can.linkOnly=()=>!!(S.user&&S.user.scope);can.sklad=()=>!!(S.user&&S.user.scope==="sklad");can.zay=()=>!!(S.user&&S.user.scope==="zay");can.mz=()=>!!(S.user&&S.user.scope==="mz");can.omts=()=>!!(S.user&&S.user.scope==="omts");can.find=()=>!!(S.user&&S.user.scope==="find");can.skkLink=()=>["admin","manager","skk","storekeeper"].includes(role())&&!can.linkOnly();
 can.oper=()=>["admin","manager","storekeeper","skk"].includes(role());
 can.sup=()=>["admin","manager","skk"].includes(role());
 can.boss=()=>["admin","manager"].includes(role());
@@ -3952,7 +3886,7 @@ function aosExcel(A){A=A.slice().sort((x,y)=>String(x.date).localeCompare(String
   saveBlob(xlsxBlob([{name:"Раздел 3",cols:[7,13,80,34],rows:r3,merges:["A1:D1"],freeze:3},{name:"Раздел 6",cols:[7,70,60],rows:r6,merges:["A1:C1"],freeze:3}]),"Zhurnal_rabot_AOSR_"+tday()+".xlsx")}
 /* ----- 1.9.17: общий поиск 🔎 по всему (заявки, отгрузки, УПД, акты, приёмка, оперативка, МПЗ, невыданное, ресурсы) ----- */
 const FND={q:"",seq:0,tab:"all",res:null};
-const fndOk=()=>!!S.user&&!can.coord()&&!can.linkOnly();
+const fndOk=()=>!!S.user&&!can.coord()&&(!can.linkOnly()||can.find());   // 1.9.120: и по ссылке «Поиск»
 // регистр для полей без search_lc («КМУ» / «кму» / «Кму»)
 const casev=w=>[...new Set(xv(w).flatMap(v=>[v,v.toUpperCase(),v.charAt(0).toUpperCase()+v.slice(1)]))];
 const wfilF=(q,flds,cs)=>qWords(q).map(w=>{const R=rngVals(w);if(R&&!R.length)return "";return "("+flds.flatMap(f=>(R||(cs?casev(w):xv(w))).map(v=>`${f}~"${v}"`)).join("||")+")"}).filter(Boolean).join("&&");
@@ -4028,6 +3962,9 @@ function fndPaint(){const b=$("#fndr");if(!b)return;const R=FND.res,q=FND.q;
    ${(FND.tab==="all"?ks:[FND.tab]).map(k=>fndSec(k,R[k],q,FND.tab==="all"?5:100)).join("")}`;
   b.querySelectorAll("[data-ftab]").forEach(x=>x.onclick=()=>{FND.tab=x.dataset.ftab;fndPaint();window.scrollTo(0,0)});
   b.querySelectorAll("[data-fmore]").forEach(x=>x.onclick=e=>{e.preventDefault();FND.tab=x.dataset.fmore;fndPaint();window.scrollTo(0,0)});
+  if(can.find()){   // 1.9.120: по ссылке «Поиск» — только результаты: карточки и разделы не открываются
+    b.querySelectorAll("a:not([data-fmore])").forEach(a=>{const sp=document.createElement("span");sp.innerHTML=a.innerHTML;sp.className=String(a.className||"").replace(/\bbtn\b|\bsm\b/g,"").trim();a.replaceWith(sp)});
+    b.querySelectorAll("[onclick],[data-href]").forEach(x=>{x.removeAttribute("onclick");x.removeAttribute("data-href")});return}
   // переход в раздел с тем же запросом
   b.querySelectorAll('a[href="#/fureg"]').forEach(a=>a.onclick=e=>{e.preventDefault();UR.q=q;location.hash="#/ureg"});
   b.querySelectorAll('a[href="#/fzreg"]').forEach(a=>a.onclick=e=>{e.preventDefault();ZR.q=q;location.hash="#/zreg"});
@@ -4040,7 +3977,7 @@ async function vFind(id,changed){if(!fndOk())return vHome();if(changed&&$("#fndq
    <button class="btn p" id="fndb">НАЙТИ</button>${FND.q?`<button class="btn" id="fndx" aria-label="Очистить">✕</button>`:""}</div>
    <div class="muted" style="margin-top:6px">Ищет сразу в заявках, отгрузках, УПД, актах, приёмке, оперативке, остатках МПЗ, невыданном, ресурсах и флажках на карте склада. Число ищется целым: «50» найдёт «50 мм», но не «150».</div></div><div id="fndr"></div>`;
   const inp=$("#fndq");let t=0;
-  const qc=v=>{const c=cmdParse(v);if(c&&c.kind==="qclose"){act(null,()=>quickClose(c.nos));return true}return false};   // 1.9.98: «закрой заявку 7221» в поиске
+  const qc=v=>{const c=cmdParse(v);if(c&&c.kind==="qclose"&&!can.find()){act(null,()=>quickClose(c.nos));return true}return false};   // 1.9.98: «закрой заявку 7221» в поиске
   const go=(force)=>{const v=inp.value.trim();if(force===true&&qc(v))return;
     {const c=cmdParse(v);if(c&&c.kind==="qclose"){$("#fndr").innerHTML=`<div class="card" style="margin-top:8px">⚡ Нажмите <b>Enter</b> или «НАЙТИ» — быстро закрыть № ${esc(c.nos.join(", "))}</div>`;return}}if(v===FND.q&&FND.res&&force!==true)return;FND.q=v;FND.res=null;FND.tab="all";history.replaceState(null,"","#/find"+(v?"/"+encodeURIComponent(v):""));S.route="find"+(v?"/"+encodeURIComponent(v):"");fndPaint();fndRun()};
   inp.oninput=()=>{clearTimeout(t);if(inp.value.trim().length>=3)t=setTimeout(go,800)};inp.onkeydown=e=>{if(e.key==="Enter"){clearTimeout(t);go(true)}};$("#fndb").onclick=()=>go(true);
@@ -4088,8 +4025,8 @@ async function vSkk(_id,changed){
 async function skkLinkModal(pre){
   // 1.9.12: две ссылки — «Склад / СКК» (УПД, акты СКК) и «Склад» (новый приход, оперативка, МПЗ, журнал актов); друг другу не мешают
   const SC=[["skk","Склад / СКК — УПД, акты СКК, оперативка, МПЗ",["admin","manager","skk"]],["sklad","Склад — новый приход (УПД, фото груза), оперативка, МПЗ, журнал актов",["admin","manager","storekeeper"]],["zay","Склад: заявки — ресурсы склада, поиск (оперативка, МПЗ, журнал актов), свои заявки с проверкой на акт",["admin","manager","storekeeper"]],["mz","Склад Велесстрой Монтаж — свой склад подрядчика (арматура, леса и опалубка, инструмент, расходники, СИЗ, задачи, темы)",["admin","manager"]]].filter(x=>x[2].includes(role()));
-  const SCN={skk:"СКК",sklad:"СКЛАД",zay:"ЗАЯВКИ",mz:"МОНТАЖ",omts:"ОМТС"};if(!SC.some(x=>x[0]==="omts"))SC.push(["omts","ОМТС — согласование заявок: специалист ОМТС видит открытые заявки и ставит подпись «Согласовано ОМТС»",["admin","manager","storekeeper"]]);
-  const draw=async()=>{const j=await api("GET","/api/vs/skk/links");const url=(t,sc)=>location.origin+"/?k="+t+(sc==="zay"?"#/requests":sc==="mz"?"#/mz":sc==="omts"?"#/omts":"#/skk");
+  const SCN={skk:"СКК",sklad:"СКЛАД",zay:"ЗАЯВКИ",mz:"МОНТАЖ",omts:"ОМТС",find:"ПОИСК"};if(!SC.some(x=>x[0]==="find")&&(can.admin()||role()==="manager"))SC.push(["find","Поиск — поиск по всему (только результаты), заявка по ПИД (PDF), дневник Арсения. Только просмотр",["admin","manager"]]);if(!SC.some(x=>x[0]==="omts"))SC.push(["omts","ОМТС — согласование заявок: специалист ОМТС видит открытые заявки и ставит подпись «Согласовано ОМТС»",["admin","manager","storekeeper"]]);
+  const draw=async()=>{const j=await api("GET","/api/vs/skk/links");const url=(t,sc)=>location.origin+"/?k="+t+(sc==="zay"?"#/requests":sc==="find"?"#/find":sc==="mz"?"#/mz":sc==="omts"?"#/omts":"#/skk");
     return `<h3>🔗 Ссылка на страницу</h3><div class="muted">Человек открывает ссылку — без пароля и регистрации — и видит <b>только выбранную страницу</b>. Остальные разделы ему недоступны, на работу программы он не влияет.</div>
      ${location.protocol!=="https:"&&!/^(localhost|127\.)/.test(location.hostname)?`<div class="banner yellow" style="margin-top:6px;font-size:14px">Программа открыта по http — без интернета на телефоне работать не будет. Нужен адрес https (на сервере: bash install.sh auto).</div>`:""}
      <label class="f" for="sks">Страница</label><select id="sks">${SC.map(x=>`<option value="${x[0]}" ${pre===x[0]?"selected":""}>${esc(x[1])}</option>`).join("")}</select>
@@ -4099,12 +4036,12 @@ async function skkLinkModal(pre){
      <h3 style="margin-top:14px">Выданные ссылки (${j.links.length})</h3>${j.links.map(l=>`<div class="card" style="padding:10px;margin-top:6px"><b>${esc(l.name)}</b> <span class="pill y">${SCN[l.scope]||"СКК"}</span> <span class="pill ${l.mode==="work"?"b":"gr"}">${l.mode==="work"?"РАБОТА":"ПРОСМОТР"}</span>
        <div class="muted">выдал ${esc(l.by)} ${dt(l.created)} · открывали ${l.views} раз${l.last_open?" · последний раз "+dt(l.last_open):""}</div>
        <input readonly value="${esc(url(l.token,l.scope))}" style="margin-top:6px"><div class="row" style="margin-top:6px;gap:6px"><button class="btn sm" data-skcp="${esc(url(l.token,l.scope))}">📋 Копировать</button>
-       <a class="btn sm" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(url(l.token,l.scope))}&text=${encodeURIComponent("ВЕЛЕССТРОЙ — "+({sklad:"Склад",zay:"Склад: заявки",mz:"Склад Велесстрой Монтаж",omts:"ОМТС: согласование заявок"}[l.scope]||"Склад / СКК"))}">Telegram</a>
+       <a class="btn sm" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(url(l.token,l.scope))}&text=${encodeURIComponent("ВЕЛЕССТРОЙ — "+({sklad:"Склад",zay:"Склад: заявки",mz:"Склад Велесстрой Монтаж",omts:"ОМТС: согласование заявок",find:"Поиск"}[l.scope]||"Склад / СКК"))}">Telegram</a>
        <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("ВЕЛЕССТРОЙ: "+url(l.token,l.scope))}">WhatsApp</a><button class="btn sm" data-skoff="${l.id}">Отключить</button></div></div>`).join("")||'<div class="muted">Пока нет</div>'}
      <div class="row" style="margin-top:12px"><button class="btn" data-close>Закрыть</button></div>`};
   const bind=box=>{const re=async()=>{box.querySelector(".box").innerHTML=await draw();bind(box)};
     $("#skc",box).onclick=e=>act(e.target,async()=>{const r=await api("POST","/api/vs/skk/links/create",{name:$("#skn",box).value,mode:$("#skm",box).value,scope:$("#sks",box).value});await re();
-      const u=location.origin+"/?k="+r.token+(r.scope==="zay"?"#/requests":r.scope==="mz"?"#/mz":r.scope==="omts"?"#/omts":"#/skk");try{await navigator.clipboard.writeText(u)}catch(_){}},"Ссылка создана и скопирована");
+      const u=location.origin+"/?k="+r.token+(r.scope==="zay"?"#/requests":r.scope==="find"?"#/find":r.scope==="mz"?"#/mz":r.scope==="omts"?"#/omts":"#/skk");try{await navigator.clipboard.writeText(u)}catch(_){}},"Ссылка создана и скопирована");
     box.querySelectorAll("[data-skcp]").forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.skcp);toast("Скопировано")}catch(_){prompt("Ссылка:",b.dataset.skcp)}});
     box.querySelectorAll("[data-skoff]").forEach(b=>b.onclick=()=>{if(!confirm("Отключить ссылку? Человек больше не сможет войти."))return;act(b,async()=>{await api("POST","/api/vs/skk/links/off",{id:b.dataset.skoff});await re()},"Ссылка отключена")})};
   modal(await draw(),bind)}
@@ -4662,7 +4599,7 @@ function bindUchet(r,items,refresh){
 }
 
 /* ---------- 1.5: ПЕЧАТЬ в форме бумажной заявки (Приложение №1 к приказу №П-897) ---------- */
-function printRequest(r,items,extra){
+function printRequest(r,items,extra,po){po=po||{};   // 1.9.120: po.noSig — без подписей и строки «Сформировано»; po.h2/h3/hRid — заголовки колонок («Заявка по ПИД»)
   const sig=sigsOf(r),who=k=>sig[k]&&sig[k].who||"",sd=k=>sig[k]?dt(sig[k].at).slice(0,10):"";
   const d10=v=>v?dt(v).slice(0,10):"";
   const doc=s=>{s=String(s||"");const m=s.match(/^(.*?)\s+от\s+(.+)$/i);return m?[m[1],m[2]]:[s,""]};
@@ -4683,7 +4620,7 @@ function printRequest(r,items,extra){
    <div class="pf-ln"><span>по договору №</span>${U(r.contract_no,"")}<span>от</span>${U(r.contract_date,"","flex:none;width:40mm")}<span>доверенности №</span>${U(r.poa_no,"","flex:none;width:30mm")}<span>от</span>${U(r.poa_date,"","flex:none;width:40mm")}</div>
    <div class="pf-ln"><span>Наименование вида ТМЦ: ${kind}</span><span class="pf-c" style="margin-left:4mm">ненужное зачеркнуть</span></div>
    <table class="pf-t"><thead>
-    <tr><th rowspan="2" style="width:7mm">№ п/п</th><th rowspan="2" style="width:17mm">РИД/ номер заявки на закупку</th><th rowspan="2">Проектное наименование МТР</th><th rowspan="2">Наименование в 1С (складское)</th>
+    <tr><th rowspan="2" style="width:7mm">№ п/п</th><th rowspan="2" style="width:17mm">${esc(po.hRid||"РИД/ номер заявки на закупку")}</th><th rowspan="2">${esc(po.h2||"Проектное наименование МТР")}</th><th rowspan="2">${esc(po.h3||"Наименование в 1С (складское)")}</th>
      <th rowspan="2" style="width:26mm">Наименование Объекта/ Код подобъекта</th><th rowspan="2" style="width:11mm">Единица изм.</th><th rowspan="2" style="width:15mm">Количество</th>
      <th colspan="3">Документ поставки (ТОРГ-12/УПД/М-15)</th><th rowspan="2" style="width:24mm">Наличие остатков на складе, готовность к выдаче (прохождение ВК, принято к учету)</th>
      <th colspan="2">Выдано фактически</th><th rowspan="2" style="width:22mm">Сформированный расходный документ</th></tr>
@@ -4691,7 +4628,7 @@ function printRequest(r,items,extra){
     <tr class="pf-g"><th colspan="7">Заявитель</th><th colspan="3">ОМТС</th><th colspan="4">Склад</th></tr>
     <tr class="pf-n"><th>1</th><th></th><th>2</th><th></th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th></tr></thead>
     <tbody>${rows}</tbody></table>
-   <div class="pf-foot">
+   ${po.noSig?"":`<div class="pf-foot">
     ${sigRow("ПТО/ ООТ и ПБ (при выдаче СИЗ)","")}
     ${sigRow("ОМТС",who("omts"))}
     <div class="pf-h">ПРИНЯТО В РАБОТУ</div>
@@ -4701,7 +4638,7 @@ function printRequest(r,items,extra){
     <div class="pf-h">ПОДТВЕРЖДЕНИЕ ВЫДАЧИ/ПОЛУЧЕНИЯ ТМЦ:</div>
     <div class="pf-two">${sigRow("Отпустил",who("issued"))}${sigRow("Получил",who("received"))}</div>
    </div>
-   <div class="pf-src">Сформировано в системе ВЕЛЕССТРОЙ ${new Date().toLocaleString("ru-RU")}</div>
+   <div class="pf-src">Сформировано в системе ВЕЛЕССТРОЙ ${new Date().toLocaleString("ru-RU")}</div>`}
   </div></div>`;
   let box=$("#prt");if(box)box.remove();box=document.createElement("div");box.id="prt";box.innerHTML=extra?html.replace(/<\/div><\/div>\s*$/,"</div></div>"+extra):html;document.body.appendChild(box);
   let st=$("#prtcss");if(!st){st=document.createElement("style");st.id="prtcss";document.head.appendChild(st)}
@@ -5058,14 +4995,14 @@ const USR={showHidden:false};
 function vUsers(){
   const UA=S.data.users||[];const nh=UA.filter(u=>u.hidden).length;const U=UA.filter(u=>USR.showHidden||!u.hidden);   // 1.9.29: скрытые — не в списке
   $("#main").innerHTML=`<h1>Управление пользователями</h1>
-  <div class="row noprint" style="margin-bottom:10px"><button class="btn acc" id="un">＋ Новый пользователь</button>${can.admin()||role()==="manager"?`<button class="btn" id="umz">🔗 Ссылка «Склад Велесстрой Монтаж»</button>`:""}${can.admin()?`<button class="btn" id="umzs">📥 Примеры таблиц от «Монтажа»</button>`:""}<a class="btn" href="#/fields">⚙ Поля форм (настройки)</a>${can.admin()?`<a class="btn" href="#/backup">💾 Бэкап на компьютер${!bkLast()||Date.now()-bkLast()>7*864e5?' <span class="pill r">ПОРА</span>':""}</a>`:""}</div>
+  <div class="row noprint" style="margin-bottom:10px"><button class="btn acc" id="un">＋ Новый пользователь</button>${can.admin()||role()==="manager"?`<button class="btn" id="umz">🔗 Ссылка «Склад Велесстрой Монтаж»</button>`:""}${can.admin()?`<button class="btn" id="umzs">📥 Примеры таблиц от «Монтажа»</button>`:""}<a class="btn" href="#/fields">⚙ Поля форм (настройки)</a>${can.admin()||role()==="manager"?`<button class="btn" id="ufind">🔗 Ссылка «Поиск» (Соня)</button>`:""}${can.admin()?`<button class="btn" id="uupd">🔄 Обновить программу</button>`:""}${can.admin()?`<a class="btn" href="#/backup">💾 Бэкап на компьютер${!bkLast()||Date.now()-bkLast()>7*864e5?' <span class="pill r">ПОРА</span>':""}</a>`:""}</div>
   ${nh?`<label class="row noprint" style="margin-bottom:8px;gap:6px;align-items:center"><input type="checkbox" id="ushh" ${USR.showHidden?"checked":""}> Показать убранных (${nh})</label>`:""}
   <div class="card tw"><table><tr><th>Имя</th><th>Логин</th><th>Роль</th><th>Группа (задачи)</th><th>Статус</th><th></th></tr>
   ${U.map(u=>`<tr><td><b>${esc(u.name)}</b>${u.warehouse?`<div class="muted">${esc(u.warehouse)}</div>`:""}</td><td>${esc(u.username||u.email)}</td><td>${esc(T.roles[u.role]||u.role)}</td><td>${esc(TGR[u.tgroup]||"")}</td>
    <td>${u.active?`<span class="pill g">АКТИВЕН</span>`:`<span class="pill gr">ОТКЛЮЧЁН</span>`}${u.demo?` <span class="pill y">ТЕСТ</span>`:""}${u.hidden?` <span class="pill gr">УБРАН</span>`:""}</td><td style="white-space:nowrap"><button class="btn sm" data-ue="${u.id}">Изменить</button>${can.admin()&&u.id!==S.user.id?(u.hidden?` <button class="btn sm" data-uback="${u.id}" title="Вернуть в список (останется отключённым)">↩ Вернуть</button>`:` <button class="btn sm" data-urm="${u.id}" title="Убрать из списка" aria-label="Убрать пользователя">🗑</button>`):""}</td></tr>`).join("")}</table></div>
   <h2>Тестовые данные</h2><div class="card"><div class="muted">Создаёт 4 тестовые учётные записи (sklad1, sklad2, ruk1, view1 — пароль Test12345), 3 правила из примеров ТЗ, технику и работников. Удаление убирает тестовые ресурсы и отключает тестовые учётки и правила; история приёмок и журнал сохраняются.</div>
    <div class="row" style="margin-top:10px"><button class="btn" id="dc">Создать тестовые данные</button><button class="btn r" id="dr">Удалить тестовые данные</button></div></div>`;
-  $("#un").onclick=()=>userForm(null);{const m=$("#umz");if(m)m.onclick=()=>skkLinkModal("mz")}
+  $("#un").onclick=()=>userForm(null);{const m=$("#umz");if(m)m.onclick=()=>skkLinkModal("mz")}{const m=$("#ufind");if(m)m.onclick=()=>skkLinkModal("find")}{const m=$("#uupd");if(m)m.onclick=()=>act(m,updModal)}
   {const m=$("#umzs");if(m)m.onclick=()=>act(m,async()=>{const L=await all("mz_samples","","-created");const ft=await fileToken();
     modal(`<h3>📥 Примеры таблиц от «Склад Велесстрой Монтаж»</h3><div class="muted">Что прислал начальник склада (Оперативка, МПЗ, PDF заявки…) — скачайте и передайте для подключения.</div>
      ${L.map(x=>`<div class="card" style="padding:10px;margin-top:6px"><b>${esc(x.kind||"Файл")}</b> <span class="muted">${dt(x.created)} · ${esc(uname(x.created_by))}</span>${x.note?`<div>${esc(x.note)}</div>`:""}
@@ -5857,7 +5794,7 @@ function closeModal(){const m=$("#modal");if(m)m.remove()}
   const k=new URLSearchParams(location.search).get("k");
   if(k){try{const r=await fetch("/api/vs/pub/skk/"+encodeURIComponent(k),{method:"POST"});const j=await r.json();if(!r.ok)throw new Error(j.message||"Ссылка не работает");
       S.auth=j.token;S.user=j.record;try{localStorage.setItem("vs_auth",JSON.stringify({t:j.token,u:j.record}))}catch(_){}
-      history.replaceState(null,"","/"+(location.hash&&location.hash!=="#/"&&location.hash!=="#/skk"?location.hash:j.record.scope==="zay"?"#/requests":j.record.scope==="omts"?"#/omts":j.record.scope==="mz"?"#/mz":"#/skk"));boot();return}
+      history.replaceState(null,"","/"+(location.hash&&location.hash!=="#/"&&location.hash!=="#/skk"?location.hash:j.record.scope==="zay"?"#/requests":j.record.scope==="find"?"#/find":j.record.scope==="omts"?"#/omts":j.record.scope==="mz"?"#/mz":"#/skk"));boot();return}
     catch(e){history.replaceState(null,"","/");document.getElementById("app").innerHTML=`<div class="card" style="max-width:460px;margin:60px auto;text-align:center"><h2>ВЕЛЕССТРОЙ — Склад / СКК</h2><div class="banner red" style="font-size:16px">${esc(e.message)}</div><div class="muted">Попросите у отправителя новую ссылку.</div></div>`;return}}
   let s=null;try{s=JSON.parse(localStorage.getItem("vs_auth")||"null")}catch(_){}
   if(s&&s.t){S.auth=s.t;S.user=s.u;boot()}else drawLogin()})();
@@ -5868,7 +5805,7 @@ const DTILE={requests:["▤","Заявки","#/requests","#f59e0b"],receive:["�
  topics:["☰","Задачи и согласования","#/topics","#f472b6"],inbox:["📥","Папки: заявки и УПД","#/inbox","#34d399"],oper:["📊","Оперативка","#/oper","#60a5fa"],pult:["⚡","Пульт","#/pult","#818cf8"],
  history:["🕘","История","#/history","#94a3b8"],rules:["⚑","Инструкции","#/rules","#fb7185"],mpz:["📦","Остатки МПЗ","#/mpz","#fbbf24"],map:["🗺","Карта склада","#/map","#2dd4bf"],find:["🔎","Поиск","#/find","#93c5fd"],
  tools:["🧰","Инструменты","#/tools","#c4b5fd"],backup:["💾","Резервные копии","#/backup","#67e8f9"],users:["👥","Пользователи","#/users","#fda4af"],ureg:["📗","Сводный отчёт прихода","#/ureg","#86efac"],
- zreg:["📒","Реестр заявок","#/zreg","#fcd34d"],fstock:["🧮","Фактический остаток","#/fstock","#5eead4"],leftovers:["📦","Невыданное по заявкам","#/leftovers","#fdba74"],ship:["🚚","Отгрузки","#/home","#60a5fa"],
+ zreg:["📒","Реестр заявок","#/zreg","#fcd34d"],wlog:["📓","Дневник работы","#/wlog","#fca5a5"],pidzay:["📝","Заявка по ПИД","#/pidzay","#a5b4fc"],fstock:["🧮","Фактический остаток","#/fstock","#5eead4"],leftovers:["📦","Невыданное по заявкам","#/leftovers","#fdba74"],ship:["🚚","Отгрузки","#/home","#60a5fa"],
  ai:["🤖","AI-помощник","cmd","#e879f9"],home:["⌂","Классическая главная","#/home","#cbd5e1"],walk:["🚶","Обход склада","#/walk","#4ade80"],report:["📈","Отчёт за день","#/report","#fca5a5"],bc:["📣","Сообщение всем","#/bc","#fde68a"],fields:["🧩","Поля форм","#/fields","#d8b4fe"]};
 const DT_DEF=["requests","receive","skk","resources","inbox","topics"];
 const DPAR={request:"requests",receipt:"receive",upd:"skk",updedit:"skk",skkact:"skk",skkactedit:"skk",topic:"topics"};
