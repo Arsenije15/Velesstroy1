@@ -73,14 +73,14 @@ routerUse((e) => {
   if (sc === "skk") {
     const p = e.request.url.path;
     let okp = true;
-    if (p.indexOf("/api/vs/") === 0) okp = /^\/api\/vs\/(upd|skk|oper|mpz|suppliers|fields|sfiles|pub|aosr|cert|org|zametki|zhvk)(\/|$)/.test(p);   // zhvk — 1.9.119: «🧾 УПД → ЖВК» (чтение PDF)
+    if (p.indexOf("/api/vs/") === 0) okp = /^\/api\/vs\/(upd|skk|oper|mpz|suppliers|fields|sfiles|pub|aosr|cert|org|zametki|zhvk|feedback)(\/|$)/.test(p);   // zhvk — 1.9.119: «🧾 УПД → ЖВК» (чтение PDF)
     else if (p.indexOf("/api/collections/") === 0) okp = /^\/api\/collections\/(users|upd_docs|skk_acts|suppliers|supplier_splits|supplier_files|oper_rows|mpz_stock|upd_photos|suggestions|form_fields|field_files|acts|aosr|skk_photos|broadcasts|upd_certs|org_settings)\//.test(p);
     if (!okp) throw new ForbiddenError("По этой ссылке доступна только страница «Склад / СКК».");
   } else if (sc === "sklad") {
     // 1.9.12: «Склад» — новый приход (УПД + фото груза), оперативка, МПЗ, журнал актов; ссылки на СКК и акты СКК закрыты
     const p = e.request.url.path;
     let okp = true;
-    if (p.indexOf("/api/vs/") === 0) okp = /^\/api\/vs\/(upd|oper|mpz|fields|pub|cert|zametki|zhvk)(\/|$)/.test(p) && !/^\/api\/vs\/upd\/(spec|delete)/.test(p);
+    if (p.indexOf("/api/vs/") === 0) okp = /^\/api\/vs\/(upd|oper|mpz|fields|pub|cert|zametki|zhvk|feedback)(\/|$)/.test(p) && !/^\/api\/vs\/upd\/(spec|delete)/.test(p);   // feedback — 1.9.124: «📨 Написать Арсению»
     else if (p.indexOf("/api/collections/") === 0) okp = /^\/api\/collections\/(users|upd_docs|upd_photos|oper_rows|mpz_stock|acts|suggestions|form_fields|field_files|broadcasts|upd_certs|org_settings)\//.test(p);
     if (!okp) throw new ForbiddenError("По этой ссылке доступна только страница «Склад».");
   } else if (sc === "mz") {

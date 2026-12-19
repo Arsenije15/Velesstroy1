@@ -61,8 +61,8 @@ with sync_playwright() as p:
     ok("Ukrštanje Заявка по ПИД: naziv iz 1С, ed. «т» (kontrakcija), stadija", "В 1С (складское): Сталь арматурная 10-А500СЕ" in t and "Ед. изм.: т" in t and "Стадия: Поставлено" in t, t[:400])
     # zhvk dugme
     pg.goto(B + "/zhvk.html"); pg.wait_for_selector("#rlb", timeout=15000)
-    vis = pg.is_visible("#rlb") and pg.evaluate("(()=>{const r=document.getElementById('rlbox'),o=document.getElementById('opt').closest('.box'),s=document.getElementById('res');return !!(o.compareDocumentPosition(r)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(r.compareDocumentPosition(s)&Node.DOCUMENT_POSITION_FOLLOWING)})()")
-    ok("zhvk: «↻ Обновить страницу» vidljivo, ispod opcija, iznad rezultata", vis, "")
+    vis = pg.is_visible("#rlb") and "🗗" in pg.inner_text("#rlb") and pg.evaluate("(()=>{const b=document.getElementById('rlb').getBoundingClientRect(),z=document.getElementById('vkz').getBoundingClientRect();return Math.abs(b.top-z.top)<60&&b.left>=z.left&&!document.getElementById('rlbox')})()")
+    ok("zhvk 1.9.124: ikonica 🗗 (osveži) pored 1 · 2 · 3, bez okvira sa tekstom", vis, pg.evaluate("document.getElementById('rlb').getBoundingClientRect().toJSON()"))
     pg.evaluate("window.__mark=1")
     with pg.expect_navigation(): pg.click("#rlb")
     ok("zhvk: klik ponovo učita stranicu", pg.evaluate("typeof window.__mark") == "undefined", "")

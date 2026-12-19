@@ -235,7 +235,9 @@ function forClaude(app, u, days) {
   A.slice(-300).forEach((x) => lines.push(t(x.getString("created")) + " " + x.getString("summary").replace(/\s*\n\s*/g, " / ").slice(0, 300)));
   lines.push("", "🕳 ОТКРЫТО СЕЙЧАС (" + H.length + "):"); if (!H.length) lines.push("— ничего");
   H.slice(0, 200).forEach((x) => lines.push("- " + x.text + (x.at ? " (с " + msk(x.at).slice(8, 10) + "." + msk(x.at).slice(5, 7) + " " + msk(x.at).slice(11, 16) + ")" : "")));
-  return { text: lines.join("\n"), n_diary: D.length, n_act: A.length, n_holes: H.length };
+  let FB = []; try { FB = require(`${__hooks}/lib19124.js`).forClaude(app, since); } catch (_) { FB = []; }   // 1.9.124: «📨 Замечания» от СКК / склада
+  lines.push("", "📨 ЗАМЕЧАНИЯ И ПРЕДЛОЖЕНИЯ (" + FB.length + "):"); if (!FB.length) lines.push("— нет"); FB.forEach((x) => lines.push("- " + x));
+  return { text: lines.join("\n"), n_diary: D.length, n_act: A.length, n_holes: H.length, n_fb: FB.length };
 }
 function dAuth(e) { const a = e.auth; if (!a || a.getString("scope")) throw new ForbiddenError("Нет доступа."); if (!a.getBool("active")) throw new ForbiddenError("Пользователь отключён."); return a; }
 module.exports = { dAuth, RULES, cfgGet, cfgSet, computeAll, mine, mark, runAll, snapGet, day, dSave, dDel, dDone, forClaude, CATS, msk };
