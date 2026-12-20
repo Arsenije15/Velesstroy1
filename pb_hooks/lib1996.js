@@ -3,7 +3,7 @@
 // поворот страницы сам), Word / Excel / PowerPoint — to_md.py. Файл и текст — в totext_jobs (последние 30).
 // «→ Заявка текстом»: текст кладётся в папку «Заявки» (как письмо без вложений, 1.9.94m) → разбор «Заявка текстом» (1.9.92)
 // → «Ждут подтверждения» → человек проверяет и сохраняет. Ничего не создаётся без подтверждения.
-const KEEP = 30;
+const KEEP = 200;   // 1.9.126: было 30 — «📤 Для Claude» собирает пакет из многих файлов
 const nowIso = () => new Date().toISOString().replace("T", " ");
 function view(r) {
   return { id: r.id, fname: r.getString("fname"), pages: r.getInt("pages"), how: r.getString("how"), warn: r.getString("warn"), text: r.getString("text"),
