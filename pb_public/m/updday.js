@@ -91,7 +91,8 @@ function udFilesPaint(){const b=$("#udfn");if(b)b.innerHTML=UD.files.length?UD.f
 async function vUpdDay(id,changed){if(!udOk()){location.hash="#/home";return}if(changed&&$("#udt"))return;
   $("#main").innerHTML=`<h1>📥 УПД за день</h1><div class="muted" style="margin:-6px 0 10px">1 · «📂 Файлы» — файл от Claude и PDF сразу (или вставьте текст) &nbsp; 2 · «✅ Принять» — у каждого или всё сразу. Каждый УПД — своя приёмка с материалами, местом, «принял» и своими страницами PDF.</div>
    <div class="card"><textarea id="udt" rows="4" placeholder="#УПД ЗА ДЕНЬ … — вставьте сюда"></textarea>
-    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label class="btn">📂 Файлы: текст и PDF<input type="file" id="udf" multiple hidden accept=".txt,.tsv,.csv,text/plain,text/tab-separated-values,application/pdf"></label><span id="udfn" class="grow"></span></div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label class="btn">📂 Файлы: текст и PDF<input type="file" id="udf" multiple hidden accept=".txt,.tsv,.csv,text/plain,text/tab-separated-values,application/pdf"></label><label class="btn" title="Склеенный PDF со многими УПД — программа сама прочитает каждый (без Claude)">📄 Из PDF (много УПД)<input type="file" id="udxpdf" hidden accept="application/pdf,.pdf"></label><span id="udfn" class="grow"></span></div>
+    <div id="udxps"></div>
     <label class="chk" style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="udau" ${UD.auto?"checked":""}> Отметить чек-лист и завершить приёмку (я проверил груз)</label></div>
    <div class="card" id="udlist"></div>
    <details class="card" id="udman"><summary><b>✏ Короткая приёмка вручную</b> <span class="muted">— УПД, поставщик, принял, место, материалы, фото</span></summary>
@@ -107,6 +108,21 @@ async function vUpdDay(id,changed){if(!udOk()){location.hash="#/home";return}if(
     if(pd.length){UD.files=pd.slice(0,60);UD.src={}}
     if(tx.length){let s="";for(const f of tx)s+=(await f.text())+"\n";t.value=s;await take()}else{udFilesPaint();udPaint()}udFilesPaint()};
   $("#udau").onchange=e=>{UD.auto=e.target.checked};
+  /* 1.9.129: «📄 Из PDF (много УПД)» — сервер читает каждую страницу (ocr_upd.py), склеивает УПД, ищет дубли и не-УПД, сверяет суммы → текст «УПД за день» */
+  $("#udxpdf").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const box=$("#udxps");
+    const say=h=>{box.innerHTML=`<div class="banner" style="margin-top:8px">${h}</div>`};
+    try{say("⏳ Загружаю PDF…");const src=await udSrc(f);let st=await api("POST","/api/vs/updday/multi",{src});
+      say(`⏳ Читаю страницы (${st.pages||"?"} шт.) — примерно 10–30 секунд на страницу. Можно не ждать: оставьте окно открытым.`);
+      for(;;){await new Promise(r=>setTimeout(r,4000));st=await api("GET","/api/vs/updday/multi/"+src);if(st.done)break;
+        if(!document.body.contains(box))return;say(`⏳ Читаю: страница ${esc(st.prog||"…")} · ${Math.floor((st.sec||0)/60)} мин ${(st.sec||0)%60} с`)}
+      if(st.error){box.innerHTML=`<div class="banner red" style="margin-top:8px">${esc(st.error)}</div>`;return}
+      UD.files=[f];t.value=st.text;await take();udFilesPaint();
+      const W=st.upds.filter(u=>u.warn&&u.warn.length);
+      box.innerHTML=`<div class="banner" style="margin-top:8px;border-left:4px solid #22c55e">📄 ${esc(st.name)}: страниц <b>${st.pages}</b> → УПД <b>${st.upds.length}</b>, позиций <b>${st.upds.reduce((a,u)=>a+u.n,0)}</b>${st.dups.length?` · дубли пропущены: стр. ${st.dups.map(d=>d.page).join(", ")}`:""}</div>
+       ${W.length?`<div class="banner" style="margin-top:6px;border-left:4px solid #f59e0b">⚠ Проверьте по PDF:<br>${W.map(u=>`УПД № ${esc(u.no)} (стр. ${esc(u.pages)}): ${u.warn.map(esc).join("; ")}`).join("<br>")}</div>`:""}
+       ${st.skipped.length?`<div class="banner" style="margin-top:6px;border-left:4px solid #f59e0b">👁 Не УПД или не прочитались — посмотрите глазами: стр. ${st.skipped.map(x=>x.page).join(", ")} (сертификаты, паспорта, доверенности пропускаются; перевёрнутый скан — впишите вручную ниже)</div>`:""}
+       <div class="muted" style="margin-top:6px">«Принял» и «Место» — от руки, программа их не читает: впишите в тексте или в приёмке.</div>`}
+    catch(er){box.innerHTML=`<div class="banner red" style="margin-top:8px">${esc(er.message)}</div>`}};
   {const mm=$("#udmm");let mats=[{name:"",qty:null,unit:""}];matEdBind(mm,()=>mats,v=>mats=v)}
   let ph=[];$("#udmf").onchange=e=>{ph=[...e.target.files];$("#udmfn").textContent=ph.length?ph.map(f=>f.name).join(", "):""};
   $("#udmok").onclick=e=>act(e.target,async()=>{const n=$("#udmn").value.trim();if(!n)throw new Error("Впишите номер УПД");

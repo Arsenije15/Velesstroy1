@@ -137,15 +137,36 @@ async function vWlog(){
     <div class="row" style="gap:8px;margin-top:6px;align-items:center"><label class="btn">📷 Фото<input type="file" id="wlf" accept="image/*" multiple hidden></label><span class="muted grow" id="wlfn"></span><button class="btn p" id="wls">Записать</button></div>
     <div class="muted" style="margin-top:6px">Видят только сотрудники в программе (не по ссылкам).</div></div>`
     :`<div class="muted" style="margin-bottom:8px">Что сейчас делает склад. Только чтение — фото открываются по нажатию.</div>`}
+   ${can.write()&&!S.user.scope?`<div class="card" id="wlchkc"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><b>🔍 Сверка дня</b><span class="muted grow">дневник ↔ программа: что отправлено, но не заведено</span><input type="date" id="wlcd" value="${tday()}" style="width:auto"><button class="btn p" id="wlcb">Сверить</button></div><div id="wlchk"></div></div>`:""}
    <div id="wll">${Object.keys(by).map(d=>`<h2 style="margin-top:14px">${esc(d)}</h2>${by[d].map(x=>`<div class="card" style="padding:10px;margin-top:6px"><div class="row" style="gap:8px"><b>${esc(dt(x.created).slice(12,17))}</b><span class="grow" style="white-space:pre-wrap">${esc(x.text||"")}</span>${wlCan()?`<button class="btn sm" data-wld="${x.id}" aria-label="Удалить запись">🗑</button>`:""}</div>${ph(x)?`<div>${ph(x)}</div>`:""}</div>`).join("")}`).join("")||`<div class="card empty">За ${WL.days} дней записей нет.</div>`}</div>
    ${L.length>=300||WL.days<365?`<div class="row" style="margin-top:10px"><button class="btn grow" id="wlm">Показать раньше</button></div>`:""}`;
   {const m=$("#wlm");if(m)m.onclick=()=>{WL.days=Math.min(365,WL.days*2);vWlog()}}
+  {const b=$("#wlcb");if(b)b.onclick=e=>act(e.target,()=>wlCheck($("#wlcd").value));if(b&&/^#\/wlog\/check/.test(location.hash))wlCheck(tday())}
   if(!wlCan())return;
   const f=$("#wlf");f.onchange=()=>{$("#wlfn").textContent=f.files.length?"Фото: "+f.files.length:""};
   $("#wls").onclick=e=>act(e.target,async()=>{const t=$("#wlt").value.trim();if(!t&&!f.files.length)throw new Error("Напишите текст или добавьте фото");
     const fd=new FormData();fd.append("text",t);fd.append("by",S.user.id);for(const x of [...f.files].slice(0,10))fd.append("photos",await shrink(x));
     await api("POST","/api/collections/work_log/records",fd,true);vWlog()},"Записано");
   document.querySelectorAll("[data-wld]").forEach(b=>b.onclick=()=>{if(!confirm("Удалить запись из дневника?"))return;act(b,async()=>{await api("DELETE","/api/collections/work_log/records/"+b.dataset.wld);vWlog()},"Удалено")})}
+
+/* ----- 1.9.129: 🔍 Сверка дня — дневник ↔ программа (сервер ищет номера заявок и УПД в записях за день) ----- */
+const WLC_ST={ok:["✅","всё заведено"],no_issue:["❌","в дневнике «отправил», а выдачи в программе за этот день нет"],no_pass:["⚠","выдача есть, пропуска за этот день нет"],no_photo:["⚠","выдача и пропуск есть, нет фото того, что ушло"],plan_open:["🕓","было в плане — выдачи в этот день нет"],mention:["·","упомянута, выдачи в этот день нет"],unknown:["❓","такой заявки в программе нет"],no_upd:["❌","УПД в программе не заведён"]};
+async function wlCheck(d){const box=$("#wlchk");if(!box)return;box.innerHTML=`<div class="muted">⏳ Сверяю…</div>`;
+  const a=new Date(d+"T00:00:00"),b=new Date(a.getTime()+864e5),iso=x=>x.toISOString().replace("T"," ").slice(0,19);
+  const j=await api("GET",`/api/vs/diary/check?from=${encodeURIComponent(iso(a))}&to=${encodeURIComponent(iso(b))}`);
+  const said={sent:"отправил",plan:"план",recv:"принял",mention:"упомянута"};
+  const ln=x=>x.lines&&x.lines.length?`<div class="muted" style="font-size:12px">«${esc(x.lines[0].slice(0,140))}»</div>`:"";
+  const R=j.reqs.slice().sort((x,y)=>"no_issue unknown no_pass no_photo plan_open mention ok".indexOf(x.status)-"no_issue unknown no_pass no_photo plan_open mention ok".indexOf(y.status));
+  const btn=x=>x.status==="no_issue"?`<a class="btn sm p" href="#/request/${x.id}">✍ Выдача</a>`
+    :x.status==="no_pass"?`<a class="btn sm" href="#/request/${x.id}">🎫 Пропуск</a>`:x.status==="no_photo"?`<a class="btn sm" href="#/request/${x.id}">📷 Фото</a>`
+    :x.status==="unknown"?`<a class="btn sm" href="#/foreign">＋ Завести</a>`:"";
+  const row=(ic,t,x,b)=>`<div class="row" style="gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line,#e5e7eb)"><span style="font-size:18px">${ic}</span><div class="grow">${t}${ln(x)}</div>${b||""}</div>`;
+  box.innerHTML=`<div class="muted" style="margin:6px 0">Записей в дневнике: <b>${j.entries}</b> · заявок: <b>${j.reqs.length}</b> · УПД: <b>${j.upds.length}</b>${j.bad?` · <b style="color:#b91c1c">не заведено: ${j.bad}</b>`:""}${j.plan_open?` · в плане, не отправлено: ${j.plan_open}`:""}</div>
+   ${R.map(x=>{const st=WLC_ST[x.status]||["·",""];return row(st[0],`<b>№ ${esc(x.no)}</b>${x.recipient?` · ${esc(x.recipient)}`:""}${x.foreign?` <span class="pill">чужая</span>`:""} — ${esc(said[x.said]||"")}: ${esc(st[1])}${x.status==="no_pass"&&x.pass_old?` (есть от ${esc(x.pass_old)})`:""}`,x,btn(x))}).join("")}
+   ${j.upds.map(x=>{const st=WLC_ST[x.status]||["✅",""];return row(x.status==="ok"?"✅":st[0],`<b>УПД ${esc(x.no)}</b> — ${x.status==="ok"?`заведён${x.supplier?" · "+esc(x.supplier):""}`:esc(st[1])}`,x,x.status==="ok"?(x.upd?`<a class="btn sm" href="#/upd/${x.upd}">Открыть</a>`:""):`<a class="btn sm p" href="#/updday">📥 Принять</a>`)}).join("")}
+   ${j.extra.length?`<details style="margin-top:8px"><summary class="muted">В программе выдано за день, в дневнике не упомянуто: ${j.extra.length}</summary>${j.extra.map(x=>`<a href="#/request/${x.id}" style="display:block;padding:3px 0">№ ${esc(x.no)}${x.recipient?" · "+esc(x.recipient):""}</a>`).join("")}</details>`:""}
+   ${!j.reqs.length&&!j.upds.length?`<div class="muted">В записях за день номеров заявок и УПД не нашлось. Пишите номер цифрами: «отправил 7455», «primio UPD 1812».</div>`:""}`;
+  return j}
 
 /* ----- 🔄 Обновить программу (только админ): программа кладёт запрос, сервер сам делает git pull + install.sh ----- */
 async function updModal(){
