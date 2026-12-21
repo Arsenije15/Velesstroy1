@@ -45,7 +45,9 @@ async function toClaude(){let items=[];const sel=new Set();
        <span><b>${esc(x.fname)}</b><br><span class="muted">${dt(x.created)}${x.pages?" · стр.: "+x.pages:""}${x.how?" · "+esc(x.how):""} · ${x.chars} знаков</span>${x.warn?`<br><span style="color:#b45309">⚠ ${esc(x.warn)}</span>`:""}${x.chars?"":`<br><span style="color:#b91c1c">текст не найден</span>`}</span></label>`).join("")
        :`<div class="muted">За 14 дней файлов нет — нажмите «Добавить файлы».</div>`;
      L.querySelectorAll("[data-id]").forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.id):sel.delete(c.dataset.id);sum()});sum()};
-   const sum=()=>{const s=items.filter(x=>sel.has(x.id));$("#tcsum",box).textContent=s.length?`Отмечено: ${s.length} · примерно ${s.reduce((n,x)=>n+x.chars,0).toLocaleString("ru-RU")} знаков`:"Ничего не отмечено"};
+   const TC_MAX=200000;   // 1.9.127: как MAXCH на сервере
+   const sum=()=>{const s=items.filter(x=>sel.has(x.id)),n=s.reduce((k,x)=>k+x.chars,0),el=$("#tcsum",box);
+     el.innerHTML=s.length?`Отмечено: ${s.length} · примерно ${n.toLocaleString("ru-RU")} знаков`+(n>TC_MAX?`<br><b style="color:#b45309">⚠ Больше 200 000 знаков — конец пакета обрежется. Отправьте частями: отметьте меньше файлов.</b>`:n>60000?`<br><span style="color:#b45309">Большой пакет — заметно расходует лимит Claude. Отмечайте только нужное.</span>`:""):"Ничего не отмечено"};
    draw();
    $("#tcall",box).onclick=()=>{items.forEach(x=>sel.add(x.id));draw()};$("#tcnone",box).onclick=()=>{sel.clear();draw()};
    $("#tcref",box).onclick=async()=>{try{await load();draw()}catch(e){toast(e.message,"err")}};
@@ -55,7 +57,7 @@ async function toClaude(){let items=[];const sel=new Set();
        catch(e){bad++;toast("«"+f.name+"»: "+e.message,"err")}}
      st.innerHTML=`<div class="banner ${bad?"":"green"}">✅ Прочитано: ${ok}${bad?` · ⚠ не прочитано: ${bad}`:""}</div>`;try{await load()}catch(_){}draw()};
    const getPack=async()=>{const ids=items.filter(x=>sel.has(x.id)).map(x=>x.id);if(!ids.length)throw new Error("Отметьте файлы.");
-     const j=await api("POST","/api/vs/toclaude/pack",{ids});if(j.cut)toast("Пакет очень большой — конец обрезан. Отправьте частями.","err");return j};
+     const j=await api("POST","/api/vs/toclaude/pack",{ids});if(j.cut)toast("Пакет больше 200 000 знаков — конец обрезан. Отправьте частями.","err");return j};
    const fname=()=>{const d=new Date(),p=n=>String(n).padStart(2,"0");return `для_claude_${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()}.txt`};
    const dl=t=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+t],{type:"text/plain;charset=utf-8"}));a.download=fname();document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
    $("#tccp",box).onclick=e=>act(e.currentTarget,async()=>{const j=await getPack();try{await navigator.clipboard.writeText(j.text);toast(`Скопировано: ${j.n} файлов — вставьте в чат Claude`,"ok")}

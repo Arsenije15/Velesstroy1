@@ -1,7 +1,7 @@
 // VELESSTROY 1.9.126 — «📎 Файлы для Claude»: несколько файлов (PDF, фото, Word, Excel) → текст на сервере (тот же чтец, что «📝 Текст из файла»,
 // 1.9.96) → один пакет текста: «Копировать» / «Поделиться» с телефона в Claude. Бесплатно, без нейросети, ничего никуда не отправляется само.
 // На компьютере файлы добавляют, на телефоне тот же человек открывает свой список и делится пакетом. Каждый видит только свои файлы.
-const MAXCH = 2000000;
+const MAXCH = 200000;   // 1.9.127: было 2 000 000 — больше одного чата Claude и съедает недельный лимит; дальше «отправьте частями»
 function mine(app, a, days) {
   const L = require(`${__hooks}/lib.js`); const d = Math.max(1, Math.min(60, days || 14));
   const since = new Date(Date.now() - d * 86400000).toISOString().replace("T", " ");
@@ -23,7 +23,10 @@ function pack(app, a, ids) {
     const head = "\n--- " + (i + 1) + "/" + recs.length + " · " + r.getString("fname") + (r.getInt("pages") ? " · стр.: " + r.getInt("pages") : "") +
       (r.getString("how") ? " · " + r.getString("how") : "") + (r.getString("warn") ? " · ⚠ " + r.getString("warn") : "") + " ---\n";
     let t = r.getString("text").trim() || "(текст не найден)";
-    if (out.length + head.length + t.length > MAXCH) { t = t.slice(0, Math.max(0, MAXCH - out.length - head.length)); cut++; }
+    // 1.9.127: что не влезло — не теряется молча: файл обрезан с пометкой, а следующие перечислены «не вошёл — отправьте отдельно»
+    const room = MAXCH - out.length - head.length;
+    if (room < 200) { out += "\n--- " + (i + 1) + "/" + recs.length + " · " + r.getString("fname") + " · НЕ ВОШЁЛ (пакет полный) — отправьте отдельным пакетом ---\n"; cut++; return; }
+    if (t.length > room) { t = t.slice(0, room) + "\n… [обрезано: пакет больше " + MAXCH + " знаков]"; cut++; }
     out += head + t + "\n";
   });
   try { L.log(app, a, "toclaude", "totext_jobs", recs[0].id, "📎 Файлы для Claude: пакет из " + recs.length + " файлов, " + out.length + " знаков", {}); } catch (_) {}

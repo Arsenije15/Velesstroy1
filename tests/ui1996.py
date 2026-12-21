@@ -58,7 +58,8 @@ ok("Зритель (viewer) не может читать файлы", up(F7137, 
 last = api("GET", "/api/vs/totext/last", None, KL).get("item") or {}
 ok("Последний файл пользователя — на сервере (после обновления страницы текст на месте)", last.get("fname") == "pusto.txt" or last.get("fname") == "таблица.xlsx", last.get("fname"))
 for i in range(31): up(("строка %d" % i).encode(), "t%d.txt" % i, "text/plain")
-n_tj = len(get("totext_jobs", "id != ''")); ok("Хранятся до 200 файлов (1.9.126: было 30 — «📎 Файлы для Claude»)", 30 < n_tj <= 200, n_tj)
+n_tj = len(get("totext_jobs", "id != ''")); n_f = len(get("totext_jobs", "file != ''"))
+ok("Текст хранится дольше (до 200), исходный файл — ровно у последних 30 (1.9.127)", 30 < n_tj <= 200 and n_f == 30, (n_tj, n_f))
 lg = get("activity_log", 'action = "totext"')
 ok("Журнал действий: «📝 Текст из файла: …»", any("7137_НЭЛТ1.pdf" in x["summary"] and "текст из PDF" in x["summary"] for x in lg), [x["summary"][:100] for x in lg[:3]])
 

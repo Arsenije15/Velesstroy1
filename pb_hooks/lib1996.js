@@ -1,6 +1,6 @@
 // VELESSTROY 1.9.96 — «📝 Текст из файла» («Инструменты»): PDF / фото / скан / Word / Excel → текст. Бесплатно, без нейросети.
 // PDF — текст из самого PDF, скан и фото — распознавание на сервере (to_text.py: pdftotext / pdftoppm + tesseract rus+eng,
-// поворот страницы сам), Word / Excel / PowerPoint — to_md.py. Файл и текст — в totext_jobs (последние 30).
+// поворот страницы сам), Word / Excel / PowerPoint — to_md.py. Текст — в totext_jobs (последние 200), исходный файл — у последних 30 (1.9.127).
 // «→ Заявка текстом»: текст кладётся в папку «Заявки» (как письмо без вложений, 1.9.94m) → разбор «Заявка текстом» (1.9.92)
 // → «Ждут подтверждения» → человек проверяет и сохраняет. Ничего не создаётся без подтверждения.
 const KEEP = 200;   // 1.9.126: было 30 — «📤 Для Claude» собирает пакет из многих файлов
@@ -9,8 +9,10 @@ function view(r) {
   return { id: r.id, fname: r.getString("fname"), pages: r.getInt("pages"), how: r.getString("how"), warn: r.getString("warn"), text: r.getString("text"),
     created: r.getString("created"), by_name: r.getString("by_name"), size: r.getInt("size") };
 }
+const KEEP_FILE = 30;   // 1.9.127: исходный файл (PDF/фото, до 50 МБ) — только у последних 30; у старых остаётся текст — диск и копии не растут
 function prune(app) {
   try { app.findRecordsByFilter("totext_jobs", "id != ''", "-created", 200, KEEP).forEach((r) => { try { app.delete(r); } catch (_) {} }); } catch (_) {}
+  try { app.findRecordsByFilter("totext_jobs", "file != ''", "-created", 500, KEEP_FILE).forEach((r) => { try { r.set("file", ""); app.save(r); } catch (_) {} }); } catch (_) {}
 }
 function upload(app, e, a) {
   const L = require(`${__hooks}/lib.js`); let files = []; try { files = e.findUploadedFiles("f") || []; } catch (_) {}
