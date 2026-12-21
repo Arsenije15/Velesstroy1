@@ -16,7 +16,8 @@ function load(app, no) {
   const its = app.findRecordsByFilter("request_items", "request = {:r}", "sort,created", 0, 0, { r: r.id });
   return {
     request: { id: r.id, number: r.getString("number"), recipient: r.getString("recipient"), object: r.getString("object"), keeper: r.getString("keeper"), status: r.getString("status") },
-    items: its.map((it, i) => { const o = it.getFloat("qty_ordered"), d = it.getFloat("qty_issued"); return { id: it.id, pos: i + 1, material: it.getString("material"), unit: it.getString("unit"), ordered: o, issued: d, left: r3(Math.max(0, o - d)) }; }),
+    items: its.map((it, i) => { const o = it.getFloat("qty_ordered"), d = it.getFloat("qty_issued"); return { id: it.id, pos: i + 1, material: it.getString("material"), unit: it.getString("unit"), ordered: o, issued: d, left: r3(Math.max(0, o - d)),
+      pid: it.getString("rd"), supplier: it.getString("supplier"), doc: it.getString("supply_doc") }; }),   // 1.9.128: PID, поставщик, УПД
   };
 }
 // записать: {request, keeper, date, note, items:[{item, qty}]}

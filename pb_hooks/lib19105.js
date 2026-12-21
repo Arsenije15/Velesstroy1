@@ -56,11 +56,12 @@ function fromPdf(app, auth, L, upload) {
   const j = run(app, path);
   if (j.error) throw new BadRequestError(j.error);
   const Z = j.zayavki || [], clean = (s) => String(s || "").replace(/[\t\r\n]+/g, " ").trim();
-  const lines = ["№ заявки\tМатериал\tКол-во\tЕд.\tКому"];
-  Z.forEach((z) => (z.rows || []).forEach((r) => lines.push([z.no, clean(r[0]), clean(r[1]), clean(r[2]), clean(z.who)].join("\t"))));
+  // 1.9.128: + PID, поставщик, УПД, наименование в 1С — из раскладки той же заявки (zay_layout.py); не нашлось — как раньше
+  const X128 = require(`${__hooks}/lib19128.js`); let en = { n: 0 }; try { en = X128.enrich(app, path, Z, j.pages || 0); } catch (_) {}
+  const lines = X128.lines(Z);
   const sc = scanCheck(app, path, j.groups);
   L.log(app, auth, "foreign_pdf", "requests", "", "📄 Чужие заявки из PDF: заявок " + Z.length + ", строк " + (lines.length - 1) + (j.scans && j.scans.length ? ", сканов (вручную): " + j.scans.length : ""), {});
-  return { text: lines.join("\n"), zayavki: Z.map((z) => ({ no: z.no, who: z.who, rows: (z.rows || []).length, notes: z.notes || [] })), scans: j.scans || [], pages: j.pages || 0,
+  return { text: lines.join("\n"), enriched: en.n, zayavki: Z.map((z) => ({ no: z.no, who: z.who, date: z.date || "", rows: (z.rows || []).length, notes: z.notes || [] })), scans: j.scans || [], pages: j.pages || 0,
     check: sc.check, check_left: sc.left };
 }
 module.exports = { fromPdf, run };

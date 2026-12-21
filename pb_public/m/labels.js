@@ -36,7 +36,7 @@ const LBL_CSS=`.lbsheet{width:210mm;height:297mm;position:relative;background:#f
 .lbc{position:absolute;left:3mm;right:3mm;bottom:3mm;height:19mm;border:0.4mm solid #000;border-radius:2mm;padding:1mm 2mm;font-size:4.6mm;font-weight:700;line-height:1.15;overflow:hidden}
 .lbc span{display:block;font-size:2.8mm;font-weight:400;color:#555}
 #lblprint{display:none}
-@media print{@page{size:A4;margin:0}body>*:not(#lblprint){display:none!important}#lblprint{display:block!important}html,body{background:#fff!important;margin:0!important;padding:0!important}.lbx.lbempty{background:none}}`;
+@media print{body.lblpr>*:not(#lblprint){display:none!important}body.lblpr #lblprint{display:block!important}html.lblpr,body.lblpr{background:#fff!important;margin:0!important;padding:0!important}.lbx.lbempty{background:none}}`;
 function lblCss(){if(!document.getElementById("lblcss")){const s=document.createElement("style");s.id="lblcss";s.textContent=LBL_CSS;document.head.appendChild(s)}}
 // листы: первый начинается с позиции «Начать с наклейки №», дальше — с 1-й
 function lblSheets(preview){const st=Math.min(8,Math.max(1,+LBL.start||1))-1;const slots=[];for(let i=0;i<st;i++)slots.push(null);LBL.cells.forEach(c=>slots.push(c));
@@ -86,6 +86,12 @@ async function vLabels(){lblCss();const n=LBL.cells.length,st=+LBL.start||1;
 }
 function lblPrint(){lblCss();let d=document.getElementById("lblprint");if(!d){d=document.createElement("div");d.id="lblprint";document.body.appendChild(d)}
   d.innerHTML=lblSheets(false);const used=(+LBL.start||1)-1+LBL.cells.length;
-  setTimeout(()=>{window.print();
+  // 1.9.128: правила печати включаются ТОЛЬКО на время печати наклеек (класс lblpr + @page A4 без полей).
+  // В 1.9.125 они оставались после захода в «Наклейки» — и печать заявок/актов выходила пустой.
+  let pg=document.getElementById("lblpage");if(!pg){pg=document.createElement("style");pg.id="lblpage";document.head.appendChild(pg)}pg.textContent="@media print{@page{size:A4;margin:0}}";
+  document.body.classList.add("lblpr");document.documentElement.classList.add("lblpr");
+  const off=()=>{document.body.classList.remove("lblpr");document.documentElement.classList.remove("lblpr");const x=document.getElementById("lblpage");if(x)x.remove();const y=document.getElementById("lblprint");if(y)y.innerHTML=""};
+  window.addEventListener("afterprint",off,{once:true});window.addEventListener("hashchange",off,{once:true});
+  setTimeout(()=>{window.print();window.addEventListener("focus",off,{once:true});
     // после печати — предложить следующую позицию на этом же листе
     const nx=used%8+1;if(used%8&&confirm("Напечатано. На листе осталось "+(8-used%8)+" наклеек. В следующий раз начать с №"+nx+"?")){LBL.start=nx;LBL.cells=[];lblSave();vLabels()}},50)}

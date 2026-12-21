@@ -53,9 +53,10 @@ with sync_playwright() as p:
     rows[1].query_selector("[data-ckq]").fill("7")
     pg.click("#ckok"); pg.wait_for_timeout(2500)
     t = pg.input_value("#fqt"); n = sum(1 for l in t.split("\n") if l.startswith("7227\t"))
-    L7 = [l.split("\t") for l in t.split("\n") if l.startswith("7227\t")]
-    ok("Проверенное добавлено в быстрый ввод (36 строк, без зачёркнутой), поз. 2 = 7", n == 36 and L7[1][2] == "7", (n, L7[:2]))
-    ok("Кому из шапки скана в каждой строке", all(l.endswith("Участок вспомогательных работ — Тучков Р.О.") for l in t.split("\n") if l.startswith("7227\t")))
+    L7 = [l.split("\t") for l in t.split("\n") if l.startswith("7227\t")]; H = t.split("\n")[0].split("\t")   # 1.9.128: колонки по шапке
+    qi, ki = (H.index("Кол-во"), H.index("Кому")) if "Кол-во" in H else (2, 4)
+    ok("Проверенное добавлено в быстрый ввод (36 строк, без зачёркнутой), поз. 2 = 7", n == 36 and L7[1][qi] == "7", (n, L7[:2]))
+    ok("Кому из шапки скана в каждой строке", all(r[ki] == "Участок вспомогательных работ — Тучков Р.О." for r in L7))
     pg.wait_for_timeout(1500)
     if not pg.is_checked("#fqonly"): pg.check("#fqonly")
     pg.click("#fqok"); pg.wait_for_timeout(4000)

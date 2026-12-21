@@ -45,8 +45,9 @@ exp = json.load(open(os.path.join(FX, "zmix_expected.json")))
 E = {z["no"]: [(r[0], r[1].replace(" ", ""), r[2]) for r in z["rows"]] for z in exp}
 got = {}
 for t in (a, b, c):
+    H = t.get("text", "").split("\n")[0].split("\t"); ix = {h: i for i, h in enumerate(H)}   # 1.9.128: колонки по шапке (добавились PID, поставщик, УПД…)
     for line in t.get("text", "").split("\n")[1:]:
-        no, m, qq, u, w = line.split("\t"); got.setdefault(no, []).append((m, qq, u))
+        c = line.split("\t"); got.setdefault(c[0], []).append((c[ix["Материал"]], c[ix["Кол-во"]], c[ix["Ед."]]))
 diff = [n for n in got if n in E and got[n] != E[n]]
 ok("Все текстовые заявки совпадают с проверенными вручную (540 строк)", not diff and sum(len(v) for v in got.values()) == 540, (diff, sum(len(v) for v in got.values())))
 pv = api("POST", "/api/vs/foreign/quick/preview", {"text": a["text"], "only": True}, KL)
@@ -67,7 +68,7 @@ with sync_playwright() as p:
         if "Прочитано" in pg.inner_text("#fqpdf"): break
     t = pg.inner_text("#fqpdf")
     ok("Экран: «📄 Из PDF» → сводка, предупреждения, сканы", "Прочитано: заявок 20" in t and "54 51,6" in t and "Сканы — проверьте" in t, t[:400])
-    ok("Текст встал в быстрый ввод и просмотр показан", pg.input_value("#fqt").startswith("№ заявки\tМатериал") and "7248" in pg.inner_text("#fqp"))
+    ok("Текст встал в быстрый ввод и просмотр показан", pg.input_value("#fqt").startswith("№ заявки\tPID\tМатериал") and "7248" in pg.inner_text("#fqp"))   # 1.9.128: + колонка PID
     ok("Bez JS grešaka", not errs, errs)
     br.close()
 print(f"\nИТОГ 1.9.105: {sum(1 for _, c in RES if c)} из {len(RES)}")

@@ -2,7 +2,9 @@
 // VELESSTROY 1.9.103 — ⚡ быстрый ввод чужих заявок: вставили строки из Excel (№ · материал · кол-во · ед. · кому [· кто выдал · дата])
 // — нет заявки → создаётся (без бланка и шагов), нет позиции → добавляется, выдача пишется в журнал «🤝 Чужие» как обычно.
 const r3 = (x) => Math.round(x * 1000) / 1000;
-const HD = [["no", /^(№|n|номер|заявк|zajavk)/i], ["material", /(матер|наимен|позиц|товар)/i], ["qty", /(кол|выдан|qty)/i], ["unit", /^(ед|изм|unit)/i],
+// 1.9.128: + PID, поставщик, документ поставки (УПД), наименование в 1С — из «📄 Из PDF» / текста заявок
+const HD = [["reqdate", /^дата заявк/i], ["pid", /^(pid|пид)/i], ["supplier", /(поставщ|контраг)/i], ["doc", /^(упд|документ пост|док)/i], ["name1c", /(в 1с|1с\b)/i],
+  ["no", /^(№|n|номер|заявк|zajavk)/i], ["material", /(матер|наимен|позиц|товар)/i], ["qty", /(кол|выдан|qty)/i], ["unit", /^(ед|изм|unit)/i],
   ["recipient", /(кому|получат|бригад|прораб)/i], ["keeper", /(выдал|кладовщ)/i], ["date", /^дата/i], ["object", /объект/i], ["note", /(примеч|коммент)/i]];
 const DEF = ["no", "material", "qty", "unit", "recipient", "keeper", "date"];
 const num = (s) => { const m = String(s || "").replace(/\s/g, "").replace(",", ".").match(/^-?\d+(?:\.\d+)?/); return m ? parseFloat(m[0]) : NaN; };
@@ -36,8 +38,9 @@ function parse(text) {
     if (/^(итого|всего)/i.test(c[0] || "")) return;
     const v = {}; map.forEach((key, i) => { if (key && c[i] !== undefined && v[key] === undefined) v[key] = c[i]; });
     o.no = String(v.no || "").replace(/^№\s*/, "").trim(); o.material = String(v.material || "").trim().slice(0, 1000);
-    o.qty = r3(num(v.qty)); o.unit = String(v.unit || "").trim().slice(0, 20); o.recipient = String(v.recipient || "").trim().slice(0, 300);
+    o.qty = r3(num(v.qty)); if (!isFinite(o.qty)) o.qty = 0; /* 1.9.128: пустое кол-во давало NaN — ответ сервера был пустым */ o.unit = String(v.unit || "").trim().slice(0, 20); o.recipient = String(v.recipient || "").trim().slice(0, 300);
     o.keeper = String(v.keeper || "").trim().slice(0, 200); o.date = isoDate(v.date); o.object = String(v.object || "").trim().slice(0, 300); o.note = String(v.note || "").trim().slice(0, 500);
+    o.pid = String(v.pid || "").trim().slice(0, 100); o.supplier = String(v.supplier || "").trim().slice(0, 300); o.doc = String(v.doc || "").trim().slice(0, 200); o.name1c = String(v.name1c || "").trim().slice(0, 500); o.reqdate = isoDate(v.reqdate);   // 1.9.128
     if (!o.no) o.err = "Нет номера заявки";
     else if (!o.material) o.err = "Нет материала";
     else if (!(o.qty > 0)) o.err = "Количество должно быть больше нуля";
@@ -106,7 +109,7 @@ function write(app, auth, L, X, b) {
         r = new Record(tx.findCollectionByNameOrId("requests"));
         r.set("number", o.no.slice(0, 120)); r.set("number_norm", o.norm.slice(0, 120)); r.set("object", (o.object || L.str(b.object)).slice(0, 300)); r.set("recipient", o.recipient);
         r.set("keeper", o.keeper || dKeeper || "не указан"); /* 1.9.104: не выдумываем имя */ r.set("note", "🤝 Быстрый ввод (без бланка)"); r.set("status", "open"); r.set("signatures", {}); r.set("signed_all", false);
-        r.set("handed_at", at); if (L.authId(auth)) { r.set("created_by", auth.id); r.set("handed_by", auth.id); }
+        r.set("handed_at", at); if (L.authId(auth)) { r.set("created_by", auth.id); r.set("handed_by", auth.id); } if (o.reqdate) r.set("req_date", o.reqdate + " 12:00:00.000Z");   /* 1.9.128: дата с бланка */
         r.set("warehouse", L.isSuper(auth) ? "" : auth.getString("warehouse")); tx.save(r); RQ[o.norm] = r; made.req++;
         L.log(tx, auth, "request_create", "requests", r.id, "Новая чужая заявка № " + r.getString("number") + " — быстрый ввод", {});
       }
@@ -121,6 +124,8 @@ function write(app, auth, L, X, b) {
           it.set("qty_ordered", x.NEWI[k] || o.qty); it.set("qty_issued", 0); tx.save(it); NI[k] = it.id; made.item++;
         }
       }
+      // 1.9.128: PID / поставщик / УПД / 1С — дописываем в позицию, только если там пусто (ничего не затираем)
+      { let ch = 0; [["rd", o.pid], ["supplier", o.supplier], ["supply_doc", o.doc], ["name1c", o.name1c]].forEach((f) => { if (f[1] && !it.getString(f[0])) { it.set(f[0], f[1]); ch = 1; } }); if (ch) tx.save(it); }
       if (only) { if (!out.some((q) => q.request === r.id)) out.push({ request: r.id, number: r.getString("number"), reg: 1 }); return; }   // 1.9.104: без выдачи
       const keeper = o.keeper || dKeeper || r.getString("keeper"), date = o.date || dDate;
       const old = it.getFloat("qty_issued"), nv = r3(old + o.qty);
