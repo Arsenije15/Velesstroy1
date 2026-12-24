@@ -498,6 +498,8 @@ def table_rows(g, tb, tpl):
         T = {k: join_words(words_in(v, -1e9, 1e9, a, b)) for k, v in W.items()}
         name = fix_name(T.get("name", ""))
         rowall = lc(join_words(words_in(PDFW, xs[0], xs[-1], a, b))) if PDFW is not None else lc(" ".join(T.values()))
+        # 1.9.130: «Итого по листу», где «Итого» стоит левее колонки наименования, — в имени остаётся «по листу»: не товар, читаем дальше до «Всего к оплате»
+        if (re.match(r"\s*по\s+листу\b", lc(name)) or re.search(r"итого\s+по\s+листу", rowall)) and not T.get("qty", "").strip() and not re.search(r"всего\s*к\s*оплат", rowall): continue
         if re.search(r"всего|к\s*оплат|итого", lc(name)) or re.search(r"всего\s*к\s*оплат", lc(T.get("name", ""))) or re.search(r"всего\s*к\s*оплат", rowall):
             totals = {"sum": money(T.get("sum")), "final": bool(re.search(r"оплат|\(9\)", lc(name) + " " + lc(T.get("name", "")) + " " + rowall)) or not re.search(r"итого", lc(name) + " " + lc(T.get("name", "")) + " " + rowall)}; break   # 1.9.116: «Итого» по листу — не конец документа
         # 1.9.55: фото — «Всего к оплате (9)» прочитано неразборчиво: последняя строка без количества и цены, но с суммой — это итог

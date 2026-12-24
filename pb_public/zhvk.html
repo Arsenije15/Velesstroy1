@@ -25,7 +25,7 @@ select{font:inherit;font-size:12px;max-width:100%;margin:4px 0;border:1px solid 
 <div class="mut">Строки для журнала входного контроля из УПД и шифр проекта из спецификации. Excel читается здесь, в браузере — файлы никуда не уходят. PDF читает программа (нужен вход). Ваш ЖВК не меняется: строки копируются в него.</div>
 <div class="box"><div style="display:flex;gap:10px;align-items:stretch"><div class="zs" style="flex:1;min-width:0">
  <div class="z" id="updz"><b>1 · УПД</b><div class="mut">Excel из ЭДО или PDF · можно несколько</div><div class="mut" id="updn"></div><input type="file" id="updf" multiple hidden accept=".xlsx,.xlsm,.xls,.pdf"></div>
- <div class="z" id="specz"><b>2 · Спецификация</b><div class="mut">Excel · можно несколько · по желанию</div><div class="mut" id="specn"></div><input type="file" id="specf" multiple hidden accept=".xlsx,.xlsm,.xls"></div>
+ <div class="z" id="specz"><b>2 · Спецификация</b><div class="mut">Excel или PDF · можно несколько · по желанию</div><div class="mut" id="specn"></div><input type="file" id="specf" multiple hidden accept=".xlsx,.xlsm,.xls,.pdf"></div>
  <div class="z" id="vkz"><b>3 · Ваш ЖВК</b><div class="mut">по желанию: не повторять то, что уже внесено</div><div class="mut" id="vkn"></div><input type="file" id="vkf" hidden accept=".xlsx,.xlsm,.xls"></div>
 </div><div style="display:flex;flex-direction:column;gap:8px"><button type="button" id="rlb" class="rlb" onclick="location.reload()" title="Если хотите ускорить работу или что-то не обновилось — нажмите на окно: страница откроется заново" aria-label="Ускорить: открыть страницу заново"><span class="rli">🗗</span><span class="rlt">ускорить</span></button><button type="button" id="fbb" class="rlb" onclick="fbOpen()" title="Написать Арсению: замечание или предложение, скриншот / видео" aria-label="Написать Арсению"><span class="rli">💬</span><span class="rlt">написать</span></button></div></div><div class="mut" id="rlhint" style="margin-top:6px;font-size:13px">🗗 Если хотите ускорить работу (или что-то не обновилось) — нажмите на окно: страница откроется заново. 💬 — написать Арсению замечание или предложение.</div><div id="st"></div></div><!-- 1.9.124: иконка «открытое окно» рядом с 1·2·3 = ускорить / обновить страницу (на телефоне нет F5) -->
 <div class="box"><div class="mut" style="margin-bottom:6px">Что заполнять (по желанию — запоминается):</div><div id="opt"></div></div>
@@ -226,8 +226,12 @@ async function readUpdXlsx(book) {
   if (!doc.items.length) doc.warn.push("позиции не найдены — это точно УПД (форма ЭДО)?");
   return doc;
 }
+// 1.9.130: спецификация из PDF (сервер, spec_pdf.py) → тот же вид, что из Excel
+function specFromPdf(file, j) {
+  return { file: file.name, src: "PDF", no: String(j.no || ""), date: toDate(j.date), rows: (j.rows || []).map((r) => ({ shifr: r.shifr || "", name: r.name || "", name2: r.name2 || "", mark: r.mark || "", unit: r.unit || "", qty: r.qty, pid: "" })) };
+}
 // ---------- УПД из PDF: читает наш сервер (pdftotext / распознавание), нужен вход в программу ----------
-async function readUpdPdf(file) {
+async function readUpdPdf(file, kind) {   /* 1.9.130: kind="spec" — спецификация в PDF */
   // 1.9.117: устаревший вход обновляется сам; если не вышло — понятное сообщение по-русски
   const NOAUTH = "PDF читает сервер программы — нужен вход. Откройте программу (194-67-116-206.sslip.io) в этом браузере, войдите и обновите эту страницу (F5). Excel УПД работает и без входа.";
   let A = {}; try { A = JSON.parse(localStorage.getItem("vs_auth") || "{}") || {}; } catch (_) {}
@@ -235,11 +239,12 @@ async function readUpdPdf(file) {
   try { const rr = await fetch("/api/collections/users/auth-refresh", { method: "POST", headers: { Authorization: A.t } });
     if (rr.ok) { const jj = await rr.json(); A = { t: jj.token, u: jj.record }; try { localStorage.setItem("vs_auth", JSON.stringify(A)); } catch (_) {} }
     else if (rr.status === 401 || rr.status === 403) throw new Error(NOAUTH); } catch (e) { if (e.message === NOAUTH) throw e; }
-  const fd = new FormData(); fd.append("file", file);
+  const fd = new FormData(); fd.append("file", file); if (kind) fd.append("kind", kind);
   const r = await fetch("/api/vs/zhvk/pdf", { method: "POST", headers: { Authorization: A.t }, body: fd });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) throw new Error(NOAUTH);   // 403 — сервер сам пишет, почему (1.9.119)
   if (!r.ok) throw new Error((j && j.message) || ("ошибка " + r.status));
+  if (j.spec_doc) return { spec: specFromPdf(file, j.spec_doc) };   /* 1.9.130: это спецификация */
   const h = j.header || {};
   return { file: file.name, src: "PDF", no: h.number || "", date: toDate(h.date), seller: h.seller || "", specNo: (j.spec || {}).no || "", specDate: toDate((j.spec || {}).date),
     items: (j.items || []).filter((x) => x.name && x.qty != null).map((x) => ({ name: x.name, qty: x.qty, unit: x.unit || "" })), warn: (j.check && j.check.sum_ok === false) ? ["сумма позиций не сходится с «Всего к оплате» — проверьте"] : [] };
@@ -404,8 +409,10 @@ async function addFiles(kind, files) {
       try {
         if (/\.xls$/i.test(f.name)) throw new Error("старый формат .xls — откройте файл в Excel → «Файл» → «Сохранить как» → «Книга Excel (*.xlsx)» и загрузите .xlsx");   /* 1.9.117 */
         if (kind === "upd") {
-          if (/\.pdf$/i.test(f.name)) { say("Читаю PDF «" + f.name + "» на сервере…"); ST.docs.push(await readUpdPdf(f)); }
+          if (/\.pdf$/i.test(f.name)) { say("Читаю PDF «" + f.name + "» на сервере…"); const d = await readUpdPdf(f);
+            if (d.spec) { ST.specs.push(d.spec); ST.errs.push("ℹ «" + f.name + "» — это спецификация № " + (d.spec.no || "?") + ", взял её в «2 · Спецификация»"); } else ST.docs.push(d); }   /* 1.9.130 */
           else { const b = await openBook(f, say); ST.docs.push(await readUpdXlsx(b)); }
+        } else if (kind === "spec" && /\.pdf$/i.test(f.name)) { say("Читаю спецификацию PDF «" + f.name + "» на сервере…"); const d = await readUpdPdf(f, "spec"); ST.specs.push(d.spec);   /* 1.9.130 */
         } else if (kind === "spec") { const b = await openBook(f, say); const s = await readSpec(b); if (!s.rows.length) throw new Error("в «" + f.name + "» не нашёл таблицу «Шифр объекта · Наименование»"); ST.specs.push(s); }
         else if (kind === "vk") { const b = await openBook(f, say); ST.vk = await readVk(b); }
       } catch (e) { ST.errs.push("⚠ «" + f.name + "»: " + e.message); console.log("zhvk", e); }
