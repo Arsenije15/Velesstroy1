@@ -132,12 +132,21 @@ function toDate(v) {
 const dmy = (d) => d ? String(d.getUTCDate()).padStart(2, "0") + "." + String(d.getUTCMonth() + 1).padStart(2, "0") + "." + d.getUTCFullYear() : "";
 
 // ---------- чтение xlsx/xlsm без сервера ----------
+let XLSP = null;
+function loadXLS() { if (window.XLSX) return Promise.resolve(); return XLSP = XLSP || new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "/lib/xlsx.full.min.js"; sc.onload = ok; sc.onerror = () => { XLSP = null; no(new Error("не загрузился читатель .xls — обновите страницу")); }; document.head.appendChild(sc); }); }
 async function openBook(file, say) {
   say("Открываю «" + file.name + "»…");
-  const buf = new Uint8Array(await file.arrayBuffer());
+  let buf = new Uint8Array(await file.arrayBuffer());
+  /* 1.9.132: старый .xls (OLE) — без «Сохранить как»: один раз грузим SheetJS (Apache-2.0, ~0,9 МБ с нашего сервера, кэш браузера) и переводим в .xlsx здесь же */
+  if (buf[0] === 0xD0 && buf[1] === 0xCF && buf[2] === 0x11 && buf[3] === 0xE0) {
+    say("«" + file.name + "» — старый формат .xls, перевожу (первый раз дольше)…");
+    await loadXLS();
+    try { buf = new Uint8Array(XLSX.write(XLSX.read(buf, { type: "array", cellDates: false, cellStyles: false }), { type: "array", bookType: "xlsx", compression: false })); }
+    catch (e) { throw new Error("Файл «" + file.name + "» (.xls) не прочитался: " + (e.message || e)); }
+  }
   let meta;
   try { meta = fflate.unzipSync(buf, { filter: (f) => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml)$/.test(f.name) }); }
-  catch (e) { throw new Error("Файл «" + file.name + "» не открывается как Excel (.xlsx / .xlsm). Если это .xls — пересохраните в .xlsx."); }
+  catch (e) { throw new Error("Файл «" + file.name + "» не открывается как Excel (.xls / .xlsx / .xlsm)."); }
   const dec = new TextDecoder("utf-8"), wb = dec.decode(meta["xl/workbook.xml"] || new Uint8Array()), rels = dec.decode(meta["xl/_rels/workbook.xml.rels"] || new Uint8Array());
   const R = {}; rels.replace(/<Relationship\b[^>]*?Id="([^"]+)"[^>]*?Target="([^"]+)"[^>]*>/g, (m, id, t) => { R[id] = t; return m; });
   rels.replace(/<Relationship\b[^>]*?Target="([^"]+)"[^>]*?Id="([^"]+)"[^>]*>/g, (m, t, id) => { R[id] = R[id] || t; return m; });
@@ -313,19 +322,27 @@ function match() {
     const own = d.specNo ? all.filter((r) => norm(r._s.no) === norm(d.specNo)) : [];
     d.items.forEach((it) => {
       const T = toks(it.name), sc = (r) => Math.max(...r._t.map((x) => sim(T, x))) + (own.includes(r) ? 0.08 : 0);
-      const C = all.map((r) => ({ r, s: sc(r) })).filter((x) => x.s >= 0.2).sort((a, b) => b.s - a.s).slice(0, 5);
-      const best = C[0], second = C[1];
+      const S = all.map((r) => ({ r, s: sc(r) })).filter((x) => x.s >= 0.2).sort((a, b) => b.s - a.s);
+      /* 1.9.132: тот же товар в спецификации несколькими строками с разными шифрами (одно «наименование поставщика»
+         или то же наименование, почти та же похожесть) → все шифры в одну ячейку через запятую, как в ЖВК */
+      const best = S[0], nb = best ? low(best.r.name2 || "").replace(/\s+/g, " ").trim() : "";
+      const G = best && best.s >= 0.45 ? S.filter((x) => x.r._s === best.r._s && (nb ? low(x.r.name2 || "").replace(/\s+/g, " ").trim() === nb : low(x.r.name) === low(best.r.name)) && x.s >= best.s - 0.15 && (!x.r.unit || !best.r.unit || low(x.r.unit) === low(best.r.unit))).map((x) => x.r).sort((a, b) => best.r._s.rows.indexOf(a) - best.r._s.rows.indexOf(b)) : [];
+      const multi = new Set(G.map((r) => r.shifr).filter(Boolean)).size > 1 ? G : null;
+      const C = S.slice(0, 5).concat(multi ? S.filter((x) => multi.includes(x.r) && !S.slice(0, 5).includes(x)) : []);
+      const second = S.find((x) => x !== best && !(multi && multi.includes(x.r)));
       let st = "none";
       if (best && best.s >= 0.5 && (!second || second.s < best.s - 0.1 || second.r.shifr === best.r.shifr)) st = "ok";
       else if (best && best.s >= 0.28) st = "pick";
-      const row = { d, it, C, st, pick: st === "ok" ? 0 : -1, on: true, shifr: "", name: "", type: "", dup: false };
+      const row = { d, it, C, multi, st, pick: multi && st === "ok" ? -2 : st === "ok" ? 0 : -1, on: true, shifr: "", name: "", type: "", dup: false };
       applyPick(row); rows.push(row);
     });
   });
   if (ST.vk) rows.forEach((x) => { const L = ST.vk.keys[norm(x.d.no)]; if (L && L.some((n) => sim(toks(n), toks(x.it.name)) >= 0.5 || (x.C[x.pick] && sim(toks(n), x.C[x.pick].r._t[0]) >= 0.5))) { x.dup = true; x.on = false; } });
   ST.rows = rows;
 }
-function applyPick(x) { const c = x.C[x.pick]; x.shifr = c ? c.r.shifr : x.shifr; x.name = OPT.nameFrom === "spec" && c ? c.r.name : x.it.name; }
+function applyPick(x) {
+  if (x.pick === -2 && x.multi) { x.shifr = [...new Set(x.multi.map((r) => r.shifr).filter(Boolean))].join(", "); x.name = OPT.nameFrom === "spec" ? x.multi[0].name : x.it.name; return; }   /* 1.9.132: все шифры */
+  const c = x.C[x.pick]; x.shifr = c ? c.r.shifr : x.shifr; x.name = OPT.nameFrom === "spec" && c ? c.r.name : x.it.name; }
 // ---------- экран ----------
 const STX = { ok: ["точно", "g"], pick: ["выберите", "y"], none: ["нет в спецификации", "r"] };
 const stx = (st) => !ST.specs.length && st === "none" ? ["без спецификации", "n"] : STX[st];
@@ -342,13 +359,14 @@ function paint() {
     h += `<div class="box"><div class="dh"><b>УПД № ${esc(d.no || "?")}</b> от ${dmy(d.date) || "?"} · ${esc(d.seller || "поставщик?")} · ${L.length} поз. <span class="mut">· ${esc(d.src)} «${esc(d.file)}»${d.specNo ? " · в УПД: спецификация № " + esc(d.specNo) + (d.specDate ? " от " + dmy(d.specDate) : "") : ""}</span>
       <button class="sm" data-rm="${di}" title="Убрать этот УПД">✕</button></div>${d.warn.map((w) => `<div class="wn">⚠ ${esc(w)}</div>`).join("")}${d.specNo && !ST.specs.some((s) => norm(s.no) === norm(d.specNo)) ? `<div class="wn">⚠ В УПД указана спецификация № ${esc(d.specNo)} — загрузите её в окошко «2 · Спецификация», иначе шифр не подставится.</div>` : ""}
       <table><tr><th></th><th>Наименование для ЖВК</th><th>Шифр объекта</th><th>Кол-во</th><th>Ед.</th><th>Спецификация</th>${OPT.type ? "<th>Тип</th>" : ""}</tr>
-      ${L.map(([x, i]) => { const c = x.C[x.pick];
+      ${L.map(([x, i]) => { const c = x.C[x.pick] || (x.pick === -2 && x.multi ? { r: x.multi[0] } : null), mq = x.multi ? Math.round(x.multi.reduce((a, r) => a + (Number(r.qty) || 0), 0) * 1000) / 1000 : 0;
         return `<tr class="${x.on ? "" : "off"}"><td><input type="checkbox" data-on="${i}" ${x.on ? "checked" : ""}></td>
         <td><input class="w" data-nm="${i}" value="${esc(x.name)}"><div class="mut sm2">УПД: ${esc(x.it.name)}${c && x.name !== c.r.name ? ` · <a href="#" data-sp="${i}">взять из спецификации</a>` : ""}${x.name !== x.it.name ? ` · <a href="#" data-up="${i}">как в УПД</a>` : ""}</div>
           ${x.dup ? `<div class="pill n">уже есть в ЖВК</div>` : ""}</td>
-        <td><span class="pill ${stx(x.st)[1]}">${stx(x.st)[0]}</span>${x.C.length ? `<select data-pk="${i}"><option value="-1"${x.pick < 0 ? " selected" : ""}>— вписать самой —</option>${x.C.map((k, j) => `<option value="${j}"${j === x.pick ? " selected" : ""}>${esc(k.r.shifr || "без шифра")} · ${esc(k.r.name.slice(0, 60))} (${Math.round(k.s * 100)}%)</option>`).join("")}</select>` : ""}
+        <td><span class="pill ${stx(x.st)[1]}">${stx(x.st)[0]}</span>${x.C.length ? `<select data-pk="${i}"><option value="-1"${x.pick === -1 ? " selected" : ""}>— вписать самой —</option>${x.multi ? `<option value="-2"${x.pick === -2 ? " selected" : ""}>✔ все ${new Set(x.multi.map((r) => r.shifr)).size} шифра(ов) — в спеке ${x.multi.length} строк, всего ${fq(mq)}</option>` : ""}${x.C.map((k, j) => `<option value="${j}"${j === x.pick ? " selected" : ""}>${k.r.pos ? "поз. " + esc(k.r.pos) + " · " : ""}${esc(k.r.shifr || "без шифра")} · ${esc(k.r.name.slice(0, 50))}${k.r.qty != null ? " · " + fq(k.r.qty) + " " + esc(k.r.unit || "") : ""} (${Math.round(k.s * 100)}%)</option>`).join("")}</select>` : ""}
+          ${x.multi ? `<div class="mut sm2 mlt">В спецификации ${x.multi.length} строк этого товара:<br>${x.multi.map((r) => `${r.pos ? "поз. " + esc(r.pos) + " · " : ""}<b>${esc(r.shifr)}</b> · ${fq(r.qty)} ${esc(r.unit || "")}`).join("<br>")}</div>` : ""}
           <input class="w" data-sh="${i}" value="${esc(x.shifr)}" placeholder="шифр объекта"></td>
-        <td class="n">${fq(x.it.qty)}${c && c.r.qty != null && c.r.unit && low(c.r.unit) === low(x.it.unit) && x.it.qty > c.r.qty ? `<div class="wn sm2">в спеке ${fq(c.r.qty)}</div>` : ""}</td><td>${esc(x.it.unit)}</td>
+        <td class="n">${fq(x.it.qty)}${x.multi && x.pick === -2 ? (x.it.qty > mq ? `<div class="wn sm2">в спеке ${fq(mq)}</div>` : "") : c && c.r.qty != null && c.r.unit && low(c.r.unit) === low(x.it.unit) && x.it.qty > c.r.qty ? `<div class="wn sm2">в спеке ${fq(c.r.qty)}</div>` : ""}</td><td>${esc(x.it.unit)}</td>
         <td class="sm2">${c ? "№ " + esc(c.r._s.no || "?") + (c.r._s.date ? " от " + dmy(c.r._s.date) : "") : x.d.specNo ? "№ " + esc(x.d.specNo) + (x.d.specDate ? " от " + dmy(x.d.specDate) : "") + " <span class='mut'>(из УПД)</span>" : "—"}</td>${OPT.type ? `<td><input class="w" data-ty="${i}" value="${esc(x.type)}" placeholder="Металл, АКП…"></td>` : ""}</tr>`; }).join("")}</table></div>`;
   });
   box.innerHTML = h;
@@ -356,8 +374,8 @@ function paint() {
   box.querySelectorAll("[data-nm]").forEach((e) => e.oninput = () => { R[+e.dataset.nm].name = e.value; });
   box.querySelectorAll("[data-sh]").forEach((e) => e.oninput = () => { R[+e.dataset.sh].shifr = e.value; });
   box.querySelectorAll("[data-ty]").forEach((e) => e.oninput = () => { R[+e.dataset.ty].type = e.value; });
-  box.querySelectorAll("[data-pk]").forEach((e) => e.onchange = () => { const x = R[+e.dataset.pk]; x.pick = +e.value; if (x.pick >= 0) { x.st = x.st === "none" ? "pick" : x.st; applyPick(x); } paint(); });
-  box.querySelectorAll("[data-sp]").forEach((e) => e.onclick = (ev) => { ev.preventDefault(); const x = R[+e.dataset.sp]; x.name = x.C[x.pick].r.name; paint(); });
+  box.querySelectorAll("[data-pk]").forEach((e) => e.onchange = () => { const x = R[+e.dataset.pk]; x.pick = +e.value; if (x.pick >= 0 || x.pick === -2) { x.st = x.st === "none" ? "pick" : x.st; applyPick(x); } paint(); });
+  box.querySelectorAll("[data-sp]").forEach((e) => e.onclick = (ev) => { ev.preventDefault(); const x = R[+e.dataset.sp]; x.name = (x.C[x.pick] ? x.C[x.pick].r : x.multi[0]).name; paint(); });
   box.querySelectorAll("[data-up]").forEach((e) => e.onclick = (ev) => { ev.preventDefault(); const x = R[+e.dataset.up]; x.name = x.it.name; paint(); });
   box.querySelectorAll("[data-rm]").forEach((e) => e.onclick = () => { ST.docs.splice(+e.dataset.rm, 1); rerun(); });
   $("#cp").onclick = copyRows; $("#cp2").onclick = copyShifr; $("#xl").onclick = excel;
@@ -367,7 +385,7 @@ function outRows() {
   const C = ST.vk ? ST.vk.cols : DEF; let n = ST.vk ? ST.vk.maxN : 0;
   const R = ST.rows.filter((x) => x.on), used = ["name", "shifr", "qty", "unit", "specNo", "specDate", "sup", "updNo", "updDate"].concat(OPT.npp ? ["npp"] : [], OPT.fact ? ["fact"] : [], OPT.oform ? ["oform"] : [], OPT.type ? ["type"] : []);
   const last = Math.max(...used.map((k) => C[k]));
-  return { C, used, last, R, lines: R.map((x) => { const c = x.C[x.pick], a = new Array(last + 1).fill("");
+  return { C, used, last, R, lines: R.map((x) => { const c = x.C[x.pick] || (x.pick === -2 && x.multi ? { r: x.multi[0] } : null), a = new Array(last + 1).fill("");
     const v = { npp: ++n, name: x.name, type: x.type, shifr: x.shifr, qty: x.it.qty, unit: x.it.unit, oform: OPT.oformName, specNo: c ? c.r._s.no : x.d.specNo, specDate: c ? c.r._s.date : x.d.specDate,
       sup: x.d.seller, updNo: x.d.no, updDate: x.d.date, fact: OPT.factDate ? toDate(OPT.factDate) : null };
     used.forEach((k) => { a[C[k]] = v[k]; }); return { x, a }; }) };
@@ -400,7 +418,7 @@ function excel() {
       .concat(new Array(Math.max(0, W - 1 - a.length)).fill(null), [{ v: stx(x.st)[0] + (x.dup ? " · уже в ЖВК" : ""), s: stS[x.st] }]) })));
   const cols = new Array(W).fill(4); O.used.forEach((k) => { cols[O.C[k]] = { name: 48, shifr: 30, sup: 26, updNo: 14, specNo: 12 }[k] || 12; }); cols[W - 1] = 22;
   const chk = [{ c: ["УПД №", "Поставщик", "Наименование в УПД", "Наименование для ЖВК", "Шифр", "Совпадение", "Статус"].map((v) => ({ v, s: XS.head })) }]
-    .concat(ST.rows.map((x) => ({ c: [x.d.no, x.d.seller, x.it.name, x.name, x.shifr, x.C[x.pick] ? Math.round(x.C[x.pick].s * 100) + "%" : "—"].map((v) => ({ v, s: XS.txt })).concat([{ v: stx(x.st)[0] + (x.dup ? " · уже в ЖВК" : "") + (x.on ? "" : " · не берём"), s: stS[x.st] }]) })));
+    .concat(ST.rows.map((x) => ({ c: [x.d.no, x.d.seller, x.it.name, x.name, x.shifr, x.C[x.pick] ? Math.round(x.C[x.pick].s * 100) + "%" : x.pick === -2 && x.multi ? "все " + x.multi.length + " строк спец." : "—"].map((v) => ({ v, s: XS.txt })).concat([{ v: stx(x.st)[0] + (x.dup ? " · уже в ЖВК" : "") + (x.on ? "" : " · не берём"), s: stS[x.st] }]) })));
   const b = xlsxBlob([{ name: "Для ЖВК", cols, rows, freeze: 4 }, { name: "Проверка", cols: [12, 26, 50, 50, 30, 12, 26], rows: chk, freeze: 1, filter: "A1:G" + chk.length }]);
   const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "Строки_для_ЖВК_" + dmy(new Date()).replace(/\./g, "-") + ".xlsx"; document.body.appendChild(a); a.click(); a.remove();
 }
@@ -443,7 +461,6 @@ async function addFiles(kind, files) {
   try {
     for (const f of files) {
       try {
-        if (/\.xls$/i.test(f.name)) throw new Error("старый формат .xls — откройте файл в Excel → «Файл» → «Сохранить как» → «Книга Excel (*.xlsx)» и загрузите .xlsx");   /* 1.9.117 */
         if (kind === "upd") {
           if (/\.pdf$/i.test(f.name)) { say("Читаю PDF «" + f.name + "» на сервере…"); const d = await readUpdPdf(f);
             if (d.spec) { ST.specs.push(d.spec); ST.errs.push("ℹ «" + f.name + "» — это спецификация № " + (d.spec.no || "?") + ", взял её в «2 · Спецификация»"); } else ST.docs.push(d); }   /* 1.9.130 */
@@ -479,7 +496,7 @@ function opts() {
    <label><input type="checkbox" id="ofact" ${OPT.fact ? "checked" : ""}> фактическая дата поступления <input type="date" id="ofd" value="${esc(OPT.factDate)}"></label>
    <label><input type="checkbox" id="ooform" ${OPT.oform ? "checked" : ""}> «Оформил» <input id="oon" value="${esc(OPT.oformName)}" placeholder="Фамилия" style="width:130px"></label>
    <label><input type="checkbox" id="otype" ${OPT.type ? "checked" : ""}> тип материала (вписать)</label>`;
-  o.querySelectorAll("[name=nf]").forEach((e) => e.onchange = () => { OPT.nameFrom = e.value; saveOpt(); ST.rows.forEach((x) => { x.name = OPT.nameFrom === "spec" && x.C[x.pick] ? x.C[x.pick].r.name : x.it.name; }); paint(); });
+  o.querySelectorAll("[name=nf]").forEach((e) => e.onchange = () => { OPT.nameFrom = e.value; saveOpt(); ST.rows.forEach((x) => { if (x.pick === -2 && x.multi) applyPick(x); else x.name = OPT.nameFrom === "spec" && x.C[x.pick] ? x.C[x.pick].r.name : x.it.name; }); paint(); });
   const b = (id, k) => { $(id).onchange = () => { OPT[k] = $(id).checked; saveOpt(); paint(); }; };
   b("#onpp", "npp"); b("#ofact", "fact"); b("#ooform", "oform"); b("#otype", "type");
   $("#ofd").onchange = () => { OPT.factDate = $("#ofd").value; if (OPT.factDate) { OPT.fact = true; $("#ofact").checked = true; } saveOpt(); };

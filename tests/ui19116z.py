@@ -68,7 +68,7 @@ with sync_playwright() as p:
     R = pg.evaluate("ZH.ST.rows.map(x=>({n:x.it.name,st:x.st,sh:x.shifr,name:x.name,c:x.C.length}))")
     ok("Решетка INBG-1 → «точно», шифр ВС.24.П1-ОВ-01, наименование из спецификации", R[0]["st"] == "ok" and R[0]["sh"] == "ВС.24.П1-ОВ-01" and R[0]["name"].startswith("Решетка вентиляционная"), R[0])
     ok("Клапан — нет в спецификации (красное), шифр пустой", R[1]["st"] == "none" and R[1]["sh"] == "", R[1])
-    ok("Решётка РН — два шифра → «выберите», шифр не подставлен", R[2]["st"] == "pick" and R[2]["sh"] == "" and R[2]["c"] >= 2, R[2])
+    ok("Решётка РН — два шифра → с 1.9.132 оба в одну ячейку через запятую (как в ЖВК)", R[2]["st"] == "ok" and R[2]["sh"] == "ВС.24.П1-ОВ-02, ВС.24.П1-ОВ-03", R[2])
     pg.select_option("[data-pk='2']", "1"); pg.wait_for_timeout(200)
     ok("Выбор из списка → шифр ВС.24.П1-ОВ-03", pg.evaluate("ZH.ST.rows[2].shifr") == "ВС.24.П1-ОВ-03")
     pg.fill("[data-sh='1']", "ВС.РУЧНОЙ-1")
@@ -98,7 +98,7 @@ with sync_playwright() as p:
     ok("📋 2 · Шифры: один столбец, вставлять в CV", c2[0] == "ВС.24.П1-ОВ-01" and len(c2) == 2 and "CV" in pg.inner_text("#cpok"), (c2, pg.inner_text("#cpok")))
     XS_ = os.path.join(T, "старый.xls"); open(XS_, "wb").write(b"\xd0\xcf\x11\xe0" + b"0" * 600)
     pg.set_input_files("#specf", [XS_]); pg.wait_for_timeout(1000)
-    ok("1.9.117: файл .xls — понятная подсказка «Сохранить как … .xlsx»", "Сохранить как" in pg.inner_text("#st") and ".xlsx" in pg.inner_text("#st"), pg.inner_text("#st"))
+    ok("1.9.132: испорченный .xls — понятное сообщение «не прочитался» (настоящий .xls читается сам, см. ui19132)", "старый.xls" in pg.inner_text("#st") and ("не прочитался" in pg.inner_text("#st") or "не нашёл таблицу" in pg.inner_text("#st")) and "Сохранить как" not in pg.inner_text("#st"), pg.inner_text("#st"))
     # ---------- PDF: только с входом в программу ----------
     pg.reload(); pg.wait_for_selector("#updz")
     pg.evaluate("try{localStorage.removeItem('vs_auth')}catch(e){}")
