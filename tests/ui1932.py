@@ -5,6 +5,17 @@ os.environ["no_proxy"] = "*"
 import openpyxl
 from playwright.sync_api import sync_playwright
 B = "http://127.0.0.1:8099"; H = "/home/claude/pbtest/"; T = json.load(open(H + "ctx.json"))["tokens"]; RES = []
+# 1.9.133: таблица СИЗ (раньше лежала в /tmp/siz/siz.xlsx и терялась) — делаем сами: группы, размеры, >300 строк, Каска 273, Костюм 104-108/170-176 = 49
+SIZ = H + "siz.xlsx"
+if not os.path.exists(SIZ):
+    wb = openpyxl.Workbook(); first = True
+    for shn, grp, base in (("Размерный ряд_ИТР", "Спецодежда лето", "Костюм ИТР"), ("Спецодежда", "Спецодежда зима", "Куртка утеплённая"), ("Обувь", "Обувь", "Ботинки"), ("Прочее", "Средства защиты рук", "Перчатки")):
+        ws = wb.active if first else wb.create_sheet(); ws.title = shn; first = False
+        ws.append(["Остатки СИЗ на складе Монтажа — " + shn]); ws.append(["Группа", "Наименование", "Размер", "Ед. изм.", "Остаток", "Минимум"])
+        if shn == "Размерный ряд_ИТР": ws.append(["Спецодежда лето", "Костюм Рабочий (лето)", "104-108/170-176", "компл", 49, 20])
+        if shn == "Прочее": ws.append(["Средства защиты головы", "Каска для рабочих оранжевая", "", "шт", 273, 100])
+        for i in range(83): ws.append([grp, base + " мод. " + str(100 + i), str(40 + i % 20), "шт", (i * 7) % 90 + 1, ""])
+    wb.save(SIZ)
 def ok(n, c, i=""):
     RES.append((n, bool(c))); print(("PASS " if c else "FAIL ") + n + ("" if c else "  ← " + str(i)[:400]), flush=True)
 def api(m, p, b=None, tok=None):
@@ -56,7 +67,7 @@ with sync_playwright() as p:
     ok("Пересчёт: факт 12 — остаток 12, уже не ниже минимума", api("GET", "/api/collections/mz_items/records/" + it["id"], None, TM)["qty"] == 12 and "НИЖЕ МИНИМУМА" not in pg.locator("#main h1 ~ div, #main").first.inner_text()[:300])
     # СИЗ — загрузка настоящей таблицы
     pg.goto(B + "/#/mz"); pg.wait_for_timeout(1200); pg.click("#mzimp"); pg.wait_for_timeout(400); pg.select_option("#mzis", "siz")
-    pg.set_input_files("#mzif", "/tmp/siz/siz.xlsx"); pg.wait_for_timeout(6000)
+    pg.set_input_files("#mzif", SIZ); pg.wait_for_timeout(6000)
     pv = pg.locator("#mzip").inner_text()
     ok("СИЗ: таблица разобрана по листам (Размерный ряд_ИТР, …, Прочее)", "Найдено строк" in pv and "Прочее" in pv and "Размерный ряд_ИТР" in pv, pv[:300])
     pg.click("#mok"); pg.wait_for_timeout(15000)
@@ -64,7 +75,7 @@ with sync_playwright() as p:
     k = api("GET", "/api/collections/mz_items/records?filter=" + urllib.parse.quote("section='siz'&&name='Каска для рабочих оранжевая'"), None, TM)["items"]
     k2 = api("GET", "/api/collections/mz_items/records?filter=" + urllib.parse.quote("section='siz'&&name='Костюм Рабочий (лето)'&&size='104-108/170-176'"), None, TM)["items"]
     ok(f"СИЗ загружены: {siz} позиций; Каска оранжевая = 273 шт, Костюм рабочий 104-108/170-176 = 49", siz > 300 and k and k[0]["qty"] == 273 and k2 and k2[0]["qty"] == 49 and k2[0]["grp"], (siz, k[:1], k2[:1]))
-    pg.click("#mzimp"); pg.wait_for_timeout(400); pg.select_option("#mzis", "siz"); pg.set_input_files("#mzif", "/tmp/siz/siz.xlsx"); pg.wait_for_timeout(6000); pg.click("#mok"); pg.wait_for_timeout(15000)
+    pg.click("#mzimp"); pg.wait_for_timeout(400); pg.select_option("#mzis", "siz"); pg.set_input_files("#mzif", SIZ); pg.wait_for_timeout(6000); pg.click("#mok"); pg.wait_for_timeout(15000)
     ok("Повторная загрузка той же таблицы — дублей нет", api("GET", "/api/collections/mz_items/records?perPage=1&filter=" + urllib.parse.quote("section='siz'"), None, TM)["totalItems"] == siz)
     # отчёты
     pg.click("#mzrep"); pg.wait_for_timeout(400)
@@ -97,7 +108,7 @@ with sync_playwright() as p:
     with pg.expect_download() as d: pg.click('[data-mzt="scaf"]')
     d.value.save_as(H + "mzt.xlsx"); w = openpyxl.load_workbook(H + "mzt.xlsx").active
     ok("Инструкция: пример таблицы «Леса и опалубка» (заголовки Наименование, Остаток, Мин.)", w["B4"].value == "Наименование" and w["E4"].value == "Остаток")
-    pg.set_input_files("#msf", "/tmp/siz/siz.xlsx"); pg.wait_for_timeout(2500)
+    pg.set_input_files("#msf", SIZ); pg.wait_for_timeout(2500)
     ok("Пример таблицы отправлен — админ его видит", api("GET", "/api/collections/mz_samples/records", None, T["admin"]).get("totalItems", 0) >= 1 and api("GET", "/api/collections/mz_samples/records", None, T["kl"]).get("totalItems", 0) == 0)
     # просмотр
     pv2 = c.new_page(); pv2.goto(B + "/?k=" + lv["token"] + "#/mz"); pv2.wait_for_timeout(2500)

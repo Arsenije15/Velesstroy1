@@ -141,7 +141,7 @@ async function openBook(file, say) {
   if (buf[0] === 0xD0 && buf[1] === 0xCF && buf[2] === 0x11 && buf[3] === 0xE0) {
     say("«" + file.name + "» — старый формат .xls, перевожу (первый раз дольше)…");
     await loadXLS();
-    try { buf = new Uint8Array(XLSX.write(XLSX.read(buf, { type: "array", cellDates: false, cellStyles: false }), { type: "array", bookType: "xlsx", compression: false })); }
+    try { buf = new Uint8Array(XLSX.write(XLSX.read(buf, { type: "array", dense: true, cellFormula: false, cellHTML: false, cellText: false, cellDates: false, cellStyles: false }), { type: "array", bookType: "xlsx", compression: false })); }
     catch (e) { throw new Error("Файл «" + file.name + "» (.xls) не прочитался: " + (e.message || e)); }
   }
   let meta;

@@ -477,7 +477,7 @@ function modRun(k,n,a){return modNeed(k).then(()=>{const f=window[n];if(typeof f
 function vAged(){return modRun.call(this,"aged","vAged",arguments)}vAged.__stub=1;
 function vPidZay(){return modRun.call(this,"pidzay","vPidZay",arguments)}vPidZay.__stub=1;
 function vFeedback(){return modRun.call(this,"feedback","vFeedback",arguments)}vFeedback.__stub=1;   // 1.9.124
-function fgxText(){return modRun.call(this,"fgx","fgxText",arguments)}fgxText.__stub=1;function fgxAll(){return modRun.call(this,"fgx","fgxAll",arguments)}fgxAll.__stub=1;   // 1.9.128
+function fgxText(){return modRun.call(this,"fgx","fgxText",arguments)}fgxText.__stub=1;function erFile(){return modRun.call(this,"fgx","erFile",arguments)}erFile.__stub=1;function fgxAll(){return modRun.call(this,"fgx","fgxAll",arguments)}fgxAll.__stub=1;   // 1.9.128
 function vLabels(){return modRun.call(this,"labels","vLabels",arguments)}vLabels.__stub=1;function lblAddUpd(){return modRun.call(this,"labels","lblAddUpd",arguments)}lblAddUpd.__stub=1;   // 1.9.125
 function vWlog(){return modRun.call(this,"pidzay","vWlog",arguments)}vWlog.__stub=1;
 function updModal(){return modRun.call(this,"pidzay","updModal",arguments)}updModal.__stub=1;   // 1.9.120
@@ -4049,7 +4049,7 @@ async function skkLinkModal(pre){
      <div class="row" style="margin-top:10px"><button class="btn p grow" id="skc">Создать ссылку</button></div>
      <h3 style="margin-top:14px">Выданные ссылки (${j.links.length})</h3>${j.links.map(l=>`<div class="card" style="padding:10px;margin-top:6px"><b>${esc(l.name)}</b> <span class="pill y">${SCN[l.scope]||"СКК"}</span> <span class="pill ${l.mode==="work"?"b":"gr"}">${l.mode==="work"?"РАБОТА":"ПРОСМОТР"}</span>
        <div class="muted">выдал ${esc(l.by)} ${dt(l.created)} · открывали ${l.views} раз${l.last_open?" · последний раз "+dt(l.last_open):""}</div>
-       <input readonly value="${esc(url(l.token,l.scope))}" style="margin-top:6px"><div class="row" style="margin-top:6px;gap:6px"><button class="btn sm" data-skcp="${esc(url(l.token,l.scope))}">📋 Копировать</button>
+       <input readonly value="${esc(url(l.token,l.scope))}" style="margin-top:6px"><div class="row" style="margin-top:6px;gap:6px"><button class="btn sm" data-skcp="${esc(url(l.token,l.scope))}">📋 Копировать</button>${l.scope==="skk"||l.scope==="sklad"?`<button class="btn sm" data-skcp="${esc(location.origin+"/?k="+l.token+"#/zhvk")}" title="Человек сразу попадает на страницу «УПД → ЖВК», без пароля">📋 Прямо на «🧾 УПД → ЖВК»</button>`:""}
        <a class="btn sm" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(url(l.token,l.scope))}&text=${encodeURIComponent("ВЕЛЕССТРОЙ — "+({sklad:"Склад",zay:"Склад: заявки",mz:"Склад Велесстрой Монтаж",omts:"ОМТС: согласование заявок",find:"Поиск"}[l.scope]||"Склад / СКК"))}">Telegram</a>
        <a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("ВЕЛЕССТРОЙ: "+url(l.token,l.scope))}">WhatsApp</a><button class="btn sm" data-skoff="${l.id}">Отключить</button></div></div>`).join("")||'<div class="muted">Пока нет</div>'}
      <div class="row" style="margin-top:12px"><button class="btn" data-close>Закрыть</button></div>`};
@@ -5809,6 +5809,7 @@ function closeModal(){const m=$("#modal");if(m)m.remove()}
   const k=new URLSearchParams(location.search).get("k");
   if(k){try{const r=await fetch("/api/vs/pub/skk/"+encodeURIComponent(k),{method:"POST"});const j=await r.json();if(!r.ok)throw new Error(j.message||"Ссылка не работает");
       S.auth=j.token;S.user=j.record;try{localStorage.setItem("vs_auth",JSON.stringify({t:j.token,u:j.record}))}catch(_){}
+      if(location.hash==="#/zhvk"){location.replace("/zhvk.html");return}   /* 1.9.133: ссылка прямо на «🧾 УПД → ЖВК» */
       history.replaceState(null,"","/"+(location.hash&&location.hash!=="#/"&&location.hash!=="#/skk"?location.hash:j.record.scope==="zay"?"#/requests":j.record.scope==="find"?"#/find":j.record.scope==="omts"?"#/omts":j.record.scope==="mz"?"#/mz":"#/skk"));boot();return}
     catch(e){history.replaceState(null,"","/");document.getElementById("app").innerHTML=`<div class="card" style="max-width:460px;margin:60px auto;text-align:center"><h2>ВЕЛЕССТРОЙ — Склад / СКК</h2><div class="banner red" style="font-size:16px">${esc(e.message)}</div><div class="muted">Попросите у отправителя новую ссылку.</div></div>`;return}}
   let s=null;try{s=JSON.parse(localStorage.getItem("vs_auth")||"null")}catch(_){}
@@ -6554,6 +6555,7 @@ async function vForeign(id,changed){
     <div id="fbr" style="margin-top:8px"></div></div>
    <div class="card" id="ercard" style="border:2px solid #3b82f6"><h3 style="margin-top:0">📥 Вечерний отчёт — что выдали коллеги</h3>
     <div class="muted" style="margin:-4px 0 6px;font-size:13px">Вставьте отчёт: <b>№ заявки · поз. · материал · выдано · ед. · откуда · кто выдал · дата · заметка</b> (или коротко «7401 1 20 Ангар»). «—» = не выдано. <b>Выдано — всего по позиции, как стоит на заявке</b>: программа сама запишет только то, что прибавилось. Нет заявки — строка подождёт и запишется сама, когда заявку заведут.</div>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px"><label class="btn">📂 Файл (.txt / Excel)<input type="file" id="erf" hidden accept=".txt,.tsv,.csv,text/plain,.xlsx,.xlsm,.xls"></label><span class="muted" style="font-size:13px" id="erfs">файл отчёта — текст встанет сюда сам</span></div>
     <textarea id="ert" rows="4" placeholder="7401&#9;1&#9;Растворитель Р-4&#9;20&#9;л&#9;ПЛ 8&#9;Трофимов" style="font-family:monospace;font-size:13px"></textarea>
     <div class="g2x"><div><label class="f" for="erd">Дата (если в строке нет)</label><input id="erd" type="date" value="${tday()}"></div><div></div></div>
     <div id="erp" style="margin-top:6px"></div>
@@ -6599,6 +6601,7 @@ async function vForeign(id,changed){
     $("#fqpf").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)act(null,()=>fqPdf(f))};   /* 1.9.105 */
     const fn=$("#fbn");fn.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();fbLoad()}};$("#fbgo").onclick=()=>fbLoad();
     const et=$("#ert");et.oninput=()=>{clearTimeout(FG.et);FG.et=setTimeout(erPreview,500)};$("#erd").onchange=()=>erPreview();$("#erok").onclick=e=>act(e.target,erApply);erPending();   /* 1.9.109 */
+    $("#erf").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)erFile(f)};   /* 1.9.133: «📂 Файл» для вечернего отчёта */
     if(FG.focusNo){FG.focusNo=0;setTimeout(()=>{fn.focus();fn.scrollIntoView({block:"center"})},50)}}
   await Promise.all([fgList(),fgOpen(),W?fgMail():null])}
 // 1.9.95: ✉ письма «Чужая» — строки выдачи ждут проверки и кнопки «Записать выдачу»

@@ -65,7 +65,7 @@ with sync_playwright() as p:
     st = pg.evaluate("()=>JSON.parse(localStorage.getItem('vs_labels_v1'))")
     ok("Dodavanje УПД pretragom (broj)", len(st["cells"]) == 3 and st["cells"][2]["no"] == "ЦЗСМ-" + S, [c["no"] for c in st["cells"]])
     t = pg.inner_text("#lblist")
-    ok("Gust QR (40 pozicija) → upozorenje, ne zabrana", "QR плотный" in t and pg.query_selector("#lbprint") is not None, t[-400:])
+    ok("Gust QR (40 pozicija) → upozorenje / od 1.9.133 link, ne zabrana", ("QR плотный" in t or "в QR ссылка" in t) and pg.query_selector("#lbprint") is not None, t[-400:])
     # ostavi samo 3 pozicije na paleti
     pg.evaluate("""()=>{const d=document.querySelectorAll('[data-i="2"] details')[0]||document.querySelectorAll('#lblist details')[2];d.open=true}""")
     pg.click('[data-all="2:0"]'); pg.wait_for_timeout(200)

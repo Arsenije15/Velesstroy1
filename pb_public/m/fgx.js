@@ -25,3 +25,15 @@ async function fgxAll(){
   const srows=[{h:28,c:SH.map(h=>({v:h,s:XS.head}))}].concat(sum.map(x=>({c:x.map((v,k)=>({v,s:k===5&&v?XS.full:k===6&&v?XS.part:k>=4&&k<=7?XS.num:XS.txt}))})));
   saveBlob(xlsxBlob([{name:"Позиции",cols:[10,11,30,16,5,16,48,36,7,10,12,10,28,30,11],rows,freeze:2,filter:"A2:O"+rows.length},{name:"Заявки",cols:[10,11,34,18,9,9,9,10,10],rows:srows,freeze:1,filter:"A1:I"+srows.length}]),"Chuzhie_zayavki_vse_"+tday()+".xlsx");
   toast(`⬇ Чужие заявки: ${R.length}, позиций ${I.length}`,"ok")}
+// 1.9.133: «📂 Файл» для «📥 Вечерний отчёт» — .txt/.tsv/.csv как есть, Excel (.xlsx/.xls) — первый лист строками через Tab
+// (читатель Excel SheetJS грузится с нашего сервера только когда выбран Excel). Текст встаёт в поле и сразу идёт предпросмотр.
+let ERXP=null;
+function erXLS(){if(window.XLSX)return Promise.resolve();return ERXP=ERXP||new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="/lib/xlsx.full.min.js";sc.onload=ok;sc.onerror=()=>{ERXP=null;no(new Error("не загрузился читатель Excel — обновите страницу"))};document.head.appendChild(sc)})}
+async function erFile(f){const st=$("#erfs"),ta=$("#ert");if(!ta)return;st.textContent="Читаю «"+f.name+"»…";
+  try{let t="";
+    if(/\.(xlsx|xlsm|xls)$/i.test(f.name)){await erXLS();const wb=XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:"array",dense:true,cellFormula:false,cellHTML:false});
+      const ws=wb.Sheets[wb.SheetNames[0]];t=XLSX.utils.sheet_to_csv(ws,{FS:"\t",blankrows:false,rawNumbers:false}).split("\n").filter(l=>l.replace(/\t/g,"").trim()).join("\n")}
+    else{const b=new Uint8Array(await f.arrayBuffer());t=new TextDecoder("utf-8").decode(b);if((t.match(/\uFFFD/g)||[]).length>3)t=new TextDecoder("windows-1251").decode(b)}
+    t=t.replace(/\r/g,"").replace(/^\uFEFF/,"").trim();if(!t)throw new Error("файл пустой");
+    ta.value=(ta.value.trim()?ta.value.trim()+"\n":"")+t;st.textContent="✓ «"+f.name+"» — строк "+t.split("\n").length+". Проверьте ниже и «📥 РАЗНЕСТИ».";erPreview()}
+  catch(e){st.textContent="⚠ «"+f.name+"»: "+(e.message||e)}}

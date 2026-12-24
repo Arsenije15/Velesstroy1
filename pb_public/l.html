@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>ВЕЛЕССТРОЙ — наклейка</title>
+<!-- 1.9.133: страница наклейки на паллету (QR → ссылка). Без входа, только текст этой наклейки. -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f3f5f8;color:#111827;font-size:17px;line-height:1.4}
+header{background:#1c2430;color:#fff;padding:12px 14px;border-bottom:4px solid #f59e0b}
+header h1{margin:0;font-size:20px}header .s{color:#cbd5e1;font-size:13px;margin-top:2px}
+main{max-width:760px;margin:0 auto;padding:12px}
+.card{background:#fff;border:1px solid #d6dbe3;border-radius:14px;padding:14px;margin-bottom:12px}
+.no{font-size:28px;font-weight:800}.sup{font-size:18px;font-weight:700;margin-top:4px}.mut{color:#5b6472;font-size:14px}
+ol{margin:6px 0 0;padding-left:26px}li{padding:6px 0;border-bottom:1px solid #eef0f4}li:last-child{border-bottom:0}
+.q{font-weight:800;white-space:nowrap}.cm{background:#fef3c7;border-radius:10px;padding:10px 12px;font-size:18px}
+.err{background:#fee2e2;color:#b91c1c;border-radius:10px;padding:14px;font-weight:700}
+</style>
+</head>
+<body>
+<header><h1>🏷 Наклейка на паллету</h1><div class="s">ВЕЛЕССТРОЙ · склад</div></header>
+<main id="m"><div class="card mut">Загрузка…</div></main>
+<script>
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const k = new URLSearchParams(location.search).get("k") || "";
+fetch("/api/vs/pub/label/" + encodeURIComponent(k), { cache: "no-store" }).then(async (r) => {
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.message || "Ссылка не открывается.");
+  const L = String(j.text || "").split("\n");
+  let head = "", sup = "", place = "", com = "", items = [], other = [];
+  L.forEach((l) => {
+    if (/^УПД №/.test(l)) head = l;
+    else if (/^Поставщик:/.test(l)) sup = l.replace(/^Поставщик:\s*/, "");
+    else if (/^Место:/.test(l)) place = l.replace(/^Место:\s*/, "");
+    else if (/^Комментарий:/.test(l)) com = l.replace(/^Комментарий:\s*/, "");
+    else if (/^\d+\.\s/.test(l)) items.push(l.replace(/^\d+\.\s*/, ""));
+    else if (l && l !== "Материалы:") other.push(l);
+  });
+  document.getElementById("m").innerHTML = `<div class="card"><div class="no">${esc(head)}</div>${sup ? `<div class="sup">${esc(sup)}</div>` : ""}${place ? `<div class="mut" style="margin-top:6px">Место: <b>${esc(place)}</b></div>` : ""}</div>
+    ${com ? `<div class="card cm">💬 ${esc(com)}</div>` : ""}
+    ${items.length ? `<div class="card"><b>Материалы (${items.length})</b><ol>${items.map((x) => { const m = x.match(/^(.*) — (.+)$/); return `<li>${esc(m ? m[1] : x)}${m ? ` — <span class="q">${esc(m[2])}</span>` : ""}</li>`; }).join("")}</ol></div>` : ""}
+    ${other.length ? `<div class="card mut">${other.map(esc).join("<br>")}</div>` : ""}
+    <div class="mut" style="text-align:center">Обновлено: ${esc(String(j.updated || "").slice(0, 16))}</div>`;
+}).catch((e) => { document.getElementById("m").innerHTML = `<div class="err">${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

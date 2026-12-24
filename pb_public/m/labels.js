@@ -16,8 +16,18 @@ function lblText(c){const its=(c.items||[]).filter(x=>x.on!==false);
     ...its.map((x,i)=>(i+1)+". "+x.name+" — "+fmtQ(x.qty)+" "+(x.unit||"")),
     c.place?"Место: "+c.place:"",c.comment?"Комментарий: "+c.comment:""].filter(Boolean).join("\n")}
 const lblBytes=s=>new TextEncoder().encode(s).length;
+// 1.9.133: плотный QR (> LBL_MAX байт) → в QR ссылка /l.html?k=… (открывается у всех, кто сканирует; нужен интернет)
+const lblDense=c=>lblBytes(lblText(c))>LBL_MAX;
+const lblUrl=c=>location.origin+"/l.html?k="+c.link;
+const lblQRText=c=>lblDense(c)&&c.link?lblUrl(c):lblText(c);
+const lblCopies=c=>Math.min(99,Math.max(1,parseInt(c.copies,10)||1));
 function lblSum(c){const b=lblBytes(lblText(c)),on=(c.items||[]).filter(x=>x.on!==false).length;
-  return `В QR: позиций ${on} из ${(c.items||[]).length} · ${b} байт${b>LBL_MAX?` <b style="color:#b45309">⚠ QR плотный — оставьте материалы только с этой паллеты</b>`:""}`}
+  return `В QR: позиций ${on} из ${(c.items||[]).length} · ${b} байт${b>LBL_MAX?(c.link?` <b style="color:#1d4ed8">→ в QR ссылка${c.linkOff?" (выключена!)":""}</b>`:` <b style="color:#b45309">⚠ QR плотный — сделаю ссылку…</b>`):""}`}
+// создать / обновить ссылки для плотных наклеек (тот же token — тот же QR)
+async function lblLinks(all){let ch=0;for(const c of LBL.cells){if(!lblDense(c)||(c.link&&!all))continue;
+  try{const j=await api("POST","/api/vs/labels/link",{text:lblText(c),upd:c.upd||"",token:c.link||""});if(j.token&&j.token!==c.link){c.link=j.token;ch++}}catch(err){toast("⚠ Ссылка для наклейки не создалась: "+err.message)}}
+  LBL.cells.forEach(c=>{if(c.link)LBL.cells.filter(x=>x!==c&&lblText(x)===lblText(c)&&!x.link).forEach(x=>{x.link=c.link;ch++})});
+  if(ch)lblSave();return ch}
 function lblQR(text){qrcode.stringToBytes=qrcode.stringToBytesFuncs["UTF-8"];
   const q=qrcode(0,lblBytes(text)>600?"L":"M");q.addData(text,"Byte");q.make();
   // тихая зона 4 модуля (по стандарту QR) — иначе телефон хуже читает код на наклейке
@@ -25,21 +35,21 @@ function lblQR(text){qrcode.stringToBytes=qrcode.stringToBytesFuncs["UTF-8"];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+2*Z} ${n+2*Z}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`}
 function lblCell(c){const big=String(c.no).length>8;
   return `<div class="lbx"><div class="lbl"><div class="lbs">УПД №</div><div class="lbn${big?" lbnm":""}">${esc(c.no)}</div>${c.date?`<div class="lbs">от ${esc(c.date)}</div>`:""}<div class="lbsup">${esc(c.sup||"")}</div></div>
-   <div class="lbq">${lblQR(lblText(c))}</div>${c.comment?`<div class="lbc"><span>Комментарий</span>${esc(c.comment)}</div>`:""}</div>`}
+   <div class="lbq">${lblQR(lblQRText(c))}${lblDense(c)&&c.link?`<div class="lbql">QR → ссылка</div>`:""}</div>${c.comment?`<div class="lbc"><span>Комментарий</span>${esc(c.comment)}</div>`:""}</div>`}
 const LBL_CSS=`.lbsheet{width:210mm;height:297mm;position:relative;background:#fff;color:#000;box-sizing:border-box;page-break-after:always;break-after:page;overflow:hidden}
 .lbsheet:last-child{page-break-after:auto;break-after:auto}
 .lbx{position:absolute;width:105mm;height:74mm;box-sizing:border-box;padding:4mm;font-family:Arial,Helvetica,sans-serif}
 .lbx.lbempty{background:repeating-linear-gradient(45deg,#f3f4f6 0 6px,#fff 6px 12px)}
 .lbl{position:absolute;left:4mm;top:4mm;width:52mm}.lbs{font-size:3.4mm;color:#555}.lbn{font-size:10mm;font-weight:700;line-height:1.1;word-break:break-all}.lbnm{font-size:6.5mm}
 .lbsup{font-size:4.2mm;font-weight:700;margin-top:3mm;line-height:1.2;max-height:16mm;overflow:hidden}
-.lbq{position:absolute;right:3mm;top:3mm;width:44mm;height:44mm}.lbq svg{width:100%;height:100%}
+.lbq{position:absolute;right:3mm;top:3mm;width:44mm;height:44mm}.lbq svg{width:100%;height:100%}.lbql{font-size:2.6mm;text-align:center;margin-top:-1mm;color:#000}
 .lbc{position:absolute;left:3mm;right:3mm;bottom:3mm;height:19mm;border:0.4mm solid #000;border-radius:2mm;padding:1mm 2mm;font-size:4.6mm;font-weight:700;line-height:1.15;overflow:hidden}
 .lbc span{display:block;font-size:2.8mm;font-weight:400;color:#555}
 #lblprint{display:none}
 @media print{body.lblpr>*:not(#lblprint){display:none!important}body.lblpr #lblprint{display:block!important}html.lblpr,body.lblpr{background:#fff!important;margin:0!important;padding:0!important}.lbx.lbempty{background:none}}`;
 function lblCss(){if(!document.getElementById("lblcss")){const s=document.createElement("style");s.id="lblcss";s.textContent=LBL_CSS;document.head.appendChild(s)}}
 // листы: первый начинается с позиции «Начать с наклейки №», дальше — с 1-й
-function lblSheets(preview){const st=Math.min(8,Math.max(1,+LBL.start||1))-1;const slots=[];for(let i=0;i<st;i++)slots.push(null);LBL.cells.forEach(c=>slots.push(c));
+function lblSheets(preview){const st=Math.min(8,Math.max(1,+LBL.start||1))-1;const slots=[];for(let i=0;i<st;i++)slots.push(null);LBL.cells.forEach(c=>{for(let k=0;k<lblCopies(c);k++)slots.push(c)});   /* 1.9.133: «Сколько наклеек» */
   while(slots.length%8)slots.push(null);const out=[];
   for(let s=0;s<slots.length;s+=8)out.push(`<div class="lbsheet">${slots.slice(s,s+8).map((c,i)=>{const pos=`left:${(i%2)*105}mm;top:${Math.floor(i/2)*74}mm`;
     return c?lblCell(c).replace('class="lbx"',`class="lbx" style="${pos}"`):`<div class="lbx${preview?" lbempty":""}" style="${pos}"></div>`}).join("")}</div>`);
@@ -48,30 +58,34 @@ function lblSheets(preview){const st=Math.min(8,Math.max(1,+LBL.start||1))-1;con
 async function lblAddUpd(u){const its=updItems(u).map(x=>({name:String(x.name||""),qty:x.qty,unit:String(x.unit||""),on:true}));
   LBL.cells.push({upd:u.id,no:String(u.number||""),date:dmy(u.date),sup:String(u.supplier||""),items:its,place:"",comment:""});lblSave();
   toast("🏷 УПД № "+u.number+" — на листе наклеек ("+LBL.cells.length+")");location.hash="#/labels"}
-async function vLabels(){lblCss();const n=LBL.cells.length,st=+LBL.start||1;
+async function vLabels(){lblCss();const n=LBL.cells.reduce((a,c)=>a+lblCopies(c),0),st=+LBL.start||1;
   const used=Math.max(0,st-1),sheets=Math.ceil((used+n)/8)||0;
   $("#main").innerHTML=`<h1>🏷 Наклейки на паллеты</h1>
   <div class="card"><div class="muted">Лист A4 — 8 наклеек 105×74 мм (2 × 4). Крупно: № УПД и поставщик. В QR — всё: материалы, место, комментарий (читается любой камерой, без интернета).</div>
-   <div class="row" style="margin-top:8px;align-items:center;gap:10px"><label>Начать с наклейки №</label>
+   <div class="row" style="margin-top:8px;align-items:center;gap:10px"><label>С какого места на листе начать<br><span class="muted" style="font-size:12px">(уже сорванные — серые)</span></label>
     <div id="lbgrid" style="display:grid;grid-template-columns:repeat(2,34px);gap:3px">${[1,2,3,4,5,6,7,8].map(i=>`<button class="btn sm${i===st?" p":""}" data-st="${i}" title="${i<st?"уже использована":""}" style="padding:2px 0;${i<st?"opacity:.45;text-decoration:line-through":""}">${i}</button>`).join("")}</div>
-    <div class="muted">Наклейки до №${st} уже сорваны с листа — начнём с №${st}.<br>Наклеек: <b>${n}</b> · листов: <b>${sheets}</b></div></div>
+    <div class="muted">${st>1?`Места 1–${st-1} уже сорваны — начнём с места №${st}.`:"Лист целый — начнём с места №1."}<br>Наклеек: <b>${n}</b> · листов: <b>${sheets}</b></div></div>
    <div class="row" style="margin-top:8px"><input id="lbq" placeholder="＋ Добавить УПД: номер или поставщик" style="flex:1;min-width:200px"></div><div id="lbfound"></div></div>
-  <div id="lblist">${LBL.cells.map((c,i)=>{
-   return `<div class="card" data-i="${i}"><div class="row" style="justify-content:space-between;align-items:center"><div><b>№ ${i+st}</b> · УПД № ${esc(c.no)}${c.date?" от "+esc(c.date):""} · ${esc(c.sup)}</div>
+  <div id="lblist">${(()=>{let pos=st;return LBL.cells.map((c,i)=>{const a=pos,b=pos+lblCopies(c)-1;pos=b+1;
+   return `<div class="card" data-i="${i}"><div class="row" style="justify-content:space-between;align-items:center"><div><b>№ ${a===b?a:a+"–"+b}</b> · УПД № ${esc(c.no)}${c.date?" от "+esc(c.date):""} · ${esc(c.sup)}</div>
     <div class="row"><button class="btn sm" data-dup="${i}" title="Ещё одна наклейка (паллет 2 из 2…)">⧉ Ещё одна</button><button class="btn sm" data-up="${i}" ${i?"":"disabled"}>↑</button><button class="btn sm" data-del="${i}">✖</button></div></div>
-    <div class="row" style="margin-top:6px;gap:6px"><input data-f="comment" data-i="${i}" value="${esc(c.comment)}" placeholder="Комментарий (на наклейке и в QR)" style="flex:2;min-width:180px"><input data-f="place" data-i="${i}" value="${esc(c.place)}" placeholder="Место (в QR)" style="flex:1;min-width:120px"></div>
+    <div class="row" style="margin-top:6px;gap:6px"><input data-f="comment" data-i="${i}" value="${esc(c.comment)}" placeholder="Комментарий (на наклейке и в QR)" style="flex:2;min-width:180px"><input data-f="place" data-i="${i}" value="${esc(c.place)}" placeholder="Место (в QR)" style="flex:1;min-width:120px">
+     <label class="muted" style="display:flex;align-items:center;gap:4px;white-space:nowrap">Сколько наклеек <input data-cp="${i}" type="number" min="1" max="99" value="${lblCopies(c)}" style="width:64px"></label></div>
+    ${lblDense(c)&&c.link?`<div class="row muted" style="margin-top:4px;gap:6px;font-size:13px;align-items:center">🔗 Позиций много — в QR ссылка: откроет любой, кто сканирует (нужен интернет). <a href="${esc(lblUrl(c))}" target="_blank">открыть</a> <button class="btn sm" data-off="${i}">${c.linkOff?"Включить ссылку":"Выключить ссылку"}</button></div>`:""}
     <details style="margin-top:6px"><summary class="muted" id="lbsum${i}">${lblSum(c)}</summary>
-     ${(c.items||[]).length>3?`<div class="row" style="gap:4px;margin:4px 0"><button class="btn sm" data-all="${i}:1">☑ все</button><button class="btn sm" data-all="${i}:0">☐ ни одной</button></div>`:""}${(c.items||[]).map((x,k)=>`<label style="display:block;margin:2px 0"><input type="checkbox" data-it="${i}:${k}" ${x.on!==false?"checked":""}> ${esc(x.name)} — ${fmtQ(x.qty)} ${esc(x.unit)}</label>`).join("")||`<div class="muted">позиций нет</div>`}</details></div>`}).join("")||`<div class="card muted">Пока пусто. Добавьте УПД поиском выше или кнопкой «🏷 Наклейка» в карточке УПД.</div>`}</div>
+     ${(c.items||[]).length>3?`<div class="row" style="gap:4px;margin:4px 0"><button class="btn sm" data-all="${i}:1">☑ все</button><button class="btn sm" data-all="${i}:0">☐ ни одной</button></div>`:""}${(c.items||[]).map((x,k)=>`<label style="display:block;margin:2px 0"><input type="checkbox" data-it="${i}:${k}" ${x.on!==false?"checked":""}> ${esc(x.name)} — ${fmtQ(x.qty)} ${esc(x.unit)}</label>`).join("")||`<div class="muted">позиций нет</div>`}</details></div>`})})().join("")||`<div class="card muted">Пока пусто. Добавьте УПД поиском выше или кнопкой «🏷 Наклейка» в карточке УПД.</div>`}</div>
   <div class="row noprint" style="margin:10px 0">${n?`<button class="btn p" id="lbprint">🖨 Печать / PDF</button><button class="btn" id="lbprev">👁 Предпросмотр</button><button class="btn" id="lbclr">🗑 Очистить лист</button>`:""}</div>
   <div class="card muted" style="font-size:13px">Как печатать: бумага A4 · масштаб <b>100%</b> («Фактический размер», не «Вписать») · поля <b>нет</b> · колонтитулы выключить · лист вставлять вручную по одному. Сначала проба на обычном листе — приложить к наклейкам и посмотреть на свет. Лист с сорванными наклейками в лазерный принтер — не больше одного раза.</div>
   <div id="lbpv" style="overflow:auto"></div>`;
   const re=()=>{lblSave();vLabels()};
+  if(LBL.cells.some(c=>lblDense(c)&&!c.link))lblLinks(false).then(ch=>{if(ch&&location.hash==="#/labels")vLabels()});
   $("#lbgrid").onclick=e=>{const b=e.target.closest("[data-st]");if(!b)return;LBL.start=+b.dataset.st;re()};
   // текст сохраняется при вводе; без перерисовки — иначе при переходе в соседнее поле набранное теряется
   $("#lblist").oninput=e=>{const t=e.target;if(t.dataset.f){const i=+t.dataset.i;LBL.cells[i][t.dataset.f]=t.value;lblSave();const sm=$("#lbsum"+i);if(sm)sm.innerHTML=lblSum(LBL.cells[i])}};
-  $("#lblist").onchange=e=>{const t=e.target;if(t.dataset.f)return;if(t.dataset.it){const [i,k]=t.dataset.it.split(":").map(Number);LBL.cells[i].items[k].on=t.checked;lblSave();const sm=$("#lbsum"+i);if(sm)sm.innerHTML=lblSum(LBL.cells[i])}};   // без перерисовки — список не сворачивается
+  $("#lblist").onchange=e=>{const t=e.target;if(t.dataset.f)return;if(t.dataset.cp!=null){LBL.cells[+t.dataset.cp].copies=lblCopies({copies:t.value});re();return}if(t.dataset.it){const [i,k]=t.dataset.it.split(":").map(Number);LBL.cells[i].items[k].on=t.checked;lblSave();const sm=$("#lbsum"+i);if(sm)sm.innerHTML=lblSum(LBL.cells[i])}};   // без перерисовки — список не сворачивается
   $("#lblist").onclick=e=>{const b=e.target.closest("button");if(!b)return;
     if(b.dataset.all!=null){const [i,v]=b.dataset.all.split(":").map(Number);const c=LBL.cells[i];(c.items||[]).forEach((x,k)=>{x.on=!!v;const cb=document.querySelector(`[data-it="${i}:${k}"]`);if(cb)cb.checked=!!v});lblSave();$("#lbsum"+i).innerHTML=lblSum(c);return}
+    if(b.dataset.off!=null){const c=LBL.cells[+b.dataset.off];api("POST","/api/vs/labels/link/"+c.link+"/off",{off:!c.linkOff}).then(j=>{LBL.cells.filter(x=>x.link===c.link).forEach(x=>x.linkOff=j.off);toast(j.off?"🔗 Ссылка выключена — по QR будет «выключена»":"🔗 Ссылка снова работает");re()}).catch(err=>toast("⚠ "+err.message));return}
     if(b.dataset.del!=null){LBL.cells.splice(+b.dataset.del,1);re()}
     else if(b.dataset.dup!=null){const i=+b.dataset.dup;LBL.cells.splice(i+1,0,JSON.parse(JSON.stringify(LBL.cells[i])));re()}
     else if(b.dataset.up!=null){const i=+b.dataset.up;if(i>0){[LBL.cells[i-1],LBL.cells[i]]=[LBL.cells[i],LBL.cells[i-1]];re()}}};
@@ -84,8 +98,11 @@ async function vLabels(){lblCss();const n=LBL.cells.length,st=+LBL.start||1;
   const pr=$("#lbprint");if(pr)pr.onclick=()=>lblPrint();
   const cl=$("#lbclr");if(cl)cl.onclick=()=>{if(!confirm("Убрать все наклейки с листа?"))return;LBL.cells=[];LBL.start=1;re()};
 }
-function lblPrint(){lblCss();let d=document.getElementById("lblprint");if(!d){d=document.createElement("div");d.id="lblprint";document.body.appendChild(d)}
-  d.innerHTML=lblSheets(false);const used=(+LBL.start||1)-1+LBL.cells.length;
+async function lblPrint(){lblCss();
+  /* 1.9.133: перед печатью — тексты ссылок обновить (комментарий/место могли поменять), новые создать */
+  if(LBL.cells.some(lblDense)){await lblLinks(true)}
+  let d=document.getElementById("lblprint");if(!d){d=document.createElement("div");d.id="lblprint";document.body.appendChild(d)}
+  d.innerHTML=lblSheets(false);const used=(+LBL.start||1)-1+LBL.cells.reduce((a,c)=>a+lblCopies(c),0);
   // 1.9.128: правила печати включаются ТОЛЬКО на время печати наклеек (класс lblpr + @page A4 без полей).
   // В 1.9.125 они оставались после захода в «Наклейки» — и печать заявок/актов выходила пустой.
   let pg=document.getElementById("lblpage");if(!pg){pg=document.createElement("style");pg.id="lblpage";document.head.appendChild(pg)}pg.textContent="@media print{@page{size:A4;margin:0}}";

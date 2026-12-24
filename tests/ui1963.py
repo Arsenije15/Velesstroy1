@@ -13,7 +13,14 @@ def api(m, p, b=None, tok=None):
 q = urllib.parse.quote; S = str(int(time.time()))[-5:]
 SU = api("POST", "/api/collections/_superusers/auth-with-password", {"identity": "root@t.local", "password": "Passw0rd1234"})["token"]
 def get(col, flt): return api("GET", f"/api/collections/{col}/records?perPage=500&filter=" + q(flt), None, SU).get("items", [])
-UP = "/mnt/user-data/uploads/"; F_KAB = glob.glob(UP + "4635c867-*.pdf")[0]; F_PEN = glob.glob(UP + "e82788bc-*.pdf")[0]; F_C9 = glob.glob(UP + "c9f4c18b-*.pdf")[0]
+# 1.9.133: фикстуры в pbtest (uploads из старых чатов терялись): zay_7137.pdf — настоящая заявка; zay_pen.pdf и zay_c9.pdf
+# делаются из неё (tests/make_zay_pdf.py): Пенетрон PID 14-04252 без поставщика/УПД; PID 51-04992 (нет в оперативке)
+F_KAB = H + "zay_7137.pdf"; F_PEN = H + "zay_pen.pdf"; F_C9 = H + "zay_c9.pdf"
+_MK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "make_zay_pdf.py")
+if not os.path.exists(_MK): _MK = os.path.join(os.environ.get("R", "/home/claude/vs_snap"), "tests", "make_zay_pdf.py")
+import subprocess
+if not os.path.exists(F_PEN): subprocess.run(["python3", _MK, F_KAB, F_PEN, "14-04252|Пенетрон|Пенетрон, мешок 25 кг|ВС.24.П0-АР-01|кг|50,000|||"], check=True)
+if not os.path.exists(F_C9): subprocess.run(["python3", _MK, F_KAB, F_C9, "51-04992|Лоток 200х50|Лоток проволочный 200х50|ВС.24.П0-Э1.2-РД-ЭС2|м|30,000|||"], check=True)
 import base64; KL = json.loads(base64.urlsafe_b64decode(T["kl"].split(".")[1] + "==="))["id"]
 # оперативка: PID 51-00421 — всего 250 м; PID 14-04252 — два УПД
 for x in get("oper_rows", "pid='51-00421' || pid='14-04252' || pid='51-00427'"): api("DELETE", f"/api/collections/oper_rows/records/{x['id']}", None, SU)
