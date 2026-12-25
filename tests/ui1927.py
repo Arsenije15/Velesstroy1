@@ -38,7 +38,7 @@ with sync_playwright() as p:
     pg.goto(B + "/"); pg.fill("#li", "kl"); pg.fill("#lp", "Passw0rd1234"); pg.click("#lb"); pg.wait_for_timeout(2500)
     ok("Приложение: после входа сразу «Заявки»", "#/requests" in pg.url, pg.url)
     nav = pg.locator("nav.bottom a").all_inner_texts()
-    ok("Приложение: в меню только Заявки, Быстро (1.9.80: погрузка с телефона), Поиск, Невыданное, Реестр", [n.split("\n")[-1] for n in nav] == ["Заявки", "Быстро", "Поиск", "Невыданное", "Реестр"], nav)
+    ok("Приложение: в меню только Заявки, Мой день (1.9.134), Быстро (1.9.80: погрузка с телефона), Поиск, Невыданное, Реестр", [n.split("\n")[-1] for n in nav] == ["Заявки", "Мой день", "Быстро", "Поиск", "Невыданное", "Реестр"], nav)
     for h in ("#/skk", "#/home", "#/resources/crane", "#/walk", "#/ureg"):
         pg.goto(B + "/" + h); pg.wait_for_timeout(900)
         if "#/requests" not in pg.url: break
