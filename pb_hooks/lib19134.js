@@ -9,8 +9,9 @@ function items(rec) { try { const v = JSON.parse(rec.getString("items") || "[]")
 function status(id) {
   let r; try { r = $app.findRecordById("requests", id); } catch (_) { return null; }
   const its = F("request_items", "request = {:r}", "created", 500, { r: id });
-  let m = 0, full = 0, part = 0;
-  its.forEach((it) => { const o = it.getFloat("qty_ordered"), d = it.getFloat("qty_issued"); if (o <= 0 && d <= 0) return; m++; if (o > 0 ? d + 1e-9 >= o : d > 0) full++; else if (d > 0) part++; });
+  let m = 0, full = 0, part = 0; const mat = [];
+  its.forEach((it) => { const o = it.getFloat("qty_ordered"), d = it.getFloat("qty_issued"); if (o <= 0 && d <= 0) return; m++; if (o > 0 ? d + 1e-9 >= o : d > 0) full++; else if (d > 0) part++;
+    mat.push({ m: it.getString("material"), q: o, u: it.getString("unit"), d: d }); });   // 1.9.135: материал и количество — мелко под № заявки
   const foreign = !!r.getString("keeper"), closed = r.getString("status") === "closed";
   const pass = F("passes", "request = {:r} || request_no = {:n} || request_nos ~ {:n}", "-created", 1, { r: id, n: r.getString("number") }).length > 0;
   const photo = F("request_files", "request = {:r} && (kind = 'shipment' || kind = 'item' || kind = 'general')", "", 1, { r: id }).length > 0;
@@ -20,7 +21,7 @@ function status(id) {
   let label;
   if (foreign) label = closed ? "закрыта" : all ? "выдано полностью" : full + part ? "выдано " + full + " из " + m : "не выдано";
   else label = (all || closed ? "выдано полностью" : full + part ? "выдано " + full + " из " + m : "не выдано") + (pass ? " · пропуск" : " · нет пропуска") + (photo ? " · фото" : "");
-  return { id, no: r.getString("number"), recipient: r.getString("recipient"), keeper: r.getString("keeper"), foreign, n: m, full, part, pass, photo, closed, done, label };
+  return { id, no: r.getString("number"), recipient: r.getString("recipient"), keeper: r.getString("keeper"), foreign, n: m, full, part, pass, photo, closed, done, label, mat };
 }
 
 // запись на сегодня; если её нет — создаём и переносим незавершённые с прошлого раза

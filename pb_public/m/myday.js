@@ -9,6 +9,10 @@ async function mdLoad(){MD=await api("GET","/api/vs/myday");return MD}
 async function mdMark(id){const b=document.getElementById("rqmd");if(!b)return;try{const d=MD&&MD.day===mdToday()?MD:await mdLoad();const on=d.items.some(x=>x.id===id);b.textContent=on?"✓ В моём дне":"＋ В мой день";b.classList.toggle("acc",on);b.dataset.on=on?"1":""}catch(_){}}
 async function mdToggle(id){const b=document.getElementById("rqmd");const r=await api("POST","/api/vs/myday/toggle",{id});MD=null;
   toast(r.on?"📌 Добавлено в «Мой день» ("+r.count+")":"Убрано из «Мой день»");if(b){b.textContent=r.on?"✓ В моём дне":"＋ В мой день";b.classList.toggle("acc",r.on);b.dataset.on=r.on?"1":""}return r}
+// 1.9.135: материалы заявки мелко под номером: «Труба 57 — 10 шт» (выдано частично — «4 из 10»)
+const mdQ=v=>String(Math.round((+v||0)*1000)/1000).replace(".",",");
+function mdMat(x){const L=x.mat||[];if(!L.length)return"";const sh=L.slice(0,6);
+  return `<div class="mdmat" style="font-size:12px;line-height:1.35;opacity:.8;margin-top:3px;max-width:340px">${sh.map(i=>`${esc(i.m)} — ${i.d>0&&i.d+1e-9<i.q?mdQ(i.d)+" из ":""}${mdQ(i.q)} ${esc(i.u||"")}`).join("<br>")}${L.length>6?`<br>… ещё ${L.length-6}`:""}</div>`}
 const mdToday=()=>new Date(Date.now()+3*3600000).toISOString().slice(0,10);
 function mdText(d){const L=d.items;return "📌 Мой день "+dmy(d.day)+": заявок "+L.length+", готово "+d.done+", в работе "+d.open+".\n"+
   L.map(x=>"№ "+x.no+(x.foreign?" (чужая"+(x.keeper?", "+x.keeper:"")+")":"")+(x.recipient?" — "+x.recipient:"")+": "+x.label+(x.done?" ✅":" ⏳")+(x.carried?" (со вчера)":"")).join("\n")}
@@ -21,7 +25,7 @@ async function vMyDay(){
     <div class="card" style="flex:1;min-width:140px;margin:0;background:#dcfce7;border-color:#86efac"><b style="font-size:20px">✅ ${d.done}</b><div class="muted">Готово</div></div>
     <div class="card" style="flex:1;min-width:140px;margin:0;background:#fef3c7;border-color:#fcd34d"><b style="font-size:20px">⏳ ${d.open}</b><div class="muted">В работе</div></div></div>
   ${L.length?`<div class="card" style="padding:0;overflow:auto"><table class="tbl" id="mdt"><thead><tr><th>№</th><th>Кому</th><th>Где я</th><th></th></tr></thead><tbody>
-    ${L.map(x=>`<tr data-id="${esc(x.id)}" style="background:${x.done?"#f0fdf4":"#fffbeb"}"><td><a href="#/request/${esc(x.id)}"><b>${esc(x.no)}</b></a>${x.foreign?" 🤝":""}${x.carried?`<div class="muted" style="font-size:12px">со вчера</div>`:""}</td>
+    ${L.map(x=>`<tr data-id="${esc(x.id)}" style="background:${x.done?"#f0fdf4":"#fffbeb"}"><td><a href="#/request/${esc(x.id)}"><b>${esc(x.no)}</b></a>${x.foreign?" 🤝":""}${x.carried?`<div class="muted" style="font-size:12px">со вчера</div>`:""}${mdMat(x)}</td>
       <td>${esc(x.foreign?(x.keeper?"чужая · "+x.keeper:"чужая"):x.recipient||"")}${x.foreign&&x.recipient?`<div class="muted" style="font-size:12px">${esc(x.recipient)}</div>`:""}</td>
       <td style="color:${x.done?"#15803d":"#b45309"}">${x.done?"✅":"⏳"} ${esc(x.label)}</td><td><button class="btn sm" data-rm="${esc(x.id)}" title="Убрать из «Мой день»">✕</button></td></tr>`).join("")}</tbody></table></div>`
   :`<div class="card muted">Пока пусто. Открой заявку и нажми «＋ В мой день» — она встанет сюда, а «где ты» по ней программа покажет сама.</div>`}
