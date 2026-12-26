@@ -21,7 +21,7 @@ function status(id) {
   let label;
   if (foreign) label = closed ? "закрыта" : all ? "выдано полностью" : full + part ? "выдано " + full + " из " + m : "не выдано";
   else label = (all || closed ? "выдано полностью" : full + part ? "выдано " + full + " из " + m : "не выдано") + (pass ? " · пропуск" : " · нет пропуска") + (photo ? " · фото" : "");
-  return { id, no: r.getString("number"), recipient: r.getString("recipient"), keeper: r.getString("keeper"), foreign, n: m, full, part, pass, photo, closed, done, label, mat };
+  return { id, no: r.getString("number"), recipient: r.getString("recipient"), keeper: r.getString("keeper"), foreign, n: m, full, part, pass, photo, closed, done, label, mat, lab: foreign || done ? null : require(`${__hooks}/lib19136.js`).counts(id, its) };
 }
 
 // запись на сегодня; если её нет — создаём и переносим незавершённые с прошлого раза

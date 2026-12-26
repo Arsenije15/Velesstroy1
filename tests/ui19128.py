@@ -104,7 +104,7 @@ with sync_playwright() as p:
     br.close()
 R = os.environ.get("R", "/home/claude/vs_snap")
 mods = sorted(f[:-3] for f in os.listdir(R + "/pb_public/m") if f.endswith(".js"))
-ok("29 delova u pb_public/m (+ fgx, 1.9.134: + myday)", len(mods) == 29 and "fgx" in mods and "myday" in mods, mods)
+ok("30 delova u pb_public/m (+ fgx, 1.9.134: + myday, 1.9.136: + etk)", len(mods) == 30 and "fgx" in mods and "myday" in mods, mods)
 ok("index.html manji od 1,2 MB", os.path.getsize(R + "/pb_public/index.html") < 1200000)
 ok("Priručnik: «PID, поставщик, УПД»", "PID, поставщик, УПД и «⬇ Все заявки» (1.9.128)" in open(R + "/pb_hooks/ai_guide.md", encoding="utf-8").read())
 print("\nИТОГ 1.9.128: %d из %d" % (sum(1 for _, c in RES if c), len(RES)))
