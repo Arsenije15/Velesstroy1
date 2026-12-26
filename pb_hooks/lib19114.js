@@ -42,7 +42,7 @@ function status(app, L, b) {
 }
 // Дозаполнить созданную приёмку: место, принял, страницы PDF, чек-лист, завершить
 function fill(app, auth, L, b) {
-  const r = app.findRecordById("receipts", L.str(b.receipt)), warn = [];
+  const r = app.findRecordById("receipts", L.str(b.receipt)), warn = [], SRC = L.str(b.src).slice(0, 60) || "📥 УПД за день";   // 1.9.137: src — «📂 Приёмка из папки»
   const place = L.str(b.place).slice(0, 200), acc = L.str(b.accepted).slice(0, 200), note = L.str(b.note).slice(0, 500);
   const add = [place ? "Место: " + place : "", acc ? "Принял: " + acc : "", note].filter(Boolean).join(" · ");
   if (add && r.getString("notes").indexOf(add) < 0) r.set("notes", (r.getString("notes") ? r.getString("notes") + "\n" : "") + add);
@@ -69,16 +69,16 @@ function fill(app, auth, L, b) {
     const items = app.findRecordsByFilter("checklist_items", "receipt = {:r}", "sort", 0, 0, { r: r.id });
     const open = items.filter((i) => i.getBool("required") && !i.getBool("done"));
     if (open.length && b.autocheck) {
-      open.forEach((i) => { i.set("done", true); i.set("done_at", L.fmt(new Date())); if (L.authId(auth)) i.set("done_by", auth.id); i.set("comment", "отмечено при «📥 УПД за день»"); app.save(i); });
-      L.log(app, auth, "check_done", "receipts", r.id, "📥 УПД за день: чек-лист отмечен (" + open.length + " п.) — УПД № " + r.getString("upd_number"), {});
+      open.forEach((i) => { i.set("done", true); i.set("done_at", L.fmt(new Date())); if (L.authId(auth)) i.set("done_by", auth.id); i.set("comment", "отмечено при «" + SRC + "»"); app.save(i); });
+      L.log(app, auth, "check_done", "receipts", r.id, SRC + ": чек-лист отмечен (" + open.length + " п.) — УПД № " + r.getString("upd_number"), {});
     } else if (open.length) warn.push("не отмечен чек-лист: " + open.map((i) => "«" + i.getString("title") + "»").join(", "));
     if ((!open.length || b.autocheck) && items.length) {
       r.set("status", r.getBool("nc_flag") ? "completed_remarks" : "completed"); r.set("finished_at", L.fmt(new Date())); if (L.authId(auth)) r.set("storekeeper", auth.id); app.save(r);
-      L.log(app, auth, "receipt_complete", "receipts", r.id, "Приёмка завершена (📥 УПД за день): УПД № " + r.getString("upd_number"), {});
+      L.log(app, auth, "receipt_complete", "receipts", r.id, "Приёмка завершена (" + SRC + "): УПД № " + r.getString("upd_number"), {});
       st = r.getString("status");
     } else if (!items.length) warn.push("чек-лист пуст — приёмка осталась «в работе»");
   } else if (b.complete && st !== "in_progress") warn.push("статус «" + st + "» — завершить нельзя, откройте приёмку");
-  L.log(app, auth, "updday", "receipts", r.id, "📥 УПД за день: УПД № " + r.getString("upd_number") + (add ? " · " + add : "") + (att ? " · PDF " + att : ""), { warn: warn });
+  L.log(app, auth, "updday", "receipts", r.id, SRC + ": УПД № " + r.getString("upd_number") + (add ? " · " + add : "") + (att ? " · PDF " + att : ""), { warn: warn });
   return { status: st, att: att, warn: warn };
 }
 module.exports = { pagesOf, srcSave, status, fill };

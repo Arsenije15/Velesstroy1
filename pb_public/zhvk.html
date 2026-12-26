@@ -228,6 +228,8 @@ async function readUpdXlsx(book) {
     if (!doc.specNo) { const m = SPEC_RE.exec(txt); if (m) { doc.specNo = m[1]; doc.specDate = toDate(m[2]); } }
     const lab = {}; V.forEach(([k, v]) => { lab[v.toLowerCase()] = k; });
     if (lab["1а"] != null && lab["3"] != null && (lab["а"] != null || lab["1"] != null)) { map = { no: lab["1"], name: lab["1а"], unit: lab["2а"], qty: lab["3"] }; continue; }
+    /* 1.9.137: выгрузка из 1С — «1а», «1б», «2а» лежат в ячейках просто числами: «А · 1 · 1 · 1 · 2 · 2 · 3» */
+    if (lab["1а"] == null && lab["а"] != null) { const m = /^а 1 1 (1 )?2 2 3( |$)/.exec(V.map((x) => x[1].toLowerCase()).join(" ")); if (m) { const k = m[1] ? 1 : 0; map = { no: V[1][0], name: V[2][0], unit: V[4 + k][0], qty: V[5 + k][0] }; continue; } }
     if (!map) continue;
     if (/всего\s*к\s*оплате/i.test(txt)) { map = null; continue; }
     if (/^итого/i.test(txt.trim()) || /код товара|наименование товара/i.test(txt)) continue;

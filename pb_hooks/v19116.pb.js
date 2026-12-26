@@ -4,7 +4,8 @@ routerAdd("POST", "/api/vs/zhvk/pdf", (e) => {
   const L = require(`${__hooks}/lib.js`);
   const a = e.auth; if (!a || (a.getBool && !a.getBool("active"))) throw new ForbiddenError("Войдите в программу.");
   const fs = e.findUploadedFiles("file"); if (!fs || !fs.length) throw new BadRequestError("Нет файла.");
-  if (!/\.pdf$/i.test(String(fs[0].originalName || fs[0].name || ""))) throw new BadRequestError("Нужен PDF.");
+  const nm = String(fs[0].originalName || fs[0].name || ""), img = /\.(jpe?g|png)$/i.test(nm) && String((e.requestInfo().body || {}).kind || "") !== "spec";   // 1.9.137: фото УПД из группы
+  if (!/\.pdf$/i.test(nm) && !img) throw new BadRequestError("Нужен PDF.");
   const rec = new Record($app.findCollectionByNameOrId("request_ocr"));
   rec.set("uploaded_by", a.id); rec.set("file", fs[0]); $app.save(rec);
   const path = $app.dataDir() + "/storage/" + rec.collection().id + "/" + rec.id + "/" + rec.getString("file");
