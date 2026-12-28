@@ -306,9 +306,38 @@ def header_fields(text):
         h["tmc_kind"] = "непроектные" if k.startswith("непро") else "проектные" if k.startswith("про") else k
     return h
 
-def page_rows(img, first, prev=None):
+def pdf_table(path, page, img):
+    """1.9.139 (7636): на следующем листе одна-две строки таблицы без шапки — по линиям картинки таблица не видна; берём линии самого PDF."""
+    try:
+        import pdfplumber
+        with pdfplumber.open(path) as d:
+            p = d.pages[page - 1]; kx, ky = img.shape[1] / float(p.width), img.shape[0] / float(p.height)
+            for t in p.find_tables():
+                R = t.extract()
+                if not R or not re.fullmatch(r"\d{1,3}", (R[0][0] or "").strip()): continue
+                xs = sorted({round(v * kx) for r in t.rows for c in r.cells if c for v in (c[0], c[2])})
+                ys = sorted({round(v * ky) for r in t.rows for c in r.cells if c for v in (c[1], c[3])})
+                X = [v for i, v in enumerate(xs) if not i or v - xs[i - 1] > 8]; Y = [v for i, v in enumerate(ys) if not i or v - ys[i - 1] > 8]
+                Z = np.zeros(img.shape[:2], np.uint8)
+                if len(X) > 4 and len(Y) > 1: return {"xs": X, "ys": Y, "top": Y[0], "bot": Y[-1], "hor": Z, "ver": Z}
+    except Exception: pass
+    return None
+
+def last_no(path):
+    """последний № п/п таблицы по тексту PDF: 1, 2, 3 … подряд (для предупреждения о непрочитанных позициях)"""
+    try: t = subprocess.run(["pdftotext", "-layout", path, "-"], capture_output=True, timeout=60).stdout.decode("utf-8", "ignore")
+    except Exception: return 0
+    if len(re.findall(r"заявка на выдачу", t, re.I)) > 1: return 0   # несколько заявок в одном PDF — нумерация у каждой своя
+    k = 0
+    for l in t.replace("\f", "\n").split("\n"):
+        if re.match(r"^\s*1\s+2\s+3\s+4\s+5\b", l): continue
+        m = re.match(r"^\s{0,12}(\d{1,3})\s{2,}\S", l)
+        if m and int(m.group(1)) == k + 1: k += 1
+    return k
+
+def page_rows(img, first, prev=None, tb=None):
     g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
-    tb = find_table(g, WORDS is not None)
+    tb = tb or find_table(g, WORDS is not None)
     if not tb: return None, [], {}
     hor, ver = tb["hor"], tb["ver"]
     lines = cv2.dilate(cv2.bitwise_or(hor, ver), np.ones((5, 5), np.uint8))
@@ -371,6 +400,8 @@ def page_rows(img, first, prev=None):
         qraw = cell("qty")
         if WORDS is None and num(qraw) is None: qraw = cell("qty", 7) or cell("qty", 8, ["-c", "tessedit_char_whitelist=0123456789,. "])
         it["qty_raw"] = qraw; it["qty"] = num(qraw)
+        ms = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*/\s*\d+(?:[.,]\d+)?\s*", qraw or "")   # 1.9.139: «шт/кг 300/0,603» → 300 шт (склеивалось в 3000,603)
+        if ms: it["qty"] = num(ms.group(1)); it["unit"] = (it["unit"] or "").split("/")[0]
         # 1.9.84: в ячейке два числа («54 51,6»): первое — заявлено, второе вписал ОМТС → в примечание, не «5451,6»
         tq = (qraw or "").replace("\u00a0", " ").split()
         if len(tq) == 2 and all(re.fullmatch(r"\d+(?:[.,]\d+)?", x) for x in tq) and not (re.fullmatch(r"\d{1,3}", tq[0]) and re.fullmatch(r"\d{3}(?:[.,]\d+)?", tq[1])):
@@ -391,6 +422,12 @@ def page_rows(img, first, prev=None):
             def sc(sp, d): return -1 if sp is None else (0 if re.search(r"\d{4,}", sp) else 2) + (1 if len((d or "").split(" от ")[0]) >= 2 else 0)
             if sc(sp3, d3) > sc(sp2, d2): sp2, d2 = sp3, d3
             if sp2 is not None: it["supplier"], doc = sp2, d2
+            # 1.9.139: несколько УПД в одной ячейке, № и дата — в своих колонках: «774 от 14.04.2026; 911 от 28.04.2026»
+            if all(k in col for k in ("supplier", "docno", "docdate")):
+                cw = lambda k: words_in(a + 5, b - 5, xs[col[k]] - 3, xs[min(col[k] + 1, len(xs) - 1)] - 3, True)
+                N_, D_, S_ = cw("docno").split(), re.findall(r"\d{2}\.\d{2}\.\d{4}", cw("docdate")), cw("supplier")
+                if len(N_) > 1 and len(N_) == len(D_) and all(re.search(r"\d", x) for x in N_) and re.search(r"[A-Za-zА-Яа-я]{3}", S_):
+                    it["supplier"], doc = S_, "; ".join("%s от %s" % z_ for z_ in zip(N_, D_))
         it["supplier"] = re.sub(r"[^A-Za-zА-Яа-яЁё0-9\"«» ]+$", "", it["supplier"]).strip()
         if WORDS is not None:   # перенос слов в ячейке Excel: «Энергонефтегаз- комплекс», «Нефтехимавтоматик а ООО»
             it["supplier"] = re.sub(r"(\w)-\s+(\w)", r"\1-\2", it["supplier"])
@@ -519,6 +556,9 @@ def main(path):
                 WORDS = pdf_words(path, i + 1, img.shape[1], img.shape[0])
                 if len(WORDS) > 20:
                     h, its, d = page_rows(img, not header, prev)
+                    if prev and not its:
+                        tb2 = pdf_table(path, i + 1, img)
+                        if tb2: h, its, d = page_rows(img, False, prev, tb2)
                     if d.get("cols") and (its or (i + 1) not in scans):
                         if not d.get("cont"): prev = {"n": d["n"], "ratios": d["ratios"]}
                         for it in its: it["page"] = i + 1; it["src"] = "text"
@@ -559,6 +599,9 @@ def main(path):
         res = {"header": header, "items": items, "pages": len(pages), "ms": int((time.time() - t0) * 1000), "debug": dbg}
         if CROPS[0]: res["docs"] = docs
         if BLURRY[0]: res["warning"] = BLUR_WARN
+        if textpdf and items and not CROPS[0]:
+            k = last_no(path)
+            if k > len(items): res["warning"] = "В заявке позиций: %d, а прочитано: %d — сверьте с бумагой, чего не хватает." % (k, len(items))
         out(res)
     except Exception as e:
         out({"error": "Не удалось прочитать файл: " + str(e)[:200]})

@@ -22,7 +22,10 @@ def zno(p):
     W = p.extract_words(extra_attrs=["size"])
     if not W: return None
     hs = sorted(w["bottom"] - w["top"] for w in W); med = hs[len(hs) // 2]
-    c4 = [w for w in W if re.fullmatch(r"\d{4}", w["text"]) and not YEAR(w["text"])]
+    # 1.9.139 (7636): лист начинается с продолжения таблицы (без шапки) — «5000» в колонке «Количество» не номер заявки
+    try: box = [t.bbox for t in p.find_tables() if re.fullmatch(r"\d{1,3}", cl((t.extract() or [[""]])[0][0]))]
+    except Exception: box = []
+    c4 = [w for w in W if re.fullmatch(r"\d{4}", w["text"]) and not YEAR(w["text"]) and not any(b[0] <= w["x0"] <= b[2] and b[1] <= (w["top"] + w["bottom"]) / 2 <= b[3] for b in box)]
     c = [w for w in c4 if w["top"] < 70] or [w for w in c4 if w["bottom"] - w["top"] >= 1.5 * med]
     return max(c, key=lambda w: w["bottom"] - w["top"])["text"] if c else None
 
@@ -92,6 +95,7 @@ def main(path):
             names, u, q, _ = mp
             for r in body:
                 r = [cl(c) for c in r]
+                if r and re.fullmatch(r"\d{1,3}", r[0]) and int(r[0]) == cur.get("last", 0) + 1 and any(re.search(r"[А-Яа-яA-Za-z]{3}", c) for c in r[1:]): cur["last"] = int(r[0])
                 if q >= len(r): continue
                 unit = r[u] if u is not None and u < len(r) else ""
                 qq = r[q]
@@ -115,6 +119,8 @@ def main(path):
         key = json.dumps(z["rows"], ensure_ascii=False)
         if z["rows"] and key in seen: z["notes"].append("Состав совпадает с заявкой № " + seen[key] + " — проверьте, не копия ли.")
         else: seen.setdefault(key, z["no"])
+        k = z.pop("last", 0)
+        if z["rows"] and k > len(z["rows"]): z["notes"].append("В таблице последний № " + str(k) + ", а позиций прочитано " + str(len(z["rows"])) + " — сверьте.")
         if not z["rows"]: z["notes"].append("Позиции не прочитаны (стр. " + str(z["page"]) + ").")
     Z = [z for z in Z if z["rows"] or not any(z["no"] == gg["no"] for gg in groups)]   # пустые — пойдут через распознавание
     out({"zayavki": Z, "scans": scans, "groups": groups, "pages": len(pdf.pages)})

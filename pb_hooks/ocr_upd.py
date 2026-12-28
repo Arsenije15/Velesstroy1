@@ -248,6 +248,17 @@ def clean_org(v):
         return mm.group(0) if re.search(r"[A-Za-z]", t) else '"' + t + '"'
     return re.sub(r'"([^"]{3,80})"', cyr, v)
 
+def spec_field(t):
+    # 1.9.73: «Основание передачи: … Спецификация №3 от 04.05.2026»
+    m = re.search(r"Спец(?:ификаци[яи]|\.)?\s*[№NМ]?[°o]?\s*([\w\-/]{1,20})\s*о[тг]\s*(\d{1,2})[./](\d{1,2})[./](\d{2,4})", t or "", re.I)
+    if not m or not re.search(r"\d", m.group(1)): return ""
+    y = m.group(4); y = ("20" + y) if len(y) == 2 else y[:4]
+    return "№%s от %02d.%02d.%s" % (m.group(1), int(m.group(2)), int(m.group(3)), y)
+
+def seller_field(t):
+    m = re.search(r"(?:Пр|Р)?[оo]?дав?[еeао]ц:?\s*(.{3,160}?)\s*(?:\(2\)|\[2\]|0?2\}|Адрес|Покупател)", t or "", re.I)
+    return clean_org(m.group(1)) if m else ""
+
 def header_fields(t):
     t = re.sub(r"[ \t]+", " ", t)
     h, votes = {}, {}
@@ -283,15 +294,31 @@ def header_fields(t):
             mo = month_of(m.group(2)); d = int(m.group(1)); y = int(m.group(3))
             if mo and 1 <= d <= 31 and 2015 <= y <= 2040: k = "%04d-%02d-%02d" % (y, mo, d); dv[k] = dv.get(k, 0) + 1
         if dv: h["date"] = max(dv.items(), key=lambda kv: kv[1])[0]; h["date_unsure"] = True
-    # 1.9.73: «Основание передачи: … Спецификация №3 от 04.05.2026» — по ней ищем в оперативке, если № УПД не прочитан
-    m = re.search(r"Спец(?:ификаци[яи]|\.)?\s*№\s*([\w\-/]{1,20})\s*о[тг]\s*(\d{1,2})[./](\d{1,2})[./](\d{2,4})", t, re.I)
-    if m:
-        y = m.group(4); y = ("20" + y) if len(y) == 2 else y
-        h["spec"] = "№%s от %02d.%02d.%s" % (m.group(1), int(m.group(2)), int(m.group(3)), y)
-    m = re.search(r"(?:Пр|Р)?[оo]?дав?[еeао]ц:?\s*(.{3,160}?)\s*(?:\(2\)|\[2\]|0?2\}|Адрес|Покупател)", t, re.I)
-    if m: h["seller"] = clean_org(m.group(1))
+    # 1.9.73: по спецификации ищем в оперативке, если № УПД не прочитан
+    if spec_field(t): h["spec"] = spec_field(t)
+    if seller_field(t): h["seller"] = seller_field(t)
     h["buyer_ok"] = bool(re.search(r"велесстр", lc(t)))
     return h
+
+def more_header(path, is_pdf, h, keep, t0, dbg):
+    """1.9.139: № спецификации — под таблицей последнего листа (скан) или на любом листе (PDF с текстом); продавец — шапка первого листа ещё раз, другим размером."""
+    if is_pdf:
+        t = subprocess.run(["pdftotext", "-layout", path, "-"], capture_output=True, timeout=60).stdout.decode("utf-8", "ignore"); t = re.sub(r"[ \t]+", " ", t)
+        if not h.get("spec") and spec_field(t): h["spec"] = spec_field(t)
+        if not h.get("seller") and seller_field(t): h["seller"] = seller_field(t)
+    def small(g, w=2400):
+        k = w / g.shape[1]; return cv2.resize(g, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else g
+    if not h.get("spec"):
+        for pi, g, bot, top in reversed(keep):
+            if time.time() - t0 > 200: break
+            z = g[max(0, bot - 5):] if bot and bot < g.shape[0] * 0.93 else None
+            if z is None or z.shape[0] < 60: continue
+            s = next((x for x in (spec_field(re.sub(r"\s+", " ", tess(im, 6))) for im in (small(z), z)) if x), "")
+            if s: h["spec"] = s; dbg.append({"spec_page": pi}); break
+    if not h.get("seller") and keep and time.time() - t0 < 220:
+        g, top = keep[0][1], keep[0][3]
+        s = seller_field(re.sub(r"[ \t]+", " ", tess(small(g[:top] if top > g.shape[0] * 0.12 else g), 6)))
+        if s: h["seller"] = s
 
 # ---------- таблица ----------
 def masks(g):
@@ -568,7 +595,7 @@ def main(path):
             pages = [(i, None) for i in range(1, n + 1)]
         else:
             pages = [(1, path)]
-        text_all, items, dbg, rot_prev, tpl, tot = "", [], [], None, None, None
+        text_all, items, dbg, rot_prev, tpl, tot = "", [], [], None, None, None; KEEP = []
         for pi, p in pages:
             progress(pi, len(pages))
             if is_pdf:
@@ -641,6 +668,8 @@ def main(path):
                 full = tess(g[:top], 6, ["-c", "preserve_interword_spaces=1"])
                 if gh is not None: full = tess(gh[:top], 6, ["-c", "preserve_interword_spaces=1"]) + "\n" + full   # фото: шапку читаем и серой (она первая — при равных голосах точнее)
                 text_all += "\n" + full
+            KEEP.append((pi, g, tb["bot"] if tb else 0, tb["top"] if tb else g.shape[0]))
+            if len(KEEP) > 2: KEEP.pop(1)   # память: первый и последний лист
             tr = table_rows(g, tb, tpl)
             if im2 is None and PDFW is None and not (tr and tr.get("items")):   # ровный лист, строк нет — пробуем чёрно-белое
                 try:
@@ -656,6 +685,10 @@ def main(path):
             except Exception: pass
             if time.time() - t0 > 250: dbg.append({"stopped": "time"}); break
         h = header_fields(text_all)
+        # 1.9.139 (ТехноСонус 9010): «Основание передачи» стоит ПОД таблицей на последнем листе, а читалась только шапка первого — дочитываем, если не нашлось
+        if not h.get("spec") or not h.get("seller"):
+            try: more_header(path, is_pdf, h, KEEP, t0, dbg)
+            except Exception as ex: dbg.append({"more_err": str(ex)[:100]})
         for k, it in enumerate(items):   # № не прочитан, а соседи идут подряд — восстанавливаем
             if it.get("no") is None and 0 < k < len(items) - 1:
                 a_, b_ = items[k - 1].get("no"), items[k + 1].get("no")

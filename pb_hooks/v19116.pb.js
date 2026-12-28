@@ -26,6 +26,8 @@ routerAdd("POST", "/api/vs/zhvk/pdf", (e) => {
     delete res.debug; (res.items || []).forEach((x) => { delete x.crop; });
     // 1.9.130: в зону «УПД» положили спецификацию (нет № УПД и позиций, есть «Спецификация №») — читаем как спецификацию
     if (!(res.items || []).length && !(res.header && res.header.number) && res.spec) { try { res.spec_doc = require(`${__hooks}/lib19130.js`).spec(path); } catch (_) {} }
+    // 1.9.139: скан — № спецификации прочитан распознаванием («Основание передачи» под таблицей)
+    const hs = !res.spec && /^№(\S+) от (\d{2})\.(\d{2})\.(\d{4})$/.exec((res.header && res.header.spec) || ""); if (hs) res.spec = { no: hs[1], date: hs[4] + "-" + hs[3] + "-" + hs[2] };
   } finally { try { $app.delete(rec); } catch (_) {} }
   L.log($app, a, "zhvk_pdf", "", "", "🧾 УПД → ЖВК: прочитан PDF УПД № " + ((res.header && res.header.number) || "?") + ", позиций " + ((res.items || []).length), {});
   return e.json(200, res);

@@ -193,6 +193,13 @@ async function eachRow(book, sheet, onRow, say) {
     await new Promise((r) => setTimeout(r, 0));
   }
 }
+// 1.9.139: объединённые по вертикали ячейки листа → {"строка:колонка": верхняя строка}. Значение хранится только в верхней
+function mergesOf(book, sheet) {
+  const M = {}; let d; try { d = fflate.unzipSync(book.buf, { filter: (f) => f.name === sheet.path })[sheet.path]; } catch (_) {} if (!d) return M;
+  const t = new TextDecoder("utf-8").decode(d), i = t.indexOf("<mergeCells"); if (i < 0) return M;
+  t.slice(i).replace(/<mergeCell\b[^>]*?ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/g, (m, c1, r1, c2, r2) => { if (+r2 > +r1 && +r2 - +r1 < 500) for (let r = +r1 + 1; r <= +r2; r++) for (let c = colNum(c1); c <= colNum(c2); c++) M[r + ":" + c] = [+r1, colNum(c1)]; return m; });
+  return M;
+}
 // шапка: первые 12 строк, тексты колонок склеены сверху вниз
 async function headOf(book, sheet) { const H = {}; await eachRow(book, sheet, (rn, c) => { if (rn > 12) return false; H[rn] = c; }); return H; }
 const low = (s) => String(s || "").toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ").trim();
@@ -272,9 +279,11 @@ async function readUpdPdf(file, kind) {   /* 1.9.130: kind="spec" — специ
 async function readSpec(book) {
   const out = { file: book.file.name, no: "", date: null, rows: [] };
   for (const sh of book.sheets) {
-    const R = []; await eachRow(book, sh, (rn, c) => { R.push(c); });
+    const R = [], N = [], AT = {}; await eachRow(book, sh, (rn, c) => { R.push(c); N.push(rn); AT[rn] = c; });
+    const MG = R.length < 20000 ? mergesOf(book, sh) : {};
     let map = null;
-    for (const c of R) {
+    for (let ri = 0; ri < R.length; ri++) {
+      const c = R[ri], up = (k) => { const g = k == null || (c[k] != null && c[k] !== "") ? null : MG[N[ri] + ":" + k]; return g && AT[g[0]] ? AT[g[0]][g[1]] : c[k]; };
       const K = Object.keys(c).map(Number).sort((a, b) => a - b), txt = K.map((k) => String(c[k])).join(" ");
       if (!out.no) { const m = SPEC_RE.exec(txt); if (m) { out.no = m[1].replace(/г\.?$/, ""); out.date = toDate(m[2]); } }
       if (!map) {
@@ -284,10 +293,10 @@ async function readSpec(book) {
         continue;
       }
       if (/^итого/i.test(String(c[K[0]] || "").trim())) { map = null; continue; }
-      const names = map.names.map((k) => String(c[k] || "").replace(/\s+/g, " ").trim()).filter(Boolean);
+      const names = map.names.map((k) => String(up(k) || "").replace(/\s+/g, " ").trim()).filter(Boolean);
       const shifr = String(c[map.shifr] || "").trim();
       if (!names.length || /^\d+$/.test(names[0])) continue;
-      out.rows.push({ shifr, name: names[0], name2: names[1] || "", mark: map.mark != null ? String(c[map.mark] || "").trim() : "", unit: map.unit != null ? String(c[map.unit] || "").trim() : "",
+      out.rows.push({ shifr, name: names[0], name2: names[1] || "", mark: map.mark != null ? String(up(map.mark) || "").trim() : "", unit: map.unit != null ? String(up(map.unit) || "").trim() : "", shared: map.qty != null && (c[map.qty] == null || c[map.qty] === "") && !!MG[N[ri] + ":" + map.qty],
         qty: map.qty != null ? numOf(c[map.qty]) : null, pid: map.pid != null ? String(c[map.pid] || "").trim() : "" });
     }
   }
@@ -368,7 +377,7 @@ const rk = (d, it) => (d.file || "") + "|" + (d.no || "") + "|" + d.items.indexO
 function grpOf(r) { const n2 = low(r.name2 || "").replace(/\s+/g, " ").trim(), nm = low(r.name).replace(/\s+/g, " ").trim();
   return r._s.rows.filter((q) => (n2 ? low(q.name2 || "").replace(/\s+/g, " ").trim() === n2 : low(q.name).replace(/\s+/g, " ").trim() === nm) && (!q.unit || !r.unit || low(q.unit) === low(r.unit))); }
 // варианты шифров группы: шифр · кол-во по спец. (сумма) · позиции — в порядке спецификации
-function shOpts(G) { const M = new Map(); G.forEach((r) => { if (!r.shifr) return; const o = M.get(r.shifr) || { shifr: r.shifr, qty: 0, unit: r.unit || "", pos: [] }; o.qty += Number(r.qty) || 0; if (r.pos) o.pos.push(r.pos); M.set(r.shifr, o); });
+function shOpts(G) { const M = new Map(); G.forEach((r) => { if (!r.shifr) return; const o = M.get(r.shifr) || { shifr: r.shifr, qty: 0, unit: r.unit || "", pos: [], shared: true }; if (!r.shared) o.shared = false; o.qty += Number(r.qty) || 0; if (r.pos) o.pos.push(r.pos); M.set(r.shifr, o); });
   return [...M.values()].map((o) => Object.assign(o, { qty: Math.round(o.qty * 1000) / 1000 })); }
 // 1.9.136: жёлтая строка — только та, где шифра действительно нет (спецификация загружена, а подставить нечего)
 const isY = (x) => ST.specs.length > 0 && !String(x.shifr || "").trim();
@@ -403,7 +412,7 @@ function paint() {
           ${x.dup ? `<div class="pill n">уже есть в ЖВК</div>` : ""}</td>
         <td><span class="pill ${S2[1]}">${S2[0]}</span>
           ${x.st !== "ok" && x.C.length ? `<div class="mt sm2"><span class="mut">${x.pick < 0 ? "похожие в спецификации — можно выбрать:" : "взят этот материал, если не тот — выберите другой:"}</span>${x.C.map((k, j) => `<label class="opt"><input type="radio" name="mt${i}" data-mt="${i}:${j}"${j === x.pick ? " checked" : ""}> ${esc(k.r.name.slice(0, 70))} — ${esc(k.r.shifr || "без шифра")}${k.r.pos ? " (поз. " + esc(k.r.pos) + ")" : ""}</label>`).join("")}</div>` : ""}
-          ${x.opts.length > 1 ? `<div class="ck sm2"><span class="mut">Шифры вписаны все — лишние можно снять:</span>${x.opts.map((o, k) => `<label class="opt"><input type="checkbox" data-ck="${i}:${k}"${x.chk.includes(o.shifr) ? " checked" : ""}> <b>${esc(o.shifr)}</b> · ${fq(o.qty)} ${esc(o.unit)}${o.pos.length ? " (поз. " + o.pos.map(esc).join(", ") + ")" : ""}</label>`).join("")}</div>` : ""}
+          ${x.opts.length > 1 ? `<div class="ck sm2"><span class="mut">Шифры вписаны все — лишние можно снять:</span>${x.opts.map((o, k) => `<label class="opt"><input type="checkbox" data-ck="${i}:${k}"${x.chk.includes(o.shifr) ? " checked" : ""}> <b>${esc(o.shifr)}</b> · ${o.shared ? "кол-во общее с соседней строкой" : fq(o.qty) + " " + esc(o.unit)}${o.pos.length ? " (поз. " + o.pos.map(esc).join(", ") + ")" : ""}</label>`).join("")}</div>` : ""}
           <input class="w" data-sh="${i}" value="${esc(x.shifr)}" placeholder="шифр объекта"></td>
         <td class="n">${fq(x.it.qty)}${x.opts.length > 1 ? (sel.length && x.it.qty > mq ? `<div class="wn sm2">по отмеченным в спеке ${fq(mq)}</div>` : "") : c && c.r.qty != null && c.r.unit && low(c.r.unit) === low(x.it.unit) && x.it.qty > c.r.qty ? `<div class="wn sm2">в спеке ${fq(c.r.qty)}</div>` : ""}</td><td>${esc(x.it.unit)}</td>
         <td class="sm2">${c ? "№ " + esc(c.r._s.no || "?") + (c.r._s.date ? " от " + dmy(c.r._s.date) : "") : x.d.specNo ? "№ " + esc(x.d.specNo) + (x.d.specDate ? " от " + dmy(x.d.specDate) : "") + " <span class='mut'>(из УПД)</span>" : "—"}</td>${OPT.type ? `<td><input class="w" data-ty="${i}" value="${esc(x.type)}" placeholder="Металл, АКП…"></td>` : ""}</tr>`; }).join("")}</table></div>`;
