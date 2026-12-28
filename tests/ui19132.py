@@ -39,8 +39,8 @@ with sync_playwright() as p:
     pg.uncheck(f"[data-ck='{i}:2']"); pg.wait_for_timeout(300)
     ok("Skidanje štikle → samo А2", pg.evaluate(f"ZH.ST.rows[{i}].shifr") == A[1])
     pg.check(f"[data-ck='{i}:2']"); pg.wait_for_timeout(300)
-    pg.click("#cp2"); pg.wait_for_timeout(300); c2 = pg.evaluate("navigator.clipboard.readText()").split("\r\n")
-    ok("Ukrštanje: «📋 2 · Шифры» — red voronke tačno А2, А3", (A[1] + ", " + A[2]) in c2, c2)
+    pg.click("#cp"); pg.wait_for_timeout(300); c2 = [l.split("\t")[-1] for l in pg.evaluate("navigator.clipboard.readText()").split("\r\n")]
+    ok("Ukrštanje: «📋 Скопировать всё» — red voronke tačno А2, А3", (A[1] + ", " + A[2]) in c2, c2)
     with pg.expect_download(timeout=60000) as dl: pg.click("#xl")
     fn = os.path.join(T, "zh.xlsx"); dl.value.save_as(fn); ws = openpyxl.load_workbook(fn).worksheets[0]
     ok("Ukrštanje: Excel za ЖВК — ćelija CV tačno «А2, А3»", any(c.value == A[1] + ", " + A[2] for row in ws.iter_rows() for c in row))

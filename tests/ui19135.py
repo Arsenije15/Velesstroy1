@@ -43,7 +43,7 @@ with sync_playwright() as p:
     wb = openpyxl.load_workbook(fn); ws = wb.active
     ok("Excel: SAMO jedan list «Для ЖВК»", wb.sheetnames == ["Для ЖВК"], wb.sheetnames)
     a1 = str(ws["A1"].value or "")
-    ok("A1 = uputstvo: Ctrl+C → kolona A → Ctrl+Alt+V → «значения» + «пропускать пустые ячейки», šifra u CV", all(t in a1 for t in ("с 3-й", "Ctrl+Alt+V", "значения", "пропускать пустые ячейки", "колонке CV")), a1)
+    ok("A1 = uputstvo (1.9.138): B3:CV9 → Ctrl+C → kolona B → Ctrl+Alt+V → «формулы», šifra u CV", all(t in a1 for t in ("Разрешить редактирование", "B3:CV9", "Ctrl+Alt+V", "«формулы»", "колонку B", "колонке CV")), a1)
     ok("Red 2 = zaglavlja; CV2 = «Рабочая документация (шифр)»; B2 naziv", ws["CV2"].value == "Рабочая документация (шифр)" and ws["B2"].value, (ws["B2"].value, ws["CV2"].value))
     ok("Ništa desno od CV (poslednja kolona = CV)", ws.max_column == 100, ws.max_column)
     ok("Podaci od 3. reda: 7 redova, red sa ručnom šifrom ima CV", ws.max_row == 9 and any(ws.cell(r, 100).value == "ВС.РУЧНОЙ-9" for r in range(3, 10)), ws.max_row)
@@ -53,10 +53,10 @@ with sync_playwright() as p:
         if int(m.group(1)) < 3: continue
         for c in re.finditer(r"<c ([^>]*?)(/>|>(.*?)</c>)", m.group(2), re.S):
             if c.group(2) == "/>" or not re.search(r"<v>|<t", c.group(3) or ""): bad.append(c.group(1))
-    ok("Prazne ćelije u redovima podataka zaista prazne (nema <c> bez vrednosti) — «пропускать пустые» čuva formule ЖВК", not bad, bad[:5])
+    ok("Prazne ćelije u redovima podataka zaista prazne (nema <c> bez vrednosti)", not bad, bad[:5])
     yrow = next(r for r in range(3, 10) if "Капельная воронка" in str(ws.cell(r, 2).value or "") or "воронка" in str(ws.cell(r, 2).value or "").lower())
     ok("Žuti red (voronka, sve štikle skinute): popunjene ćelije žute, CV prazna", ws.cell(yrow, 2).fill.fgColor.rgb in ("FFFEF3C7",) and ws.cell(yrow, 100).value is None, (ws.cell(yrow, 2).fill.fgColor.rgb, ws.cell(yrow, 100).value))
-    ok("Tekst ispod dugmadi: «Или «⬇ Excel для ЖВК» — всё одной вставкой»", "всё одной вставкой" in pg.inner_text("#res"))
+    ok("Tekst ispod dugmadi: «Файл скачивать не нужно»", "Файл скачивать не нужно" in pg.inner_text("#res"))
     ok("Bez JS grešaka (ЖВК)", not errs, errs[:3])
     # ---------- «📌 Мой день»: materijal i količina ----------
     no = "93" + S

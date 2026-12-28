@@ -104,7 +104,7 @@ with sync_playwright() as p:
     with z.expect_download(timeout=60000) as dl: z.click("#xl")
     dl.value.save_as("/tmp/zh136.xlsx"); ws = openpyxl.load_workbook("/tmp/zh136.xlsx").active
     ok("ЖВК Excel bez ijednog klika: naziv i šifra (CV) u svih 7 redova", all(ws.cell(i, 2).value and str(ws.cell(i, 100).value or "").startswith("ВС.24") for i in range(3, 10)) and ws.max_column == 100, [ws.cell(i, 100).value for i in range(3, 10)])
-    z.click("#cp2"); z.wait_for_timeout(300); ok("Ukrštanje: «📋 2 · Шифры» = isto što i u Excelu", z.evaluate("navigator.clipboard.readText()").split("\r\n") == [ws.cell(i, 100).value for i in range(3, 10)])
+    z.click("#cp"); z.wait_for_timeout(300); ok("Ukrštanje: «📋 Скопировать всё» — šifre = isto što i u Excelu", [l.split("\t")[-1] for l in z.evaluate("navigator.clipboard.readText()").split("\r\n")] == [ws.cell(i, 100).value for i in range(3, 10)])
     z.uncheck("[data-ck='0:0']"); z.set_input_files("#updf", [FX + "/kr_upd_016_33549.pdf"]); z.wait_for_function("ZH.ST.docs.length===2&&!ZH.ST.busy", timeout=180000); z.wait_for_timeout(500)
     ok("ЖВК: skinuta šifra ostaje skinuta kad se doda još jedan УПД", z.evaluate("ZH.ST.rows.find(x=>x.it.name.includes('Капельная воронка')).chk.length") == 3)
     ok("Bez JS grešaka (ЖВК)", not e2, e2[:3])

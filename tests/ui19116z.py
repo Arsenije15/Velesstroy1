@@ -84,8 +84,8 @@ with sync_playwright() as p:
     pg.check("#onpp"); pg.check("#ooform"); pg.fill("#oon", "Иванова"); pg.dispatch_event("#oon", "change"); pg.wait_for_timeout(200)
     O = pg.evaluate("(()=>{const O=ZH.outRows();return {last:O.last,L:O.lines.map(l=>l.a.map(v=>v instanceof Date?v.toISOString().slice(0,10):v))}})()")
     a = O["L"][0]
-    ok("Строка в колонках ЖВК: A №41+1, B, CV шифр (Рабочая документация), P кол-во, Q ед., V оформил, AB/AC спека, AD/AE/AF УПД",
-       len(O["L"]) == 2 and a[0] == 42 and a[CI("B") - 1].startswith("Решетка вентиляционная") and a[CI("CV") - 1] == "ВС.24.П1-ОВ-01" and a[CI("M") - 1] == "" and a[CI("P") - 1] == 13 and a[CI("Q") - 1] == "шт"
+    ok("Строка в колонках ЖВК: A №41+1, B, CV шифр (Рабочая документация), 1.9.138: CH кол-во, CG ед., P/Q пусто, V оформил, AB/AC спека, AD/AE/AF УПД",
+       len(O["L"]) == 2 and a[0] == 42 and a[CI("B") - 1].startswith("Решетка вентиляционная") and a[CI("CV") - 1] == "ВС.24.П1-ОВ-01" and a[CI("M") - 1] == "" and a[CI("CH") - 1] == 13 and a[CI("CG") - 1] == "шт" and a[CI("P") - 1] == "" and a[CI("Q") - 1] == ""
        and a[CI("V") - 1] == "Иванова" and a[CI("AB") - 1] == "77" and a[CI("AC") - 1] == "2026-11-30" and "ВОЗДУШНЫЕ" in a[CI("AD") - 1] and a[CI("AE") - 1] == NO and a[CI("AF") - 1] == "2026-12-11", O)
     with pg.expect_download() as dl: pg.click("#xl")
     fx = os.path.join(T, "out.xlsx"); dl.value.save_as(fx)
@@ -95,10 +95,8 @@ with sync_playwright() as p:
     pg.click("#cp"); pg.wait_for_timeout(300)
     clip = pg.evaluate("navigator.clipboard.readText()")
     first = clip.split("\r\n")[0].split("\t")
-    ok("📋 1 · Строки: до AG, без шифра (формулы CC/CK/CS не трогает), P = «13», дата «11.12.2026»", len(first) <= CI("AG") and first[CI("P") - 1] == "13" and first[CI("AF") - 1] == "11.12.2026" and len(clip.split("\r\n")) == 2, (len(first), first[:20]))
-    pg.click("#cp2"); pg.wait_for_timeout(300)
-    c2 = pg.evaluate("navigator.clipboard.readText()").split("\r\n")
-    ok("📋 2 · Шифры: один столбец, вставлять в CV", c2[0] == "ВС.24.П1-ОВ-01" and len(c2) == 2 and "CV" in pg.inner_text("#cpok"), (c2, pg.inner_text("#cpok")))
+    ok("📋 Скопировать всё (1.9.138): с A (№ п/п включён) до CV, CH = «13», шифр внутри, дата «11.12.2026»", len(first) == CI("CV") and first[0] == "42" and first[CI("CH") - 1] == "13" and first[CI("CV") - 1] == "ВС.24.П1-ОВ-01" and first[CI("AF") - 1] == "11.12.2026" and len(clip.split("\r\n")) == 2, (len(first), first[:20]))
+    ok("1.9.138: одна кнопка вместо двух, подсказка — колонка A", pg.locator("#cp2").count() == 0 and "колонка A" in pg.inner_text("#cpok"), pg.inner_text("#cpok"))
     XS_ = os.path.join(T, "старый.xls"); open(XS_, "wb").write(b"\xd0\xcf\x11\xe0" + b"0" * 600)
     pg.set_input_files("#specf", [XS_]); pg.wait_for_timeout(1000)
     ok("1.9.132: испорченный .xls — понятное сообщение «не прочитался» (настоящий .xls читается сам, см. ui19132)", "старый.xls" in pg.inner_text("#st") and ("не прочитался" in pg.inner_text("#st") or "не нашёл таблицу" in pg.inner_text("#st")) and "Сохранить как" not in pg.inner_text("#st"), pg.inner_text("#st"))
