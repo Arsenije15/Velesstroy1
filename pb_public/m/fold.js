@@ -2,7 +2,7 @@
    Папка поставщика (или общая папка «Отгрузки») читается в браузере: сначала только ИМЕНА файлов, открываются лишь подходящие УПД и спецификация.
    Читает файлы та же страница «УПД → ЖВК» (скрытый /zhvk.html) — Excel и PDF, один и тот же код. Ничего не запрещает.
    S, api, $, esc, act, toast, modal, fmtQ, dt, shrink, sfRoot — из index.html. */
-(()=>{const c=document.createElement("style");c.textContent=`.fdz{border:2px dashed var(--line);border-radius:12px;padding:22px 12px;text-align:center;margin-top:10px}.fdz.on{border-color:#22c55e}.fd-y{background:#fef3c7!important;color:#713f12!important}.fd-r{background:#fee2e2!important;color:#7f1d1d!important}.fd-g{background:#dcfce7!important;color:#14532d!important}.fd-y,.fd-r,.fd-g{border-radius:8px;padding:8px 10px;margin-top:6px}.fd-y *:not(input):not(button),.fd-r *:not(input):not(button),.fd-g *:not(input):not(button){color:inherit!important}
+(()=>{const c=document.createElement("style");c.textContent=`.fdz{border:2px dashed var(--line);border-radius:12px;padding:22px 12px;text-align:center;margin-top:10px}.fdz.on{border-color:#22c55e}.fd-y{background:#fde68a!important;color:#1c1300!important;font-weight:600}.fd-r{background:#fee2e2!important;color:#7f1d1d!important}.fd-g{background:#dcfce7!important;color:#14532d!important}.fd-y,.fd-r,.fd-g{border-radius:8px;padding:8px 10px;margin-top:6px}.fd-y *:not(input):not(button),.fd-r *:not(input):not(button),.fd-g *:not(input):not(button){color:inherit!important}
 .nabt{width:100%;font-size:13px;border-collapse:collapse;margin-top:4px}.nabt td{padding:3px 6px 3px 0;vertical-align:top;border-top:1px dashed var(--line)}`;document.head.appendChild(c)})();
 
 /* ===== «Как набралось» на карточке заявки ===== */
@@ -17,41 +17,93 @@ async function nabFill(id){let j;try{j=await api("GET","/api/vs/issue/steps?requ
   const b=$("#nablost");if(b)b.innerHTML=j.lost.length?`<div class="fd-y">В пропусках есть строки, которых не нашёл в заявке (в сумму не вошли): ${j.lost.slice(0,5).map(x=>`«${esc(x.n)}» ${esc(x.q)}`).join("; ")}</div>`:""}
 
 /* ===== «📂 Приёмка из папки» ===== */
-const FD={files:[],src:"",q:"",rows:[],cache:new Map(),acc:"",busy:0,note:"",name:"",watch:null};
+const FD={files:[],src:"",q:"",rows:[],cache:new Map(),acc:"",busy:0,note:"",name:"",watch:null,loose:[],mem:[],root:null};
 const FEXT=/\.(pdf|xlsx?|xlsm|jpe?g|png)$/i;
 const fdLat=s=>String(s||"").toUpperCase().replace(/Ё/g,"Е").replace(/[АВЕКМНОРСТХУ]/g,c=>({"А":"A","В":"B","Е":"E","К":"K","М":"M","Н":"H","О":"O","Р":"P","С":"C","Т":"T","Х":"X","У":"Y"})[c]);
 const fdKey=s=>fdLat(s).replace(/[^0-9A-ZА-Я]+/g,"").replace(/^0+(?=\d)/,"");
 // номер целиком: 10310 есть в «УПД 10310.pdf», но не в «110310»; «016/33549» = «016_33549»
 function fdRx(no){const p=fdLat(no).match(/\d+|[A-ZА-Я]+/g);if(!p||!p.some(x=>/\d/.test(x)))return null;return new RegExp("(?<!\\d)"+p.map(x=>/^\d+$/.test(x)?"0*"+x.replace(/^0+(?=\d)/,""):x).join("[^0-9A-ZА-Я]*")+"(?!\\d)")}
 // «Техносонус 10310, 10309» или сообщение из группы → слова поставщика и номера УПД
-function fdParse(t){t=String(t||"").replace(/\d{1,2}\.\d{1,2}\.\d{2,4}/g," ");const nos=[],one=[],w=[];
-  t.split(/[\s,;]+/).forEach(x=>{x=x.replace(/^[№#(«"]+|[)»".:]+$/g,"");if(!x)return;if(/^\d$/.test(x))one.push(x);else if(/\d/.test(x)){if(!nos.some(n=>fdKey(n)===fdKey(x)))nos.push(x)}else if(x.length>=3&&!/^(упд|ооо|зао|пао|накладн|выгруж|склад|приня|привез|от|на|по|№)/i.test(x))w.push(x)});return {nos:(nos.length?nos:one).slice(0,20),words:w}}
-/* 1.9.139: каждая строка — свой поставщик и его УПД. Строка только с номерами относится к поставщику выше (или к строке ниже, если выше никого). Всё одной строкой — как раньше */
+// 1.9.140: «ООО», «ЗАО» — не имя; короткое имя («ПК») годится, если длиннее нет; служебные слова — только целиком («Полипласт» — не «по»)
+const FD_LEG=/^(ооо|оао|зао|пао|ао|ип|нао)$/i,FD_STOP=/^(упд|от|на|по|из|в|во|и|с|со|до|к|№|шт|кг|мм|м|м2|м3|т|рул|уп|пал|склад\S{0,3}|спец|груз|фото|док|накладн\S*|выгру\S*|приня\S*|привез\S*|приш\S*|приех\S*)$/i;
+function fdParse(t){t=String(t||"").replace(/\d{1,2}\.\d{1,2}\.\d{2,4}/g," ");const nos=[],one=[],w=[],sh=[];let leg=false;
+  t.split(/[\s,;]+/).forEach(x=>{x=x.replace(/^[№#(«"“„]+|[)»"”“.:]+$/g,"");if(!x)return;if(/^\d$/.test(x))one.push(x);else if(/\d/.test(x)){if(!nos.some(n=>fdKey(n)===fdKey(x)))nos.push(x)}else if(FD_LEG.test(x))leg=true;else if(FD_STOP.test(x)||!/[A-Za-zА-Яа-яЁё]/.test(x))return;else (x.length>=3?w:sh).push(x)});
+  return {nos:(nos.length?nos:one).slice(0,100),words:w.length?w:sh.filter(x=>x.length>1),leg}}
+/* 1.9.139: каждая строка — свой поставщик и его УПД. Строка только с номерами относится к поставщику выше (или к строке ниже, если выше никого). Есть «ООО», а имени нет — выше не отдаём */
 function fdLots(t){const L=[];let last=[],free=[];String(t||"").split(/\n+/).forEach(l=>{const P=fdParse(l);if(!P.nos.length){if(P.words.length){last=P.words;if(free.length){free.forEach(x=>{x.words=P.words});free=[]}}return}
-    const w=P.words.length?P.words:last;const ex=L.find(x=>w.length&&x.words.join(" ")===w.join(" "));if(P.words.length)last=P.words;
+    const w=P.words.length?P.words:P.leg?[]:last;const ex=L.find(x=>w.length&&x.words.join(" ")===w.join(" "));if(P.words.length)last=P.words;
     if(ex){P.nos.forEach(n=>{if(!ex.nos.some(m=>fdKey(m)===fdKey(n)))ex.nos.push(n)});return}
-    const x={words:w,nos:P.nos,files:[],src:"",err:""};L.push(x);if(!w.length)free.push(x)});return L}
-const fdSame=(a,b)=>{a=fdLat(a).replace(/[^0-9A-ZА-Я]/g,"");b=fdLat(b).replace(/[^0-9A-ZА-Я]/g,"");return a.length>=3&&b.length>=3&&(a.includes(b)||b.includes(a))};
+    const x={words:w,nos:P.nos,files:[],src:"",srcs:[],err:"",sim:[]};L.push(x);if(!w.length&&!P.leg)free.push(x)});return L}
+/* --- имя поставщика ↔ имя папки --- */
+const fdTok=s=>fdLat(s).split(/[^0-9A-ZА-Я]+/).filter(x=>x&&!/^(OOO|OAO|3AO|ЗAO|ПAO|AO|ИП|HAO)$/.test(x));
+// слова, которые есть у многих: сами по себе папку не выбирают
+const FD_GEN=new Set(["маркет","строй","торг","торговый","дом","групп","группа","компания","сервис","комплект","инвест","трейд","снаб","завод","юг","центр","плюс","пк","тд","тк","гк","нпо","фирма","материалы"].map(fdLat));
+// 3 — имя целиком, 2 — одно из слов (в сообщении бывают и лишние), 1 — только общее слово («маркет»), 0 — нет
+function fdHit(words,name){const W=(words||[]).map(w=>fdTok(w).join("")).filter(Boolean),N=fdTok(name),n=N.join("");if(!W.length||!n)return 0;const j=W.join("");
+  const eq=w=>N.includes(w)||w.length>=4&&n.includes(w)||n.length>=5&&w.includes(n);
+  if(j===n||(j.length>=4&&n.includes(j)&&!(W.length===1&&FD_GEN.has(j)))||W.every(eq)&&W.some(w=>!FD_GEN.has(w)))return 3;
+  if(W.some(w=>!FD_GEN.has(w)&&eq(w)))return 2;return W.some(eq)?1:0}
+function fdPick(words,L){let b=2;const R=L.map(x=>[x,fdHit(words,x.n)]);R.forEach(r=>{if(r[1]>b)b=r[1]});return R.filter(r=>r[1]===b).map(r=>r[0])}
+function fdLev(a,b){if(Math.abs(a.length-b.length)>3)return 9;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let k=1;k<=b.length;k++)c[k]=Math.min(p[k]+1,c[k-1]+1,p[k-1]+(a[i-1]===b[k-1]?0:1));p=c}return p[b.length]}
+// похожие имена: опечатка в 1–2 буквы или совпало только общее слово — не берём сами, а предлагаем
+function fdSim(words,L){const W=words.flatMap(w=>fdTok(w)),j=W.join("");return L.map(x=>{const N=fdTok(x.n);let d=j.length>4?fdLev(j,N.join("")):9;W.forEach(w=>{if(w.length>=5&&!FD_GEN.has(w))N.forEach(n=>{if(n.length>=5)d=Math.min(d,fdLev(w,n))})});
+    return {x,d:d<=2?d:fdHit(words,x.n)===1?3:9}}).filter(q=>q.d<9).sort((a,b)=>a.d-b.d).map(q=>q.x.n).filter((n,i,A)=>A.indexOf(n)===i).slice(0,4)}
 /* --- список имён --- */
 async function fdWalkE(en,path,say){if(en.isFile){if(FEXT.test(en.name)&&!/^~\$/.test(en.name))FD.files.push({rel:path+en.name,name:en.name,get:()=>new Promise((a,b)=>en.file(a,b))});if(++FD.seen%200===0)say();return}
   const rd=en.createReader();let b;do{b=await new Promise((a,c)=>rd.readEntries(a,c));await Promise.all(b.map(e=>fdWalkE(e,path+en.name+"/",say).catch(()=>{FD.bad++})))}while(b.length)}
 async function fdWalkH(h,path,say){for await(const [n,e] of h.entries()){if(e.kind==="file"){if(FEXT.test(n)&&!/^~\$/.test(n))FD.files.push({rel:path+n,name:n,get:()=>e.getFile()});if(++FD.seen%200===0)say()}else{try{await fdWalkH(e,path+n+"/",say)}catch(_){FD.bad++}}}}
-function fdReset(src){FD.files=[];FD.lots=null;FD.seen=0;FD.bad=0;FD.src=src;FD.cache=new Map();FD.note=""}
+function fdReset(src){FD.files=[];FD.seen=0;FD.bad=0;FD.src=src;FD.cache=new Map();FD.note=""}
+/* --- 1.9.140: память папок. «Отгрузки» — sfroot (общая), папки поставщиков — sffold [{n,h,at}]; доступ даёт Chrome, содержимое каждый раз читается заново --- */
+async function fdMemLoad(){try{FD.root=(await idb(s=>s.get("sfroot")))||null}catch(_){FD.root=null}try{FD.mem=(await idb(s=>s.get("sffold")))||[]}catch(_){FD.mem=[]}}
+const fdMemSave=()=>idb(s=>s.put(FD.mem,"sffold"));
+async function fdKeep(h){if(/отгруз/i.test(h.name)){if(FD.root&&FD.root.name!==h.name&&!/отгруз/i.test(FD.root.name))await fdKeepS(FD.root);FD.root=h;await idb(s=>s.put(h,"sfroot"))}else await fdKeepS(h)}
+async function fdKeepS(h){const same=[];for(const m of FD.mem){let e=m.n===h.name;try{e=await m.h.isSameEntry(h)}catch(_){}if(!e&&m.n!==h.name)same.push(m)}FD.mem=same.concat({n:h.name,h,at:Date.now()});await fdMemSave()}
+const fdAls=()=>{try{return JSON.parse(localStorage.getItem("vs_fold_alias")||"{}")}catch(_){return {}}},fdAKey=w=>w.flatMap(fdTok).join(" ");
+const fdAlsSet=(w,n)=>{const a=fdAls();if(fdAKey(w))a[fdAKey(w)]=n;try{localStorage.setItem("vs_fold_alias",JSON.stringify(a))}catch(_){}};
+async function fdPerm(h){try{if(!h.queryPermission||await h.queryPermission({mode:"read"})==="granted")return true;return await h.requestPermission({mode:"read"})==="granted"}catch(_){return false}}
+function fdMemPaint(){const b=$("#fdm");if(!b)return;const go=$("#fdgo");if(go)go.style.display=FD.root||FD.mem.length||FD.loose.length?"":"none";
+  const pk=$("#fdpk");if(pk)pk.textContent=FD.root?"📁 Другая общая папка":"📁 Один раз выбрать общую папку «Отгрузки»";const LS=[...new Set(FD.loose.map(x=>x.rel.split("/")[0]))];
+  b.innerHTML=(FD.root?`<div>📁 Общая папка: <b>${esc(FD.root.name)}</b>${/отгруз/i.test(FD.root.name)?"":` <span class="muted">— если это папка одного поставщика, выберите общую «Отгрузки»</span>`}</div>`:"")
+   +(FD.mem.length?`<details${FD.mem.length<7?" open":""}><summary>📂 Запомнил папки поставщиков: ${FD.mem.length}</summary><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${FD.mem.map((m,i)=>`<span class="pill b" style="font-size:14px">${esc(m.n)} <button class="btn sm" data-mx="${i}" aria-label="Забыть папку ${esc(m.n)}" style="min-height:0;padding:0 6px">✕</button></span>`).join("")}</div></details>`:"")
+   +(LS.length?`<div class="muted">До закрытия страницы: ${esc(LS.join(", "))} <button class="btn sm" id="fdlx">Очистить</button></div>`:"");
+  b.querySelectorAll("[data-mx]").forEach(e=>e.onclick=()=>act(e,async()=>{FD.mem.splice(+e.dataset.mx,1);await fdMemSave();fdMemPaint()}));const x=$("#fdlx");if(x)x.onclick=()=>{FD.loose=[];fdMemPaint()}}
 const fdSay=t=>{const s=$("#fdst");if(s)s.textContent=t||""};
-// общая папка: для каждого поставщика из списка — только его папка. Нет папки одного — остальные читаются
-async function fdRoot(ask){const h=await sfRoot(ask),LT=fdLots(FD.q),D=[];for await(const [n,e] of h.entries())if(e.kind==="directory")D.push([n,e]);
-  fdReset(h.name);const say=()=>fdSay("Смотрю имена файлов: "+FD.seen),src=[],read=new Map();
-  // поставщика нет — не искать у чужих: у другого может быть УПД с тем же номером. Исключение: выбрана сама папка поставщика (внутри номера спецификаций)
-  const specs=D.length&&D.filter(([n])=>/^\D{0,14}\d/.test(n)).length>D.length/2;let all=null;
-  for(const P of LT){const M=P.words.length?D.filter(([n])=>P.words.some(w=>fdSame(w,n))):[],own=P.words.some(w=>fdSame(w,h.name));
-    if(M.length){P.files=[];for(const [n,e] of M){if(!read.has(n)){const at=FD.files.length;await fdWalkH(e,n+"/",say);read.set(n,FD.files.slice(at))}P.files.push(...read.get(n))}P.src=M.map(x=>x[0]).join(", ");src.push(P.src)}
-    else if(D.length&&!own&&!(specs&&LT.length===1)){P.err=P.words.length?`В папке «${h.name}» нет папки поставщика «${P.words.join(" ")}».`+(specs||LT.some(q=>q.words.some(w=>fdSame(w,h.name)))?" Для нескольких поставщиков выберите общую папку «Отгрузки».":" Напишите имя, как называется папка, или перетащите папку сюда."):"Напишите перед номером имя поставщика — в общей папке ищу только в его папке."}
-    else{if(!all){const at=FD.files.length;await fdWalkH(h,h.name+"/",say);all=FD.files.slice(at)}P.files=all;P.src=h.name;src.push(h.name)}}
-  if(LT.length&&LT.every(P=>P.err))throw new Error(LT[0].err);
-  FD.src=[...new Set(src)].join(", ");FD.lots=LT}
-// перетащили / выбрали папку: поставщик один — вся папка его; несколько — у каждого файлы из папки с его именем
-function fdLotFiles(){const LT=fdLots(FD.q);if(LT.length===1){LT[0].files=FD.files;return LT}
-  LT.forEach(P=>{P.files=P.words.length?FD.files.filter(x=>x.rel.split("/").slice(0,-1).some(d=>P.words.some(w=>fdSame(w,d)))):[];if(!P.files.length)P.err=P.words.length?`В «${FD.src}» нет папки поставщика «${P.words.join(" ")}».`:"Напишите перед номером имя поставщика."});return LT}
+/* 1.9.140: откуда читать каждого поставщика: выбранная раньше замена имени → запомненная папка → сама общая папка → папка внутри общей → перетащенное без памяти.
+   Чужую папку не берём никогда: у другого может быть УПД с тем же номером. now — имена папок, добавленных этим действием */
+async function fdLoad(LT,now){now=now||[];fdReset("");const say=()=>fdSay("Смотрю имена файлов: "+FD.seen),read=new Map(),als=fdAls(),mem=FD.mem.map(m=>({n:m.n,h:m.h})),src=new Set();let D=null,rootErr="";
+  const dirs=async()=>{if(D)return D;D=[];if(!FD.root)return D;if(!await fdPerm(FD.root)){rootErr=`Chrome не дал доступ к папке «${FD.root.name}» — нажмите ещё раз и выберите «Разрешить».`;return D}
+    try{for await(const [n,e] of FD.root.entries())if(e.kind==="directory")D.push({n,h:e})}catch(e){rootErr=`Папка «${FD.root.name}» не открывается: ${e.name==="NotFoundError"?"её переименовали, удалили или сетевой диск не подключён":e.message}.`}return D};
+  const loose=[...new Set(FD.loose.map(x=>x.rel.split("/")[0]))];
+  const walk=async(P,L)=>{for(const x of L){if(!read.has(x.n+"|"+(x.in||""))){const at=FD.files.length;
+        if(!await fdPerm(x.h)){P.err=`Chrome не дал доступ к папке «${x.n}» — нажмите «Найти и прочитать» ещё раз и выберите «Разрешить».`;continue}
+        try{await fdWalkH(x.h,x.n+"/",say)}catch(e){P.err=`Папка «${x.n}» не открывается: ${e.name==="NotFoundError"?"её переименовали, удалили или сетевой диск не подключён":e.message}.`;continue}read.set(x.n+"|"+(x.in||""),FD.files.slice(at))}
+      P.files=P.files.concat(read.get(x.n+"|"+(x.in||"")));P.srcs.push(x.n);src.add(x.n)}if(P.files.length)P.err="";P.src=P.srcs.join(", ")};
+  const lo=(P,F)=>{P.files=F;P.srcs=[...new Set(F.map(x=>x.rel.split("/")[0]))];P.src=P.srcs.join(", ");P.srcs.forEach(n=>src.add(n));if(!P.lo){F.forEach(x=>{if(!FD.files.includes(x))FD.files.push(x)});P.lo=1}};
+  const looseFor=P=>{const a=als[fdAKey(P.words)],F=FD.loose.filter(x=>x.rel.split("/").slice(0,-1).some(d=>d===a||fdHit(P.words,d)>1));return F};
+  for(const P of LT){P.files=[];P.srcs=[];P.src="";P.err="";P.sim=[];const a=als[fdAKey(P.words)],one=LT.length===1;
+    if(now.loose){const F=looseFor(P);if(F.length){lo(P,F);continue}if(one){lo(P,FD.loose.filter(x=>now.includes(x.rel.split("/")[0])));continue}}
+    if(P.words.length){
+      let M=a?mem.filter(m=>m.n===a):[];if(!M.length)M=fdPick(P.words,mem);
+      if(!M.length&&one&&now.length){M=mem.filter(m=>now.includes(m.n));if(M.length===1)fdAlsSet(P.words,M[0].n)}   /* один поставщик и только что показали папку — это она, даже если имя другое */
+      if(!M.length&&FD.root&&(FD.root.name===a||fdHit(P.words,FD.root.name)>1))M=[{n:FD.root.name,h:FD.root}];
+      if(!M.length){const R=(await dirs()).map(x=>({n:x.n,h:x.h,in:"root"}));M=a?R.filter(m=>m.n===a):[];if(!M.length)M=fdPick(P.words,R)}
+      if(!M.length&&mem.length){for(const m of mem.filter(m=>now.includes(m.n))){try{const S=[];for await(const [n,e] of m.h.entries())if(e.kind==="directory")S.push({n,h:e,in:m.n});M=M.concat(fdPick(P.words,S))}catch(_){}}}
+      const short=P.words.every(w=>fdTok(w).join("").length<3);if(short&&M.length>1){P.sim=M.slice(0,6).map(m=>m.n);P.err=`Имя «${P.words.join(" ")}» слишком короткое — подходит несколько папок. Выберите нужную.`;continue}
+      if(M.length){await walk(P,M);continue}
+      const F=looseFor(P);if(F.length){lo(P,F);continue}
+      if(one&&FD.root&&!(await dirs()).length&&!rootErr){await walk(P,[{n:FD.root.name,h:FD.root}]);continue}   /* в выбранной папке нет подпапок — просто файлы */
+      P.sim=fdSim(P.words,[...mem,...(D||[]),...loose.map(n=>({n}))]);
+      P.err=rootErr||(FD.root?`В папке «${FD.root.name}» нет папки поставщика «${P.words.join(" ")}».`:`Не знаю, где папка поставщика «${P.words.join(" ")}».`)+(P.sim.length?" Может быть, одна из этих?":"");continue}
+    if(one&&now.length&&mem.some(m=>now.includes(m.n))){await walk(P,mem.filter(m=>now.includes(m.n)));continue}
+    if(one&&FD.root&&!now.length){const R=await dirs();if(!rootErr&&(!R.length||R.filter(x=>/^\D{0,14}\d/.test(x.n)).length>R.length/2)){await walk(P,[{n:FD.root.name,h:FD.root}]);continue}}
+    P.err="Напишите перед номером имя поставщика — ищу только в его папке."}
+  fdSay("");
+  if(LT.length&&LT.every(P=>P.err&&!P.sim.length)){const no=!FD.root&&!FD.mem.length&&!FD.loose.length;
+    throw new Error(LT.length===1?LT[0].err:no?"Сначала выберите общую папку «Отгрузки» или перетащите папки поставщиков.":rootErr||`Ни для одного из ${LT.length} поставщиков нет папки.`+(FD.root?` Общая папка сейчас — «${FD.root.name}».`:"")+" Выберите общую папку «Отгрузки», где лежат папки всех поставщиков.")}
+  FD.src=[...src].join(", ")}
+// один поставщик заново: выбрали похожую папку или показали свою
+async function fdAgain(P,name,h){if(h)await fdKeepS(h);fdAlsSet(P.words,name);if(FD.busy)throw new Error("Ещё читаю список — дождитесь конца.");const old=FD.files,sn=FD.seen,sr=FD.src,ca=FD.cache;await fdLoad([P]);FD.cache=ca;FD.files=old.concat(FD.files.filter(x=>!old.includes(x)));FD.seen+=sn;FD.src=[sr,FD.src].filter(Boolean).join(", ");fdMemPaint();
+  await fdReadAll(FD.rows.filter(g=>g.lot===P))}
 /* --- чтение: скрытая страница «УПД → ЖВК» --- */
 let fdFr=null;
 function fdReader(){return fdFr=fdFr||new Promise((ok,no)=>{const f=document.createElement("iframe");f.src="/zhvk.html?fold=1";f.style.display="none";f.title="Чтение УПД";f.onload=()=>f.contentWindow.ZH?ok(f.contentWindow):(fdFr=null,no(new Error("Читатель файлов не загрузился — обновите страницу.")));document.body.appendChild(f)})}
@@ -70,14 +122,14 @@ function fdCands(no,kind,files){const rx=fdRx(no);if(!rx)return [];const R=[];
   return R.sort((a,b)=>b.s-a.s||a.x.rel.length-b.x.rel.length)}
 const fdNoOk=(a,b)=>{const x=fdKey(a),y=fdKey(b);return !!x&&!!y&&(x===y||(y.length>=4&&/^\d+$/.test(y)&&x.endsWith(y)&&!/\d/.test(x[x.length-y.length-1]||"")||fdRx(b)&&/[^0-9A-ZА-Яа-я]/.test(String(a))&&fdRx(b).test(fdLat(a))))};
 /* 1.9.139: что говорит путь: «ТехноСонус/266 от 27.10.2026 …/отгрузка/9010.pdf» → поставщик и № спецификации (если в самом УПД не прочитались) */
-function fdPath(x,words){const d=x.rel.split("/").slice(0,-1);let k=d.findIndex(n=>(words||[]).some(w=>fdSame(w,n)));const sup=k>=0?d[k]:d.length&&!/отгруз|\d{1,2}\.\d{1,2}\.\d{2,4}|^\D{0,3}\d+\D{0,3}$/i.test(d[0])?d[k=0]:"";
+function fdPath(x,words,srcs){const d=x.rel.split("/").slice(0,-1);let k=d.findIndex(n=>(srcs||[]).includes(n)||fdHit(words,n)>1);const sup=k>=0?d[k]:d.length&&!/отгруз|\d{1,2}\.\d{1,2}\.\d{2,4}|^\D{0,3}\d+\D{0,3}$/i.test(d[0])?d[k=0]:"";
   for(const n of d.slice(k+1)){const m=n.match(/^\s*(?:спец\S*\s*)?№?\s*(\d[\dA-Za-zА-Яа-я\-_]*)\s*от\s*(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?/i)||n.match(/^\s*(?:спец\S*\s*)?№?\s*(\d{1,6})\s*$/i);if(m)return {sup,spec:m[1],dir:n}}return {sup,spec:"",dir:""}}
 async function fdFind(g){g.st="busy";g.msg="";fdPaint();const C=fdCands(g.no,"upd",g.lot.files),miss=[];g.doc=null;g.file=null;
   for(const c of C.slice(0,8)){try{const d=await fdRead(c.x,"upd");if(d.isSpec)continue;if(!d.items.length){miss.push([c.x,"позиции не прочитались"]);continue}
       if(fdNoOk(d.no,g.no)){g.doc=Object.assign({},d);g.file=c.x;break}miss.push([c.x,"внутри УПД № "+(d.no||"не прочитан"),d])}catch(e){miss.push([c.x,e.message])}}
   g.other=C.filter(c=>c.inN&&c.x!==g.file&&c.s>0).map(c=>c.x).slice(0,6);g.miss=miss;
   if(!g.doc){g.st="none";fdPaint();return}await fdSpec(g)}
-async function fdSpec(g){const pi=g.file&&g.file.rel.includes("/")?fdPath(g.file,g.lot&&g.lot.words):{sup:"",spec:"",dir:""};g.from=[];
+async function fdSpec(g){const pi=g.file&&g.file.rel.includes("/")?fdPath(g.file,g.lot&&g.lot.words,g.lot&&g.lot.srcs):{sup:"",spec:"",dir:""};g.from=[];
   if(!g.doc.seller&&pi.sup){g.doc.seller=pi.sup;g.from.push("поставщик")}if(!g.doc.specNo&&pi.spec){g.doc.specNo=pi.spec;g.from.push("спецификация № "+pi.spec)}
   const no=g.doc.specNo;g.spec=null;g.sfile=null;g.sw="";g.st="spec";fdPaint();
   if(no){const M=[];for(const c of fdCands(no,"spec",g.lot&&g.lot.files).filter(c=>c.x!==g.file&&c.s>-40).slice(0,10)){try{const s=await fdRead(c.x,"spec");if(s.no?fdNoOk(s.no,no):true){g.spec=s;g.sfile=c.x;if(!s.no){s.no=no;g.sw="номер внутри спецификации не прочитан — взята по имени"}break}}catch(e){M.push(c.x.name+": "+e.message)}}
@@ -127,12 +179,15 @@ async function fdAccept(g){const no=g.doc.no||g.no,j=await api("POST","/api/vs/u
   g.done=/^completed/.test(r.status)?"✅ Принято":"🟡 Приёмка создана, осталась «в работе»";g.dwarn=w.concat(r.warn||[]).concat(g.place?[]:["место не указано"]);try{localStorage.setItem("vs_fold_acc",FD.acc||"")}catch(_){}}
 /* --- экран --- */
 function fdPaint(){const b=$("#fdl");if(!b)return;const cur=document.activeElement,cid=b.contains(cur)?cur.dataset.fp:null,pos=cid!=null?cur.selectionStart:0;
-  const nR=FD.rows.length,nD=FD.rows.filter(g=>g.st==="ok"||g.st==="none").length,nB=FD.rows.filter(g=>g.st==="none").length,nH=FD.rows.reduce((a,g)=>a+(g.hits||[]).length,0),nN=FD.watch&&FD.watch.items.length?FD.rows.filter(g=>g.st==="ok"&&!g.spec).length:0;
-  b.innerHTML=(nR>1?`<div class="card" id="fdsum"><b>Прочитано ${nD} из ${nR} УПД</b>${nB?` · <span class="pill r">не найдено ${nB}</span>`:""}${nH?` · <span class="pill b">🔔 мои шифры: ${nH}</span>`:""}${nN?` · <span class="pill y">шифры не проверены: ${nN}</span>`:""}
-    ${FD.rows.map((g,i)=>`<div style="padding:4px 0;border-top:1px dashed var(--line);margin-top:4px"><a href="#" data-fj="${i}">${esc(g.lot.src||g.lot.words.join(" ")||"—")} · ${esc(g.no)}</a> <span class="muted">${g.done?esc(g.done):g.st==="ok"?"✓ прочитан"+(g.hits&&g.hits.length?" · 🔔":""):g.st==="none"?"⚠ не найден":g.st==="wait"?"в очереди":"⏳ читаю…"}</span></div>`).join("")}</div>`:"")
+  const nR=FD.rows.length,nD=FD.rows.filter(g=>g.st==="ok"||g.st==="none").length,nB=FD.rows.filter(g=>g.st==="none"&&!g.lot.err).length,nP=new Set(FD.rows.filter(g=>g.lot.err).map(g=>g.lot)).size,nH=FD.rows.reduce((a,g)=>a+(g.hits||[]).length,0),nN=FD.watch&&FD.watch.items.length?FD.rows.filter(g=>g.st==="ok"&&!g.spec).length:0;
+  b.innerHTML=(nR>1?`<div class="card" id="fdsum"><b>${FD.busy?"Просмотрено":"Прочитано"} ${FD.busy?nD:FD.rows.filter(g=>g.st==="ok").length} из ${nR} УПД</b>${nP?` · <span class="pill r">нет папки: ${nP}</span>`:""}${nB?` · <span class="pill r">не найдено ${nB}</span>`:""}${nH?` · <span class="pill b">🔔 мои шифры: ${nH}</span>`:""}${nN?` · <span class="pill y">шифры не проверены: ${nN}</span>`:""}
+    ${FD.rows.map((g,i)=>`<div style="padding:4px 0;border-top:1px dashed var(--line);margin-top:4px"><a href="#" data-fj="${i}">${esc(g.lot.src||g.lot.words.join(" ")||"—")} · ${esc(g.no)}</a> <span class="muted">${g.done?esc(g.done):g.st==="ok"?"✓ прочитан"+(g.hits&&g.hits.length?" · 🔔":""):g.st==="none"?(g.lot.err?"⚠ нет папки поставщика":"⚠ не найден"):g.st==="wait"?"в очереди":"⏳ читаю…"}</span></div>`).join("")}</div>`:"")
    +FD.rows.map((g,i)=>{const d=g.doc,sn=nR>1?` <span class="muted">· ${esc(g.lot.words.join(" ")||g.lot.src)}</span>`:"";const pick=(k,t)=>`<label class="btn sm">${t}<input type="file" data-ff="${i}:${k}" accept="${k==="upd"?".pdf,.xls,.xlsx,.xlsm,image/*":".pdf,.xls,.xlsx,.xlsm"}" hidden></label>`;
     if(g.st==="busy"||g.st==="spec"||g.st==="wait")return `<div class="card" data-fg="${i}"><b>УПД № ${esc(g.no)}</b>${sn} <span class="muted">⏳ ${g.st==="wait"?"в очереди":g.st==="spec"?"ищу спецификацию № "+esc(d.specNo||"?"):"ищу и читаю…"}</span></div>`;
-    if(g.st==="none")return `<div class="card" data-fg="${i}"><b>УПД № ${esc(g.no)}</b>${sn}<div class="fd-y">${g.lot.err?esc(g.lot.err):`Не нашёл УПД с этим номером среди ${g.lot.files.length} файлов.`}${g.miss.length?`<br>Похожие файлы:`:""}</div>
+    if(g.st==="none"&&g.lot.err){const f=FD.rows.findIndex(h=>h.lot===g.lot);if(f!==i)return `<div data-fg="${i}"></div>`;   /* одна карточка на поставщика */
+      return `<div class="card" data-fg="${i}"><b>${esc(g.lot.words.join(" ")||"Без имени")}</b> <span class="muted">· УПД ${esc(g.lot.nos.join(", "))}</span><div class="fd-y">${esc(g.lot.err)}</div>
+      <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap">${g.lot.sim.map((n,k)=>`<button class="btn" data-fs="${i}:${k}">📂 ${esc(n)}</button>`).join("")}${window.showDirectoryPicker&&g.lot.words.length?`<button class="btn sm" data-fk="${i}">Показать папку</button>`:""}${pick("upd","📷 Файл или фото УПД № "+esc(g.no))}</div></div>`}
+    if(g.st==="none")return `<div class="card" data-fg="${i}"><b>УПД № ${esc(g.no)}</b>${sn}<div class="fd-y">${`Не нашёл УПД с этим номером среди ${g.lot.files.length} файлов папки «${esc(g.lot.src)}».`}${g.miss.length?`<br>Похожие файлы:`:""}</div>
       ${g.miss.slice(0,5).map((m,k)=>`<div style="padding:6px 0"><b>${esc(m[0].name)}</b> <span class="muted">— ${esc(m[1])}</span> ${m[2]?`<button class="btn sm" data-fu="${i}:${k}">Взять этот</button>`:""}</div>`).join("")}
       ${g.fresh?`<div style="margin-top:6px"><b>Самые новые файлы папки:</b>${g.fresh.map((x,k)=>`<div style="padding:4px 0">${esc(x.rel.split("/").slice(1).join(" / "))} <button class="btn sm" data-fn="${i}:${k}">Прочитать</button></div>`).join("")}</div>`:""}
       <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm" data-fr="${i}">🕒 Показать самые новые файлы</button>${pick("upd","📷 Файл или фото УПД")}</div></div>`;
@@ -156,30 +211,44 @@ function fdPaint(){const b=$("#fdl");if(!b)return;const cur=document.activeEleme
   const use=(e,g,x,force)=>act(e,async()=>{const d=await fdRead(x,"upd");if(!d.items.length)throw new Error("В «"+x.name+"» позиции не прочитались.");g.doc=Object.assign({},d,{no:force&&!d.no?g.no:d.no});g.file=x;g.other=[];await fdSpec(g);fdSay("")});
   b.querySelectorAll("[data-fu]").forEach(e=>e.onclick=()=>{const [i,k]=two(e.dataset.fu),g=FD.rows[i];use(e,g,g.miss[+k][0],1)});
   b.querySelectorAll("[data-fo]").forEach(e=>e.onclick=()=>{const [i,k]=two(e.dataset.fo),g=FD.rows[i];use(e,g,g.other[+k])});
+  b.querySelectorAll("[data-fs]").forEach(e=>e.onclick=()=>act(e,async()=>{const [i,k]=two(e.dataset.fs),P=FD.rows[i].lot;await fdAgain(P,P.sim[+k])}));
+  b.querySelectorAll("[data-fk]").forEach(e=>e.onclick=()=>act(e,async()=>{const P=FD.rows[+e.dataset.fk].lot,h=await showDirectoryPicker({id:"vs_suppliers",mode:"read"});await fdAgain(P,h.name,h)}));
   b.querySelectorAll("[data-fn]").forEach(e=>e.onclick=()=>{const [i,k]=two(e.dataset.fn),g=FD.rows[i];use(e,g,g.fresh[+k],1)});
   b.querySelectorAll("[data-fr]").forEach(e=>e.onclick=()=>act(e,async()=>{const g=FD.rows[+e.dataset.fr],L=[];for(const x of g.lot.files.slice(0,3000)){if(/сертиф|паспорт|декларац/i.test(x.name))continue;try{L.push([x,(await x.get()).lastModified])}catch(_){}if(L.length%100===0)fdSay("Смотрю даты: "+L.length)}
     g.fresh=L.sort((a,c)=>c[1]-a[1]).slice(0,10).map(z=>z[0]);fdSay("");if(!g.fresh.length)throw new Error("В папке нет PDF, Excel и фото.");fdPaint()}));
   b.querySelectorAll("[data-ff]").forEach(e=>e.onchange=async()=>{const [i,k]=two(e.dataset.ff),g=FD.rows[i],F=[...e.files];e.value="";if(!F.length)return;if(k==="photo"){g.photos=(g.photos||[]).concat(F);fdPaint();return}
     const x={rel:F[0].name,name:F[0].name,get:async()=>F[0]};try{if(k==="spec"){g.spec=await fdRead(x,"spec");g.sfile=x;g.sw="";const a=g.doc.specNo;if(a&&g.spec.no&&!fdNoOk(g.spec.no,a))g.sw=`В УПД указана спецификация № ${a}, а файл — № ${g.spec.no}`;await fdCmp(g);await fdWatch(g)}
       else{const d=await fdRead(x,"upd");if(!d.items.length)throw new Error("позиции не прочитались — нужна вся страница, резко и прямо");g.doc=Object.assign({},d,{no:d.no||g.no});g.file=x;g.other=[];await fdSpec(g)}}catch(er){toast("«"+x.name+"»: "+er.message,"err")}fdSay("");fdPaint()})}
-async function fdRun(){const LT=FD.lots||fdLotFiles();if(!LT.length)throw new Error("Напишите номер УПД, например: Техносонус 10310, 10309");if(!FD.files.length)throw new Error("Сначала выберите или перетащите папку поставщика.");FD.busy=1;
-  try{if(!FD.watch)await fdWatchLoad();FD.rows=LT.flatMap(lot=>lot.nos.map(no=>({no,lot,st:"wait",miss:[]})));fdPaint();
-    for(const g of FD.rows){if(g.lot.err){g.st="none";fdPaint();continue}try{await fdFind(g)}catch(e){if(g.doc){g.st="ok";g.sw=(g.sw||"")+" Сверка не закончена: "+e.message}else{g.st="none";g.miss.push([{name:"Ошибка"},e.message])}fdPaint()}}   /* один не прочитался — остальные идут дальше */
-    if(FD.watch.items.length){await fdWatchLoad();fdWatchPaint()}}finally{FD.busy=0;fdSay(FD.files.length?`Папка «${FD.src}»: просмотрено имён — ${FD.seen}, подходящих документов — ${FD.files.length}, прочитано — ${FD.cache.size}${FD.bad?`; не открылось папок: ${FD.bad}`:""}`:"")}}
+async function fdRun(LT){FD.rows=LT.flatMap(lot=>lot.nos.map(no=>({no,lot,st:"wait",miss:[]})));await fdReadAll(FD.rows)}
+async function fdReadAll(R){FD.busy=1;R.forEach(g=>{g.st="wait";g.miss=[]});fdPaint();
+  try{if(!FD.watch)await fdWatchLoad();
+    for(const g of R){if(g.lot.err){g.st="none";fdPaint();continue}try{await fdFind(g)}catch(e){if(g.doc){g.st="ok";g.sw=(g.sw||"")+" Сверка не закончена: "+e.message}else{g.st="none";g.miss.push([{name:"Ошибка"},e.message])}fdPaint()}}   /* один не прочитался — остальные идут дальше */
+    if(FD.watch.items.length){await fdWatchLoad();fdWatchPaint()}}finally{FD.busy=0;fdPaint();fdSay(FD.files.length?`Папка «${FD.src}»: просмотрено имён — ${FD.seen||FD.files.length}, подходящих документов — ${FD.files.length}, прочитано — ${FD.cache.size}${FD.bad?`; не открылось папок: ${FD.bad}`:""}`:"")}}
 async function vFold(){const m=$("#main");if(!FD.acc)try{FD.acc=localStorage.getItem("vs_fold_acc")||""}catch(_){}
   if($("#fdq"))return;   // экран обновился сам — не стирать то, что человек печатает
-  let root="";try{const h=await idb(s=>s.get("sfroot"));root=h?h.name:""}catch(_){}const pk=!!window.showDirectoryPicker;
+  await fdMemLoad();if($("#fdq"))return;const pk=!!window.showDirectoryPicker;
   m.innerHTML=`<h1>📂 Приёмка из папки</h1><div class="card"><label><b>1. Поставщики и номера УПД</b><textarea id="fdq" rows="3" placeholder="Техносонус 10310, 10309&#10;Терминал-Строй 253, 39" style="font-size:17px;width:100%">${esc(FD.q)}</textarea></label><div class="muted">Одна строка — один поставщик, строк сколько угодно. Читаю по очереди, эту страницу не закрывайте.</div>
     <div style="margin-top:12px"><b>2. Папка</b> <span class="muted">— файлы остаются у вас, на сервер идут только сами УПД и спецификация в PDF</span></div>
-    ${pk?`<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn p" id="fdgo" style="${root?"":"display:none"}">🔎 Найти в «${esc(root)}»</button><button class="btn" id="fdpk">📁 ${root?"Другая общая папка":"Один раз выбрать общую папку «Отгрузки»"}</button></div>`:""}
-    <div class="fdz" id="fdz">${pk?"или перетащите":"Перетащите"} сюда папку поставщика<br><label class="btn sm" style="margin-top:8px">Выбрать папку<input type="file" id="fdin" webkitdirectory multiple hidden></label></div>
+    <div id="fdm" style="margin-top:6px"></div>
+    <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn p" id="fdgo" style="display:none">🔎 Найти и прочитать</button>${pk?`<button class="btn" id="fdpk">📁 Один раз выбрать общую папку «Отгрузки»</button>`:""}</div>
+    <div class="fdz" id="fdz">${pk?"или перетащите":"Перетащите"} сюда папки поставщиков — можно по одной, можно сразу несколько<br>${pk?`<span class="muted">Папка запоминается: второй раз не нужно</span><br><button class="btn sm" id="fdone" style="margin-top:8px">Выбрать папку одного поставщика</button><input type="file" id="fdin" webkitdirectory multiple hidden>`:`<label class="btn sm" style="margin-top:8px">Выбрать папку<input type="file" id="fdin" webkitdirectory multiple hidden></label>`}</div>
     <label style="display:block;margin-top:10px">Кто принял<input id="fdacc" value="${esc(FD.acc)}" data-sug="keeper"></label>
     <div id="fdst" class="muted" aria-live="polite" style="margin-top:8px"></div></div><div class="card" id="fdw"></div><div id="fdl"></div>`;
   const grow=()=>{const t=$("#fdq");t.rows=Math.min(14,Math.max(3,t.value.split("\n").length+1))};grow();$("#fdq").oninput=e=>{FD.q=e.target.value;grow()};$("#fdacc").oninput=e=>{FD.acc=e.target.value};
-  const run=(btn,load)=>act(btn,async()=>{if(FD.busy)throw new Error("Ещё читаю прошлый список — дождитесь конца.");if(!fdLots(FD.q).length){$("#fdq").focus();throw new Error("Сначала напишите поставщика и номер УПД, например: Техносонус 10310, 10309")}await load();await fdRun()});
-  $("#fdq").onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();const b=$("#fdgo");if(FD.files.length&&!root)run(e.target,async()=>{FD.lots=null});else if(b&&root)b.click()}};
-  if(pk){$("#fdgo").onclick=e=>run(e.target,()=>fdRoot(false));$("#fdpk").onclick=e=>run(e.target,async()=>{await fdRoot(true);const h=await idb(s=>s.get("sfroot"));root=h.name;const b=$("#fdgo");b.style.display="";b.textContent="🔎 Найти в «"+root+"»"})}
-  $("#fdin").onchange=e=>{const F=[...e.target.files];e.target.value="";if(!F.length)return;run($("#fdz"),async()=>{fdReset((F[0].webkitRelativePath||"").split("/")[0]);F.forEach(f=>{FD.seen++;if(FEXT.test(f.name)&&!/^~\$/.test(f.name))FD.files.push({rel:f.webkitRelativePath||f.name,name:f.name,get:async()=>f})})})};
+  // папку можно добавить и без списка — просто запомнится; список есть — сразу читаем
+  const run=(btn,load,quiet)=>act(btn,async()=>{const now=load?await load():[];fdMemPaint();const LT=fdLots(FD.q);
+    if(now&&now.length&&(!LT.length||FD.busy)){toast((now.loose?"Папка добавлена: ":"Папка запомнена: ")+now.join(", ")+(LT.length?" — дочитаю список, потом нажмите «Найти и прочитать»":""),"ok");return}
+    if(FD.busy)throw new Error("Ещё читаю прошлый список — дождитесь конца.");if(!LT.length){$("#fdq").focus();throw new Error("Сначала напишите поставщика и номер УПД, например: Техносонус 10310, 10309")}
+    FD.busy=1;try{await fdLoad(LT,now)}finally{FD.busy=0;fdSay("")}await fdRun(LT)});
+  $("#fdq").onkeydown=e=>{if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();$("#fdgo").click()}};$("#fdgo").onclick=e=>run(e.target);
+  if(pk){$("#fdpk").onclick=e=>run(e.target,async()=>{const h=await showDirectoryPicker({id:"vs_suppliers",mode:"read"});if(FD.root&&!/отгруз/i.test(FD.root.name)&&FD.root.name!==h.name)await fdKeepS(FD.root);FD.root=h;await idb(s=>s.put(h,"sfroot"));return fdLots(FD.q).length?null:[h.name]});
+    $("#fdone").onclick=e=>run(e.target,async()=>{const h=await showDirectoryPicker({id:"vs_supplier1",mode:"read"});await fdKeep(h);return [h.name]})}
+  const addLoose=F=>{const T=[...new Set(F.map(x=>x.rel.split("/")[0]))];FD.loose=FD.loose.filter(x=>!T.includes(x.rel.split("/")[0])).concat(F);T.loose=1;return T};
+  $("#fdin").onchange=e=>{const F=[...e.target.files];e.target.value="";if(!F.length)return;run($("#fdz"),async()=>addLoose(F.filter(f=>FEXT.test(f.name)&&!/^~\$/.test(f.name)).map(f=>({rel:f.webkitRelativePath||f.name,name:f.name,get:async()=>f}))))};
   const z=$("#fdz");z.ondragover=e=>{e.preventDefault();z.classList.add("on")};z.ondragleave=()=>z.classList.remove("on");
-  z.ondrop=e=>{e.preventDefault();z.classList.remove("on");const E=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);if(!E.length)return;run(z,async()=>{fdReset(E.map(x=>x.name).join(", "));const say=()=>fdSay("Смотрю имена файлов: "+FD.seen);for(const x of E)await fdWalkE(x,"",say)})};
-  fdPaint();if(!FD.watch)await fdWatchLoad();fdWatchPaint()}
+  z.ondrop=e=>{e.preventDefault();z.classList.remove("on");   /* всё взять сразу: после первого ожидания список перетащенного пуст */
+    const I=[...e.dataTransfer.items].map(i=>({en:i.webkitGetAsEntry&&i.webkitGetAsEntry(),h:i.getAsFileSystemHandle?i.getAsFileSystemHandle().catch(()=>null):null})).filter(x=>x.en||x.h);if(!I.length)return;
+    run(z,async()=>{const now=[],L=[];for(const x of I){const h=await x.h;if(h&&h.kind==="directory"){await fdKeep(h);now.push(h.name)}else if(x.en)L.push(x.en)}
+      if(L.length){const was=FD.files,sn=FD.seen;FD.files=[];const say=()=>fdSay("Смотрю имена файлов: "+FD.seen);for(const en of L)await fdWalkE(en,"",say);const F=FD.files;FD.files=was;FD.seen=sn;if(!F.length&&!now.length)throw new Error("Там нет PDF, Excel и фото.");if(F.length){const T=addLoose(F);if(!now.length)return T}}
+      if(now.length&&now.every(n=>FD.root&&FD.root.name===n)&&fdLots(FD.q).length)return null;return now})};
+  fdMemPaint();  fdPaint();if(!FD.watch)await fdWatchLoad();fdWatchPaint()}

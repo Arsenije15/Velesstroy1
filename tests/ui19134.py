@@ -39,7 +39,8 @@ with sync_playwright() as p:
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.goto(B + "/"); pg.wait_for_selector("#li", timeout=15000); pg.fill("#li", UN); pg.fill("#lp", "Passw0rd1234"); pg.click("#lb"); pg.wait_for_timeout(2500)
     for R in (R1, R3):
-        pg.goto(B + "/#/request/" + R["id"]); pg.wait_for_selector("#rqmd", timeout=15000); pg.wait_for_function("()=>/В мой день|В моём дне/.test(document.getElementById('rqmd').textContent)", timeout=10000)
+        pg.goto(B + "/#/request/" + R["id"]); pg.wait_for_function("n=>document.getElementById('rqmd')&&document.getElementById('main').innerText.includes(n)", arg=R["number"], timeout=15000);   # 1.9.140: sačekati NOVU karticu — test je ponekad kliknuo dugme prethodne i skinuo je sa table
+        pg.wait_for_function("()=>/В мой день|В моём дне/.test(document.getElementById('rqmd').textContent)", timeout=10000)
         pg.click("#rqmd"); pg.wait_for_function("()=>document.getElementById('rqmd').textContent.includes('В моём дне')", timeout=10000)
     ok("Kartica zajavke: «＋ В мой день» → «✓ В моём дне» (svoja i tuđa)", True)
     pg.goto(B + "/#/request/" + R2["id"]); pg.wait_for_function("()=>{const b=document.getElementById('rqmd');return b&&b.textContent.includes('В моём дне')}", timeout=10000)
