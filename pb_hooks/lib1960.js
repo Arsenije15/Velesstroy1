@@ -81,9 +81,7 @@ function sig(app, uid) {
   return [one("SELECT COALESCE(MAX(updated),'') || ':' || COUNT(*) AS v FROM acts"), one("SELECT COALESCE(MAX(updated),'') || ':' || COUNT(*) AS v FROM skk_acts"),
     one("SELECT COALESCE(MAX(updated),'') || ':' || COUNT(*) AS v FROM requests WHERE created_by = {:u}", { u: uid }), one("SELECT COALESCE(MAX(updated),'') || ':' || COUNT(*) AS v FROM request_items")].join("|");
 }
-function actAlertsCached(app, uid) {
-  const k = "vs_actalerts_" + uid, s = sig(app, uid), st = app.store();
-  const c = st.get(k); if (c && c.s === s && Date.now() - c.t < 6 * 3600 * 1000) return c.v;
-  const v = require(`${__hooks}/lib1940.js`).actAlerts(app, uid); st.set(k, { s, t: Date.now(), v }); return v;
+function actAlertsCached(app, uid) {   // 1.9.141: один расчёт за раз
+  return require(`${__hooks}/lib19141.js`).cached(app, "vs_actalerts_" + uid, () => sig(app, uid), () => require(`${__hooks}/lib1940.js`).actAlerts(app, uid));
 }
 module.exports = { nk, core, org, sameOrg, skkIndex, findSkk, notInSkk, whinList, actAlertsCached, words };

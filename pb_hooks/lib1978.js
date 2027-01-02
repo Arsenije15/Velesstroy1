@@ -91,9 +91,10 @@ function backfillOnce(app) {
   return out;
 }
 // ---- «📍 Где материал по моей заявке» ----
+// 1.9.141: чужие заявки (keeper) не считаются
 function flagAlerts(app, uid) {
   const Z = require(`${__hooks}/lib19.js`);
-  const reqs = app.findRecordsByFilter("requests", "status = 'open' && created_by = {:u}", "-created", 200, 0, { u: uid });
+  const reqs = app.findRecordsByFilter("requests", "status = 'open' && created_by = {:u} && keeper = ''", "-created", 200, 0, { u: uid });
   if (!reqs.length) return [];
   const oldest = reqs.map((r) => r.getString("created")).sort()[0];
   const F = rows(app, "SELECT f.id AS id, COALESCE(f.no,0) AS no, COALESCE(f.material,'') AS material, COALESCE(f.items,'') AS items, COALESCE(f.zone,'') AS zone, COALESCE(f.upd,'') AS upd, " +
@@ -129,9 +130,7 @@ function sig(app, uid) {
   return [one("SELECT COALESCE(MAX(updated),'') || ':' || COUNT(*) AS v FROM smap_flags WHERE COALESCE(receipt,'') != ''"),
     one("SELECT COALESCE(MAX(updated),'') || ':' || COUNT(*) AS v FROM requests WHERE created_by = {:u}", { u: uid }), one("SELECT COALESCE(MAX(updated),'') || ':' || COUNT(*) AS v FROM request_items")].join("|");
 }
-function flagAlertsCached(app, uid) {
-  const k = "vs_flagalerts_" + uid, s = sig(app, uid), st = app.store();
-  const c = st.get(k); if (c && c.s === s && Date.now() - c.t < 6 * 3600 * 1000) return c.v;
-  const v = flagAlerts(app, uid); st.set(k, { s, t: Date.now(), v }); return v;
+function flagAlertsCached(app, uid) {   // 1.9.141: один расчёт за раз
+  return require(`${__hooks}/lib19141.js`).cached(app, "vs_flagalerts_" + uid, () => sig(app, uid), () => flagAlerts(app, uid));
 }
 module.exports = { fill, fillByReceipt, legacyList, guess, backfill, backfillOnce, flagAlerts, flagAlertsCached, parse };

@@ -37,3 +37,12 @@ async function erFile(f){const st=$("#erfs"),ta=$("#ert");if(!ta)return;st.textC
     t=t.replace(/\r/g,"").replace(/^\uFEFF/,"").trim();if(!t)throw new Error("файл пустой");
     ta.value=(ta.value.trim()?ta.value.trim()+"\n":"")+t;st.textContent="✓ «"+f.name+"» — строк "+t.split("\n").length+". Проверьте ниже и «📥 РАЗНЕСТИ».";erPreview()}
   catch(e){st.textContent="⚠ «"+f.name+"»: "+(e.message||e)}}
+
+// 1.9.141: ↩ отменить весь быстрый ввод сразу (последние 30 дней)
+async function fqUndo(){const j=await api("GET","/api/vs/foreign/batches"),L=j.batches||[];
+  modal(`<h3>↩ Отменить весь ввод</h3><div class="muted">Выданное уменьшится обратно. Заявки и позиции, которые создал этот ввод, уберутся, если на них больше ничего не записано. Закрытые заявки не меняются.</div>
+   ${L.length?L.map(b=>`<div class="line" style="gap:10px;align-items:center;flex-wrap:wrap"><div class="grow"><b>${dt(b.at)}</b> · ${esc(b.by||"")}<div>строк <b>${b.n}</b> · заявок <b>${b.reqs.length}</b></div><div class="muted" style="font-size:13px">№ ${b.reqs.slice(0,8).map(esc).join(", ")}${b.reqs.length>8?` и ещё ${b.reqs.length-8}`:""}</div></div><button class="btn" data-ub="${esc(b.batch)}">↩ Отменить</button></div>`).join(""):`<div class="muted" style="margin-top:10px">Быстрого ввода за 30 дней нет.</div>`}
+   <div class="row" style="margin-top:12px"><button class="btn" data-close>Закрыть</button></div>`,mb=>{
+    mb.querySelectorAll("[data-ub]").forEach(b=>b.onclick=()=>{const x=L.find(y=>y.batch===b.dataset.ub);if(!confirm(`Отменить весь ввод от ${dt(x.at)}?\n\nСтрок: ${x.n}, заявок: ${x.reqs.length}. Это действие само не возвращается — строки придётся вставить заново.`))return;
+      act(b,async()=>{const r=await api("POST","/api/vs/foreign/undobatch",{batch:x.batch});closeModal();toast(`↩ Отменено строк: ${r.undone} · убрано заявок: ${r.reqs}, позиций: ${r.items}${r.closed.length?` · закрытые не тронуты: № ${r.closed.join(", ")}`:""}`,r.closed.length?"err":"ok");
+        try{await load(["requests"])}catch(_){}await Promise.all([fgList(),fgOpen()])})})})}

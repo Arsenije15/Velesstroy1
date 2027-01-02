@@ -117,9 +117,10 @@ function codeReport(app, code) {
   return { code, codes: Object.keys(codes).slice(0, 30), groups, extra, oper_rows: OP.length, mpz_rows: MP.length, eso_rows: UR.length };
 }
 // новые акты (журнал актов и акты СКК), появившиеся ПОСЛЕ создания моей открытой заявки и подходящие к её позиции
+// 1.9.141: чужие заявки (keeper) не считаются — после ввода 84 чужих один расчёт занимал весь сервер (162 с)
 function actAlerts(app, uid) {
   const Z = require(`${__hooks}/lib19.js`), X = require(`${__hooks}/lib_ext.js`);
-  const reqs = app.findRecordsByFilter("requests", "status = 'open' && created_by = {:u}", "-created", 200, 0, { u: uid });
+  const reqs = app.findRecordsByFilter("requests", "status = 'open' && created_by = {:u} && keeper = ''", "-created", 200, 0, { u: uid });
   if (!reqs.length) return [];
   const oldest = reqs.map((r) => r.getString("created")).sort()[0];
   const pool = [];

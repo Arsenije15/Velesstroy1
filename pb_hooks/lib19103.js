@@ -54,6 +54,7 @@ const normNo = (no) => String(no || "").toUpperCase().replace(/[^0-9A-ZА-ЯЁ]/
 // проверка по базе (без записи): что есть, что будет создано
 function resolve(app, b) {
   const rows = parse(b.text), only = !!b.only, X66 = require(`${__hooks}/lib1966.js`), RQ = {}, IT = {}, NEWI = {}, acc = {};
+  const X41 = require(`${__hooks}/lib19141.js`), pick = b.pick && typeof b.pick === "object" ? b.pick : null, G = {};
   rows.forEach((o) => {
     if (o.err) return;
     const n = normNo(o.no); if (!n) { o.err = "Нет номера заявки"; return; }
@@ -62,30 +63,36 @@ function resolve(app, b) {
     // 1.9.104: такой номер уже есть как СВОЯ заявка — не дублируем и свою не трогаем
     if (r && !r.getString("keeper")) { o.own = 1; o.number = r.getString("number"); o.request = r.id; return; }
     if (r && r.getString("status") !== "open") { o.err = "Заявка № " + r.getString("number") + " закрыта — откройте её повторно, чтобы записать выдачу"; return; }
-    o.newReq = !r; o.number = r ? r.getString("number") : o.no; if (r) o.request = r.id;
-    if (r && !IT[r.id]) IT[r.id] = app.findRecordsByFilter("request_items", "request = {:r}", "sort,created", 0, 0, { r: r.id });
-    const its = r ? IT[r.id] : [];
-    let bi = -1, bs = 0, second = 0;
-    its.forEach((x, i) => { const sc = X66.score(o.material, [x.getString("material"), x.getString("name1c"), x.getString("project_name")].join(" ")); if (sc > bs) { second = bs; bs = sc; bi = i; } else if (sc > second) second = sc; });
-    if (bi >= 0 && bs > 0 && second < bs - 0.01) {
-      const it = its[bi]; o.item = it.id; o.pos = bi + 1; o.itemName = it.getString("material"); o.unitReq = it.getString("unit");
+    o.newReq = !r; o.number = r ? r.getString("number") : o.no; if (r) { o.request = r.id; (G[r.id] = G[r.id] || []).push(o); }
+  });
+  // 1.9.141: заявка уже есть — позиции подбираются по PID, артикулу, названию 1С и названию сразу для всех её строк (раньше — только по похожему названию)
+  Object.keys(G).forEach((id) => { const its = IT[id] = app.findRecordsByFilter("request_items", "request = {:r}", "sort,created", 0, 0, { r: id }); X41.match(G[id], its, X66, pick); if (!only) X41.dups(app, id, G[id], its); });
+  rows.forEach((o) => {
+    if (o.err || o.own) return;
+    if (o.pskip || (o.newReq && pick && pick[o.line] === "skip")) { o.skip = 1; o.pskip = 1; return; }
+    const n = o.norm, it = o.mi === undefined ? null : IT[o.request][o.mi];
+    if (it) {
+      o.item = it.id; o.pos = o.mi + 1; o.itemName = it.getString("material"); o.unitReq = it.getString("unit");
       const was = acc[it.id] !== undefined ? acc[it.id] : it.getFloat("qty_issued"); o.ordered = it.getFloat("qty_ordered"); o.issued = r3(was); o.after = r3(was + o.qty); acc[it.id] = o.after;
       o.over = o.after > o.ordered + 1e-9 ? r3(o.after - o.ordered) : 0;
       if (only) { o.skip = 1; o.over = 0; o.after = o.issued; acc[it.id] = was; }   // 1.9.104: «только завести» — позиция уже есть
-      const u1 = o.unit.toLowerCase().replace(/[.\s]/g, ""), u2 = o.unitReq.toLowerCase().replace(/[.\s]/g, "");
-      if (u1 && u2 && u1 !== u2 && u1.slice(0, 3) !== u2.slice(0, 3)) o.warn = "единицы: вставлено «" + o.unit + "», в заявке «" + o.unitReq + "»";
+      const u1 = o.unit.toLowerCase().replace(/[.\s]/g, ""), u2 = o.unitReq.toLowerCase().replace(/[.\s]/g, ""), W = [];
+      if (u1 && u2 && u1 !== u2 && u1.slice(0, 3) !== u2.slice(0, 3)) W.push("единицы: вставлено «" + o.unit + "», в заявке «" + o.unitReq + "»");
+      if (o.weak) W.push("названия не похожи — проверьте позицию"); if (o.share) W.push("на эту позицию уже идёт другая строка — проверьте");
+      if (W.length) o.warn = W.join("; ");
     } else {
       const k = n + "|" + o.material.toLowerCase(); o.newItem = 1; NEWI[k] = r3((NEWI[k] || 0) + o.qty);
-      if (bi >= 0 && bs > 0) o.warn = "похожих позиций в заявке несколько — будет добавлена новая «" + o.material + "»";
+      if (o.amb) o.warn = "похожих позиций в заявке несколько — будет добавлена новая «" + o.material + "»";
     }
   });
+  const its = {}; Object.keys(G).forEach((id) => { its[id] = IT[id].map((x, i) => ({ id: x.id, pos: i + 1, m: x.getString("material").slice(0, 90), o: x.getFloat("qty_ordered"), d: x.getFloat("qty_issued") })); }); rows.its = its;
   return { rows: rows, RQ: RQ, NEWI: NEWI, cut: rows.cut || 0 };
 }
 function preview(app, b) {
   const x = resolve(app, b);
-  const nr = {}; x.rows.forEach((o) => { if (!o.err && o.newReq) nr[o.norm] = 1; });
+  const nr = {}; x.rows.forEach((o) => { if (!o.err && o.newReq && !o.skip) nr[o.norm] = 1; });
   const own = {}; x.rows.forEach((o) => { if (o.own) own[o.number] = 1; });
-  return { rows: x.rows, ok: x.rows.filter((o) => !o.err && !o.own && !o.skip).length, bad: x.rows.filter((o) => o.err).length, newReq: Object.keys(nr).length, newItem: x.rows.filter((o) => !o.err && !o.own && o.newItem).length,
+  return { rows: x.rows, ok: x.rows.filter((o) => !o.err && !o.own && !o.skip).length, bad: x.rows.filter((o) => o.err).length, dup: x.rows.filter((o) => o.dup && !o.err && !o.own && !o.skip).length, its: x.rows.its || {}, newReq: Object.keys(nr).length, newItem: x.rows.filter((o) => !o.err && !o.own && o.newItem).length,
     own: Object.keys(own), skip: x.rows.filter((o) => o.skip).length, cut: x.cut, only: !!b.only };
 }
 // записать: {text, keeper, date, object, note}
@@ -93,7 +100,7 @@ function write(app, auth, L, X, b) {
   const x = resolve(app, b);
   if (!x.rows.length) throw new BadRequestError("Вставьте строки из Excel: № · материал · кол-во · ед. · кому.");
   if (x.cut) throw new BadRequestError("Строк больше 2000 (лишних " + x.cut + ") — вставьте частями.");
-  const only = !!b.only, skipped = { own: {}, have: 0 };
+  const only = !!b.only, skipped = { own: {}, have: 0, pick: 0 };
   const bad = x.rows.filter((o) => o.err);
   if (bad.length) throw new BadRequestError("Исправьте строки:\n" + bad.map((o) => "строка " + o.line + " «" + o.raw + "»: " + o.err).join("\n"));
   const dKeeper = L.str(b.keeper).slice(0, 200); let dDate = L.str(b.date).slice(0, 10); if (!/^\d{4}-\d{2}-\d{2}$/.test(dDate)) dDate = L.todayLocal();
@@ -102,7 +109,7 @@ function write(app, auth, L, X, b) {
     const RQ = {}, NI = {}, col = tx.findCollectionByNameOrId("foreign_issues"), icol = tx.findCollectionByNameOrId("request_items");
     x.rows.forEach((o) => {
       if (o.own) { skipped.own[o.number] = 1; return; }   // 1.9.104: своя заявка — пропускаем
-      if (o.skip) { skipped.have++; return; }            // «только завести»: позиция уже есть
+      if (o.skip) { if (!o.pskip) skipped.have++; else skipped.pick++; return; }   // «только завести»: позиция уже есть
       let r = RQ[o.norm];
       if (!r && o.request) r = RQ[o.norm] = tx.findRecordById("requests", o.request);
       if (!r) {   // заявки нет — создаём (без бланка), сразу «в работе», чужая
@@ -144,6 +151,6 @@ function write(app, auth, L, X, b) {
     });
   });
   const reqs = []; out.forEach((o) => { if (!reqs.some((q) => q.id === o.request)) reqs.push({ id: o.request, number: o.number }); });
-  return { batch: batch, rows: out.filter((o) => !o.reg), requests: reqs, made: made, only: only, own: Object.keys(skipped.own), have: skipped.have };
+  return { batch: batch, rows: out.filter((o) => !o.reg), requests: reqs, made: made, only: only, own: Object.keys(skipped.own), have: skipped.have, picked: skipped.pick };
 }
 module.exports = { parse, preview, write, isoDate };
